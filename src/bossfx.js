@@ -1,0 +1,86 @@
+// Effects for the Oni boss's skills (src/enemies.js calls these through `bossFx`):
+//   circle(x,z,r,dur) / line(x,z,ang,len,w,dur): red-ink ground telegraphs that fill up over
+//     `dur` (the time until the hit lands), so the player can read when to get out
+//   slam(x,z,e): the leap's impact -> rings of ink spikes racing outward (a second
+//     createInkSpikes pool whose damage goes to the PLAYER instead of the combat targets)
+//   awaken(e) / skill(e,name): hooks for main.js (title card, camera shake)
+import * as THREE from 'three';
+import { createInkSpikes } from './inkspike.js';
+
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const FRAG=`uniform float p,a,kind;uniform vec3 col;varying vec2 vUv;
+float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  float br=.65+.35*n(vUv*vec2(22.,5.));                   // dry-brush texture
+  float al;
+  if(kind<.5){vec2 q=vUv*2.-1.;float r=length(q);if(r>1.)discard;
+    float rim=smoothstep(.86,.93,r)*(1.-smoothstep(.97,1.,r));
+    float fill=(1.-smoothstep(p-.04,p,r))*.42;            // fills outward to the rim = the hit
+    al=max(rim*.95,fill*br);}
+  else{float along=1.-vUv.y,side=abs(vUv.x*2.-1.);
+    float edge=smoothstep(.78,.9,side)*(1.-smoothstep(.97,1.,side));
+    float fill=(1.-smoothstep(p-.03,p,along))*.4*(1.-side*.4);
+    al=max(edge*.9,fill*br);}
+  gl_FragColor=vec4(col,al*a);}`;
+
+export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwaken}){
+  const circleGeo=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+  const lineGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5); // starts at its origin, runs along +z
+  const decals=[];
+  function decal(kind,col){
+    let d=decals.find(o=>!o.on&&o.kind===kind);
+    if(!d){
+      const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,
+        uniforms:{p:{value:0},a:{value:1},kind:{value:kind},col:{value:new THREE.Color(.5,.07,.05)}},
+        vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:FRAG});
+      const m=new THREE.Mesh(kind?lineGeo:circleGeo,mat);m.renderOrder=1;scene.add(m);noInk.push(m);
+      d={kind,m,mat,on:false};decals.push(d);
+    }
+    Object.assign(d,{on:true,t:0,fade:-1});d.m.visible=true;if(col)d.mat.uniforms.col.value.setRGB(col[0],col[1],col[2]);else d.mat.uniforms.col.value.setRGB(.5,.07,.05);d.mat.uniforms.a.value=1;d.mat.uniforms.p.value=0;
+    return d;
+  }
+  const handle=d=>({end(){if(d.fade<0)d.fade=0;},
+    move(x,z){d.m.position.set(x,groundH(x,z)+.04,z);},
+    set(x,z,ang,len){d.m.position.set(x,groundH(x,z)+.04,z);d.m.rotation.y=ang;d.m.scale.z=len;}});
+  // col = [r,g,b] (default the Oni's red; the Turtle Warrior's are green)
+  function circle(x,z,r,dur,col){const d=decal(0,col);d.dur=dur;d.m.scale.set(r,1,r);d.m.position.set(x,groundH(x,z)+.04,z);return handle(d);}
+  function line(x,z,ang,len,w,dur,col){const d=decal(1,col);d.dur=dur;d.m.scale.set(w,1,len);d.m.rotation.y=ang;d.m.position.set(x,groundH(x,z)+.04,z);return handle(d);}
+
+  // shockwave spikes that hurt the player (one hit per slam)
+  const hurtPlayer={...combat,area(att,x,z,r){
+    if(att.hit||!player.alive())return;const P=player.pos;
+    if(Math.hypot(P.x-x,P.z-z)<r+.3){att.hit=true;player.hurt(Math.round(rnd(att.dmg[0],att.dmg[1])),new THREE.Vector3(P.x,P.y+1.1,P.z),null,att.src);}}};
+  const spikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:110});
+  // the Turtle Warrior's Jade Tide: jade spikes (own pool, no ink blots) + a green flash ring
+  const jadeSpikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:130,splash:false,
+    colors:{ink:0x0b2a18,wash:0x4fc07e,seam:0x9dffc0}});
+  const flashGeo=new THREE.RingGeometry(.82,1,48).rotateX(-Math.PI/2),flashes=[];
+  function flash(x,z,r,dur=.55){
+    let f=flashes.find(o=>!o.on);
+    if(!f){const mat=new THREE.MeshBasicMaterial({color:0x6dffa0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+      const m=new THREE.Mesh(flashGeo,mat);m.renderOrder=2;scene.add(m);noInk.push(m);f={m,mat};flashes.push(f);}
+    Object.assign(f,{on:true,t:0,r,dur});f.m.visible=true;f.m.position.set(x,groundH(x,z)+.08,z);
+  }
+  function jade(x,z,e){
+    const K=e.F.skills.jade;flash(x,z,K.r*1.15,.45);flash(x,z,K.r+K.waves*1.7,.9);
+    jadeSpikes.ring(x,z,{hit:false,dmg:K.spikeDmg,src:e},{waves:K.waves+(e.p2?1:0),first:K.r+.4,gap:1.5,speed:e.p2?12:10,h:[.9,1.5],r:[.16,.24]});
+    onSlam&&onSlam(x,z,e);
+  }
+  function slam(x,z,e){
+    const L=e.F.skills.leap;
+    spikes.ring(x,z,{hit:false,dmg:L.spikeDmg,src:e},{waves:e.p2?4:3,first:1.6,gap:1.55,speed:e.p2?11:9});
+    onSlam&&onSlam(x,z,e);
+  }
+  return{circle,line,slam,jade,
+    awaken(e){onAwaken&&onAwaken(e);},
+    update(dt){
+      for(const d of decals){if(!d.on)continue;d.t+=dt;
+        d.mat.uniforms.p.value=Math.min(1,d.t/Math.max(.05,d.dur));
+        if(d.fade>=0){d.fade+=dt;d.mat.uniforms.a.value=Math.max(0,1-d.fade/.25);if(d.fade>.25){d.on=false;d.m.visible=false;}}}
+      spikes.update(dt);jadeSpikes.update(dt);
+      for(const f of flashes){if(!f.on)continue;f.t+=dt;const u=Math.min(1,f.t/f.dur);
+        f.m.scale.setScalar(.2+f.r*(1-(1-u)*(1-u)));f.mat.opacity=(1-u)*.85;if(u>=1){f.on=false;f.m.visible=false;}}},
+    reset(){for(const d of decals){d.on=false;d.m.visible=false;}spikes.reset();jadeSpikes.reset();for(const f of flashes){f.on=false;f.m.visible=false;}},
+  };
+}

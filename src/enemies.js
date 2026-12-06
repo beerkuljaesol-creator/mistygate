@@ -1,0 +1,356 @@
+// Ink shades: hostile ink-black copies of the wanderer (same Kachujin rig, cloned with
+// SkeletonUtils) with a dark kasa, a katana and glowing eyes. They notice the player,
+// close in, circle while waiting their turn, and attack with the first half of the Thrust
+// Slash clip (wind-up = telegraph, then thrust and cut). The clip's forward lunge is
+// applied as real root motion. Hits from the player stagger them (except mid-swing, where
+// only skill hits interrupt). At 0 HP they melt into ink and re-form later at a spawn point.
+import * as THREE from 'three';
+import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { dressOni } from './oni.js';
+import { dressSamurai } from './samurai.js';
+import { dressTurtle } from './turtle.js';
+import { createDeath, DEATH_LAND } from './death.js';
+import { charMaterial } from './realism.js';
+
+const skClone=SU.clone||SU.SkeletonUtils.clone;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+// Attack = Thrust Slash clip time 0..1.32 at 1.1x: wind-up until ~0.55 (eyes flare), thrust
+// 0.6-0.86, horizontal cut 0.96-1.2 (same windows as the player's skill). Hyper armour from
+// `armor`: normal slashes no longer interrupt a committed swing.
+export const FOE={hp:90,aggro:12,leash:24,reach:2.0,walk:2.0,run:4.4,maxAttackers:2,
+  atk:{to:1.32,rate:1.1,hits:[[.6,.86],[.96,1.2]],dmg:[9,13],armor:.55,in:.1,out:.22,track:.5},
+  respawn:9};
+
+function eyeTexture(){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(.25,'#ffd0b0');gr.addColorStop(.5,'rgba(255,80,30,.5)');gr.addColorStop(1,'rgba(255,40,0,0)');
+  g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+}
+
+export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHat,ok,groundH,solids,player,spawns,bossFx=null,bodies={},decoys=()=>[]}){
+  // Who a foe goes after: the player or a decoy (the Shinobi's Ninja Clones: {pos, alive(), hurt()}),
+  // whichever is nearest, decoys counted DECOY_PULL closer (they draw the attention). Re-picked
+  // every RETARGET s, but never mid-swing or mid-skill; every hit goes to the current target.
+  const DECOY_PULL=.8,RETARGET=.5,PROVOKE=4;
+  function pickTarget(e){
+    let best=player.alive()?player:null,bd=best?Math.hypot(player.pos.x-e.pos.x,player.pos.z-e.pos.z):Infinity;
+    for(const d of decoys()){if(!d.alive())continue;const dd=Math.hypot(d.pos.x-e.pos.x,d.pos.z-e.pos.z)*DECOY_PULL;if(dd<bd){bd=dd;best=d;}}
+    return best||player;
+  }
+  // Clone the base now, before the player's hat/katana get attached to its bones.
+  const base=skClone(model);
+  base.updateMatrixWorld(true);
+  // Root motion for the attack: hips Z of the original clip (rig units -> metres), then the
+  // clip itself is pinned in place like the locomotion clips.
+  let hips=null;base.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name))hips=o;});
+  const ws=new THREE.Vector3();hips.parent.getWorldScale(ws);
+  const atkClip=clips.attack.clone(),hipsTr=atkClip.tracks.find(t=>/Hips\.position$/.test(t.name));
+  const hipsI=hipsTr.clone().createInterpolant(),z0=hipsI.evaluate(0)[2];
+  const lunge=t=>(hipsI.evaluate(t)[2]-z0)*ws.z;
+  {const v=hipsTr.values;for(let i=3;i<v.length;i+=3){v[i]=v[0];v[i+2]=v[2];}}
+  // Boss leap (Jump_Attack clip): keep its hips' forward travel as root motion (metres along
+  // the facing, unscaled rig), then pin the clip in place; the leap is steered onto a target.
+  let leapClip=null,leapRoot=null;
+  if(clips.leap){leapClip=clips.leap.clone();const tr=leapClip.tracks.find(t=>/Hips\.position$/.test(t.name));
+    const I=tr.clone().createInterpolant(),q0=I.evaluate(0)[2];leapRoot=t=>(I.evaluate(t)[2]-q0)*ws.z;
+    const v=tr.values;for(let i=3;i<v.length;i+=3){v[i]=v[0];v[i+2]=v[2];}}
+  const eyeTex=eyeTexture(),list=[];
+
+  // per-enemy config: FOE, overridden by the spawn's kind (e.g. the Shrine Guardian: bigger,
+  // tougher, only skill hits stagger it, always re-forms at its own post)
+  const cfgOf=k=>k?{...FOE,...k,atk:{...FOE.atk,...(k.atk||{})}}:FOE;
+  function make(sp){
+    const F=cfgOf(sp.kind),S=F.scale||1;
+    const m=skClone(base),root=new THREE.Group();root.add(m);root.scale.setScalar(S);scene.add(root);
+    root.rotation.order='YXZ'; // facing, then the death fall's pitch
+    const mats=[];
+    m.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+      const conv=s=>{const c=charMaterial(Object.assign(s.clone(),{shininess:0}),{rough:.5,envI:.7});c.map=null;c.color.setHex(F.color||0x2b2624);c.needsUpdate=true;mats.push(c);return c;};
+      o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material);});
+    const mixer=new THREE.AnimationMixer(m),A={
+      walk:mixer.clipAction(clips.walk),run:mixer.clipAction(clips.run),idle:mixer.clipAction(clips.idle),atk:mixer.clipAction(atkClip)};
+    if(F.skills&&leapClip)A.leap=mixer.clipAction(leapClip);
+    for(const a of Object.values(A)){a.play();a.setEffectiveWeight(0);}
+    let head,hand,spine;m.traverse(o=>{if(o.isBone){if(/Head$/.test(o.name))head=o;if(/RightHand$/.test(o.name))hand=o;if(/Spine1$/.test(o.name))spine=o;}});
+    if(!F.oni&&!F.body)addHat(head,0x2a231b,0x0f0c0a);
+    const katana=attachKatana(hand);
+    // hat + katana get their own material copies (they may be shared with the player's), so
+    // they fade away with the body when it dies
+    m.traverse(o=>{if(!o.isMesh)return;const own=s=>{if(mats.includes(s))return s;const c=charMaterial(s.clone());mats.push(c);return c;};
+      o.material=Array.isArray(o.material)?o.material.map(own):own(o.material);});
+    // the oni samurai: armour + mask, dressed in the rest pose with the root unscaled
+    // bosses: a static model skinned onto this skeleton (samurai.js / turtle.js), dressed in the
+    // rest pose with the root unscaled; dressOni (code armour) is the fallback
+    let oni=null;if(F.oni||F.body){root.scale.setScalar(1);root.updateMatrixWorld(true);
+      oni=F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
+      mats.push(...oni.mats);root.scale.setScalar(S);}
+    const weapon=oni&&oni.weapon||katana;
+    const eyes=[0,1].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex,color:F.eye||0xff5a2a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.07);scene.add(s);noInk.push(s);return s;});
+    const solid={x:sp.x,z:sp.z,r:F.solidR||.25};solids.push(solid);
+    const e={enemy:true,root,model:m,mixer,A,head,spine,katana:weapon,eyes,mats,solid,tracker:combat.bladeTracker(),
+      death:createDeath(m),dG:new THREE.Vector3(),_kw:0,_kl:0,landed:false,melt:false,
+      pos:root.position,r:F.r||.3*S,h:F.h||[.2,1.85*S],hp:F.hp,max:F.hp,barH:2.1*S,F,S,home:sp,name:F.name,
+      state:'idle',st:0,at:0,cd:rnd(.3,1),face:Math.random()*7,mv:0,rb:0,phase:Math.random(),
+      knock:new THREE.Vector2(),lean:0,leanV:0,leanAx:new THREE.Vector3(1,0,0),strafe:Math.random()<.5?1:-1,
+      spawn:sp,hits:[],sdur:0,_lq:null,poise:0,F0:F,oni,scd:{leap:2.5,dash:3.5,jade:3},jhit:false,p2:false,tele:null,dd:0,dl:0,dhit:false,lt:new THREE.Vector2(),
+      alive(){return this.state!=='dead'&&this.state!=='spawn';},
+      // the player parried this one's blow (main.js passive): dir = from the player toward it.
+      // Rocks back; a blade hit (blade=true) from a normal shade also staggers it (knocked away)
+      // and cancels the rest of its swing; bosses (tough) and skills only rock.
+      parried(dir,blade){
+        if(!this.alive())return;
+        this.leanAx.set(dir.z,0,-dir.x).normalize();this.leanV+=6;
+        const busy=this.state==='leap'||this.state==='dash'||this.state==='jade';
+        if(blade&&!busy&&!this.F.tough){this.poise=1.4;this.state='stagger';this.st=0;this.sdur=.55;this.knock.set(dir.x,dir.z).multiplyScalar(2.6/this.S);}
+      },
+      hurt(amt,p,dir,big){
+        this.hp=Math.max(0,this.hp-amt);
+        // provoked: a hit tells it where you are, from any distance (shuriken from afar, or while
+        // it was busy with a clone): it locks onto the player for PROVOKE s and comes for you
+        if(player.alive()){this.provoked=PROVOKE;this.tg=player;this.tgT=PROVOKE;
+          if(this.state==='idle'){this.state='chase';this.st=0;}}
+        this.leanAx.set(dir.z,0,-dir.x).normalize();this.leanV+=big?7:4; // rock back, away from the blade
+        if(this.hp<=0){die(this,dir);return;}
+        // poise: after a stagger, normal hits can't stagger again for a moment (no stun-lock)
+        // phase 2: below half health the oni awakens (faster, shorter cooldowns, bigger waves)
+        if(this.F.skills&&!this.p2&&this.hp<=this.max*this.F.skills.phase2)awaken(this);
+        const F=this.F,busy=this.state==='leap'||this.state==='dash'||this.state==='jade'; // skills have full hyper armour
+        const stag=!busy&&(F.tough?big&&this.poise<=0:big||(this.poise<=0&&(this.state!=='attack'||this.at<F.atk.armor)));
+        if(stag){
+          this.poise=F.tough?3:1.4;this.state='stagger';this.st=0;this.sdur=big?.65:.32;this.knock.set(dir.x,dir.z).multiplyScalar((big?4.5:1.6)/this.S);
+        }
+      },
+    };
+    place(e,sp);combat.addTarget(e);list.push(e);return e;
+  }
+  function place(e,sp){
+    e.pos.set(sp.x,groundH(sp.x,sp.z),sp.z);e.solid.x=sp.x;e.solid.z=sp.z;e.solid.r=e.F0?.solidR||sp.kind?.solidR||.25;
+    e.face=Math.atan2(player.pos.x-sp.x,player.pos.z-sp.z);e.hp=e.max;e.state='idle';e.st=0;e.knock.set(0,0);e.provoked=0;e.tg=null;e.tgT=0;e.lean=e.leanV=0;
+    e.root.visible=true;e.root.position.y=groundH(sp.x,sp.z);e.root.rotation.x=0;e.death.undo();
+    for(const mt of e.mats){mt.opacity=1;mt.transparent=false;mt.needsUpdate=true;}
+    e.F=e.F0;e.p2=false;e.scd.leap=2.5;e.scd.dash=3.5;e.scd.jade=3;endTele(e);if(e.oni){e.oni.mask.emissive.setHex(e.oni.glow0||0);e.oni.charge&&e.oni.charge(0,false);}
+  }
+  function awaken(e){
+    e.p2=true;const F=e.F0;
+    e.F={...F,walk:F.walk*1.15,run:F.run*1.15,atk:{...F.atk,rate:F.atk.rate*1.25}};
+    if(e.oni)e.oni.mask.emissive.setHex(e.oni.glow1||0x6a0d06);
+    bossFx&&bossFx.awaken(e);
+  }
+  function endTele(e){if(e.tele){e.tele.end();e.tele=null;}}
+  // Boss: pick a skill when it's ready and the range fits (leap: mid-long, dash: mid).
+  function startSkill(e,dist){
+    const K=e.F.skills,canLeap=K.leap&&e.A.leap&&e.scd.leap<=0&&dist>=K.leap.min&&dist<=K.leap.max,canDash=K.dash&&e.scd.dash<=0&&dist>=K.dash.min&&dist<=K.dash.max;
+    const canJade=K.jade&&e.scd.jade<=0&&dist<=K.jade.max;
+    if(!canLeap&&!canDash&&!canJade)return false;
+    const P=(e.tg||player).pos,col=e.F.tint;
+    if(canJade&&(!canDash||dist<K.jade.max*.75||Math.random()<.5)){ // Jade Tide: plant the staff, a green circle fills round him
+      e.state='jade';e.st=0;e.at=0;e.jhit=false;
+      e.tele=bossFx?bossFx.circle(e.pos.x,e.pos.z,K.jade.r,K.jade.wind*(e.p2?.8:1)+.2,col):null;
+    }else if(canLeap&&(!canDash||Math.random()<.55)){
+      e.state='leap';e.st=0;e.at=K.leap.from;e.lt.set(P.x,P.z);
+      e.tele=bossFx?bossFx.circle(P.x,P.z,K.leap.hitR,(K.leap.impact-K.leap.from)/(K.leap.rate*(e.p2?1.15:1)),col):null;
+    }else{
+      e.state='dash';e.st=0;e.at=0;e.dd=0;e.dhit=false;e.dl=Math.min(K.dash.max,dist+2.5);
+      e.tele=bossFx?bossFx.line(e.pos.x,e.pos.z,e.face,e.dl,K.dash.w*2,K.dash.wind*(e.p2?.8:1),col):null;
+    }
+    bossFx&&bossFx.skill&&bossFx.skill(e,e.state);
+    return true;
+  }  function die(e,dir){
+    e.state='dead';e.st=0;e.solid.r=0;endTele(e);
+    // death animation: the Oni sinks to a knee; shades pitch forward or reel back and fall
+    e.knock.set(0,0);e.lean=e.leanV=0;if(e._lq){e.spine.quaternion.copy(e._lq);e._lq=null;}
+    e.dG.copy(e.pos);e.landed=e.melt=false;
+    e.death.start(e.F.oni||e.F.body?'kneel':Math.random()<.5?'fwd':'back');
+    const c=e.pos.clone();c.y+=1.1;
+    combat.splatter(c,dir,34,1.6);combat.splash(e.pos.x,e.pos.z,2.2,9);combat.splash(e.pos.x+dir.x*.8,e.pos.z+dir.z*.8,1.3,9);
+    for(const mt of e.mats){mt.transparent=true;mt.needsUpdate=true;}
+  }
+
+  // Move with walkable-area sliding and circular blockers (other foes, rocks, dummies, player).
+  function move(e,dx,dz){
+    let x=e.pos.x+dx,z=e.pos.z+dz;
+    if(!ok(x,z)){if(ok(x,e.pos.z))z=e.pos.z;else if(ok(e.pos.x,z))x=e.pos.x;else{x=e.pos.x;z=e.pos.z;}}
+    for(const o of solids){if(o===e.solid||!o.r)continue;const ax=x-o.x,az=z-o.z,d=Math.hypot(ax,az),m=o.r+.35;if(d<m&&d>0){x=o.x+ax/d*m;z=o.z+az/d*m;}}
+    if(player.alive()){const ax=x-player.pos.x,az=z-player.pos.z,d=Math.hypot(ax,az),m=.75;if(d<m&&d>0){x=player.pos.x+ax/d*m;z=player.pos.z+az/d*m;}}
+    e.pos.x=x;e.pos.z=z;e.solid.x=x;e.solid.z=z;
+  }
+
+  const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_wq=new THREE.Quaternion(),_v=new THREE.Vector3(),_hp=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+  function update(e,dt){
+    const free=e.state==='idle'||e.state==='chase'||e.state==='recover'||e.state==='stagger';
+    if(free&&((e.tgT=(e.tgT||0)-dt)<=0||!e.tg||!e.tg.alive())){e.tgT=RETARGET;e.tg=pickTarget(e);}
+    const T=e.tg||(e.tg=player); // a decoy gone mid-swing: pAlive is false, the swing just whiffs
+    const P=T.pos,dx=P.x-e.pos.x,dz=P.z-e.pos.z,dist=Math.hypot(dx,dz),pAlive=T.alive();
+    const FOE=e.F;e.st+=dt;e.cd-=dt;e.poise-=dt;let kl=0;
+    const prov=(e.provoked=Math.max(0,(e.provoked||0)-dt))>0&&T===player; // hit by you lately
+    if(FOE.skills){e.scd.leap-=dt;e.scd.dash-=dt;e.scd.jade-=dt;}
+    let speed=0,want=null,turn=6,sx=0,sz=0,kw=0;
+    switch(e.state){
+      case 'idle':{
+        if(pAlive&&(prov||dist<FOE.aggro&&Math.abs(P.y-e.pos.y)<3)){e.state='chase';e.st=0;break;}
+        const hx=e.spawn.x-e.pos.x,hz=e.spawn.z-e.pos.z;
+        if(Math.hypot(hx,hz)>1){want=Math.atan2(hx,hz);speed=FOE.walk;}
+        break;}
+      case 'chase':
+        if(!pAlive||(dist>FOE.leash&&!prov)){e.state='idle';e.st=0;break;}
+        want=Math.atan2(dx,dz);
+        if(FOE.skills&&pAlive&&e.cd<=0&&startSkill(e,dist))break;
+        if(dist>FOE.reach)speed=dist>6?FOE.run:FOE.walk;
+        else if(e.cd<=0&&list.filter(o=>o.state==='attack').length<FOE.maxAttackers&&Math.abs(wrap(want-e.face))<.6){
+          e.state='attack';e.st=0;e.at=0;e.hits=FOE.atk.hits.map(()=>false);
+        }else{ // wait your turn: circle the player, keep a little distance
+          const k=dist<1.4?-1:0;sx=(-dz*e.strafe+dx*k)/dist*1.1;sz=(dx*e.strafe+dz*k)/dist*1.1;
+          if(e.st%3<dt)e.strafe=Math.random()<.5?1:-1;
+        }
+        break;
+      case 'attack':{
+        const a=FOE.atk,t0=e.at;e.at+=dt*a.rate;
+        if(e.at<a.track&&pAlive){want=Math.atan2(dx,dz);turn=5;}
+        const fwd=(lunge(Math.min(e.at,a.to))-lunge(t0))*e.S;move(e,Math.sin(e.face)*fwd,Math.cos(e.face)*fwd);
+        a.hits.forEach((w,i)=>{
+          if(e.hits[i]||e.at<w[0]||e.at>w[1]||!pAlive)return;
+          if(e.tracker.test(P,.38,[.15,1.85],_hp)){e.hits[i]=true;T.hurt(Math.round(rnd(a.dmg[0],a.dmg[1])),_hp.clone(),e.tracker.dir.clone(),e);}
+        });
+        kw=Math.max(0,Math.min(1,e.at/a.in,(a.to-e.at)/a.out));
+        if(e.at>=a.to){e.state='recover';e.st=0;e.cd=rnd(1.1,2.3);}
+        break;}
+      case 'leap':{ // Oni Leap: run-up, leap, smash onto where the player stood -> ink shockwave
+        const L=FOE.skills.leap,t0=e.at;e.at+=dt*L.rate*(e.p2?1.15:1);
+        if(t0<L.lock&&pAlive){e.lt.set(P.x,P.z);if(e.tele)e.tele.move(P.x,P.z);want=Math.atan2(dx,dz);turn=8;}
+        if(t0<L.impact){ // steer the clip's travel so the smash lands short of the target by short
+          const a=Math.min(e.at,L.impact),clipLeft=leapRoot(L.impact)-leapRoot(t0),step=leapRoot(a)-leapRoot(t0);
+          const tx=e.lt.x-e.pos.x,tz=e.lt.y-e.pos.z,tl=Math.hypot(tx,tz),need=Math.max(0,tl-L.short*e.S);
+          if(clipLeft>1e-4&&tl>1e-3){const mvd=Math.min(need*step/clipLeft,need);move(e,tx/tl*mvd,tz/tl*mvd);}
+          if(e.at>=L.impact){ // the smash
+            endTele(e);const ix=e.pos.x+Math.sin(e.face)*L.short*e.S,iz=e.pos.z+Math.cos(e.face)*L.short*e.S;
+            if(pAlive&&Math.hypot(P.x-ix,P.z-iz)<L.hitR)T.hurt(Math.round(rnd(L.dmg[0],L.dmg[1])),new THREE.Vector3(P.x,P.y+1.1,P.z),null,e);
+            bossFx&&bossFx.slam(ix,iz,e);
+          }
+        }
+        kl=Math.max(0,Math.min(1,(e.at-L.from)/.12,(L.to-e.at)/.3));
+        if(e.at>=L.to){e.state='recover';e.st=0;e.cd=rnd(.9,1.6);e.scd.leap=L.cd*(e.p2?.6:1);}
+        break;}
+      case 'dash':{ // Oni Dash: a telegraphed line on the ground, then a lunge straight down it
+        const D=FOE.skills.dash,wind=D.wind*(e.p2?.8:1);
+        if(e.st<wind){
+          if(e.st<wind*.7&&pAlive){want=Math.atan2(dx,dz);turn=9;e.dl=Math.min(D.max,dist+2.5);}
+          e.at=Math.min(.5,e.st/wind*.5);kw=Math.min(1,e.st/.12);
+          if(e.tele)e.tele.set(e.pos.x,e.pos.z,e.face,e.dl);
+        }else if(e.dd<e.dl){
+          endTele(e);const s=Math.min(D.speed*(e.p2?1.15:1)*dt,e.dl-e.dd),x0=e.pos.x,z0=e.pos.z;
+          move(e,Math.sin(e.face)*s,Math.cos(e.face)*s);const got=Math.hypot(e.pos.x-x0,e.pos.z-z0);
+          e.dd+=s;if(got<s*.3)e.dd=e.dl; // blocked: stop
+          e.at=.6+.26*Math.min(1,e.dd/e.dl);kw=1;
+          if(!e.dhit&&pAlive){ // anything along this frame's stretch of the path is cut
+            const vx=e.pos.x-x0,vz=e.pos.z-z0,l2=vx*vx+vz*vz,u=l2>0?Math.max(0,Math.min(1,((P.x-x0)*vx+(P.z-z0)*vz)/l2)):0;
+            if(Math.hypot(P.x-(x0+vx*u),P.z-(z0+vz*u))<D.w){e.dhit=true;
+              T.hurt(Math.round(rnd(D.dmg[0],D.dmg[1])),new THREE.Vector3(P.x,P.y+1.1,P.z),null,e);}}
+          if((e.st*20|0)%2===0)combat.splash(e.pos.x,e.pos.z,.8,3.5); // ink trail
+        }else{
+          e.at+=dt*1.2;kw=Math.max(0,Math.min(1,(1.3-e.at)/.3));
+          if(e.at>=1.3){e.state='recover';e.st=0;e.cd=rnd(.8,1.4);e.scd.dash=D.cd*(e.p2?.6:1);}
+        }
+        break;}
+      case 'jade':{ // Jade Tide: raise the staff (the orb charges green), drive it down -> the circle
+        // is hit, then rings of jade spikes race outward
+        const K=FOE.skills.jade,wind=K.wind*(e.p2?.8:1);
+        if(e.st<wind){
+          if(pAlive){want=Math.atan2(dx,dz);turn=3;}
+          e.at=Math.min(.5,e.st/wind*.5);kw=Math.min(1,e.st/.15);
+          e.oni&&e.oni.charge&&e.oni.charge(e.st/wind,e.p2);
+        }else{
+          e.at=Math.min(1.32,e.at+dt*1.2);kw=Math.max(0,Math.min(1,(1.32-e.at)/.3));
+          if(!e.jhit&&e.at>=.72){e.jhit=true;endTele(e);
+            if(pAlive&&dist<K.r+.3)T.hurt(Math.round(rnd(K.dmg[0],K.dmg[1])),new THREE.Vector3(P.x,P.y+1.1,P.z),null,e);
+            const ix=e.pos.x+Math.sin(e.face)*.8*e.S,iz=e.pos.z+Math.cos(e.face)*.8*e.S;
+            bossFx&&bossFx.jade(ix,iz,e);}
+          if(e.jhit)e.oni&&e.oni.charge&&e.oni.charge(Math.max(0,1-(e.at-.72)/.5),e.p2);
+          if(e.at>=1.32){e.state='recover';e.st=0;e.cd=rnd(1,1.6);e.scd.jade=K.cd*(e.p2?.6:1);}
+        }
+        break;}
+      case 'recover':
+        if(pAlive){want=Math.atan2(dx,dz);if(dist<1.6)speed=-.9;}
+        if(e.st>.55){e.state='chase';e.st=0;}
+        break;
+      case 'stagger':
+        if(e.st>e.sdur){e.state='chase';e.st=0;e.cd=Math.max(e.cd,.4);}
+        break;
+      case 'dead':{
+        // the fall (death.js), an ink splash where the body lands, then it melts into ink
+        const D=e.death,st=D.style,R=D.root(e.st),fx=Math.sin(e.face),fz=Math.cos(e.face);
+        const melt0=st==='kneel'?2.8:st==='fwd'?1.9:1.6,mdur=st==='kneel'?1.1:1.2,m=Math.min(1,Math.max(0,(e.st-melt0)/mdur));
+        const fwd=R.slide-R.drop*Math.sin(R.pitch),gy=groundH(e.dG.x,e.dG.z);
+        e.pos.set(e.dG.x+fx*fwd,gy-R.drop*Math.cos(R.pitch)-.35*e.S*m*m,e.dG.z+fz*fwd);
+        e.root.rotation.x=R.pitch;
+        kw=e._kw*=Math.exp(-8*dt);kl=e._kl*=Math.exp(-8*dt); // the last swing eases out, no pop
+        if(!e.landed&&e.st>=DEATH_LAND[st]){e.landed=true;const d=st==='fwd'?.9:st==='back'?-.9:0;
+          combat.splash(e.pos.x+fx*d*e.S,e.pos.z+fz*d*e.S,1.6*e.S,7);}
+        if(!e.melt&&m>0){e.melt=true;const c=e.pos.clone();c.y+=.4*e.S;
+          combat.splatter(c,_up,st==='kneel'?60:22,st==='kneel'?2.4:1.2);combat.splash(e.pos.x,e.pos.z,(st==='kneel'?3:2)*e.S,9);}
+        for(const mt of e.mats)mt.opacity=1-m;
+        // gone for good: a slain shade does not re-form
+        if(m>=1)e.root.visible=false;
+        break;}
+      case 'spawn':{
+        const s=Math.min(1,e.st/1.2);
+        e.root.position.y=groundH(e.pos.x,e.pos.z)-1.9*(1-s)*(1-s);
+        for(const mt of e.mats)mt.opacity=s;
+        if(s>=1){for(const mt of e.mats){mt.transparent=false;mt.needsUpdate=true;}e.state='idle';e.st=0;}
+        break;}
+    }
+    // turn, walk, strafe, knockback
+    if(want!==null)e.face+=wrap(want-e.face)*Math.min(1,dt*turn);
+    if(speed)move(e,Math.sin(e.face)*speed*dt,Math.cos(e.face)*speed*dt);
+    if(sx||sz)move(e,sx*dt,sz*dt);
+    if(e.knock.lengthSq()>1e-4){move(e,e.knock.x*dt,e.knock.y*dt);e.knock.multiplyScalar(Math.exp(-7*dt));}
+    if(e.state!=='dead'&&e.state!=='spawn')e.root.position.y+=(groundH(e.pos.x,e.pos.z)-e.root.position.y)*Math.min(1,dt*14);
+    e.root.rotation.y=e.face;
+    if(!e.root.visible)return;
+
+    // animation: same shared-stride walk/run blend as the player, plus the attack one-shot
+    const sp=Math.abs(speed)+Math.hypot(sx,sz)*.8;
+    e.mv+=((sp>.1?1:0)-e.mv)*Math.min(1,dt*8);e.rb+=((sp>3?1:0)-e.rb)*Math.min(1,dt*6);
+    const wd=A(e).walk.getClip().duration,rd=A(e).run.getClip().duration;
+    const ss=sp/e.S; // a bigger body strides further for the same speed
+    e.phase=(e.phase+dt*e.mv*((1-e.rb)*Math.max(.5,ss/3.6)/wd+e.rb*(ss/7.5)/rd))%1;
+    A(e).walk.time=e.phase*wd;A(e).run.time=e.phase*rd;A(e).atk.time=Math.min(e.at,FOE.atk.to);
+    const lw=Math.max(0,1-kw-kl);if(e.state!=='dead'){e._kw=kw;e._kl=kl;}
+    A(e).walk.setEffectiveWeight((1-e.rb)*e.mv*lw);A(e).run.setEffectiveWeight(e.rb*e.mv*lw);
+    A(e).idle.setEffectiveWeight((1-e.mv)*lw);A(e).atk.setEffectiveWeight(kw);
+    if(A(e).leap){A(e).leap.time=e.state==='leap'?e.at:0;A(e).leap.setEffectiveWeight(kl);}
+    // hit lean on Spine1, undone before the mixer runs (r128 skips unchanged bones)
+    if(e._lq){e.spine.quaternion.copy(e._lq);e._lq=null;}
+    e.death.undo();
+    e.mixer.update(0);
+    if(e.state==='dead'){e.root.updateMatrixWorld(true);e.death.pose(e.st,e.face);}
+    e.leanV+=(-90*e.lean-11*e.leanV)*dt;e.lean+=e.leanV*dt;
+    if(Math.abs(e.lean)>1e-3){
+      e._lq=e.spine.quaternion.clone();
+      e.spine.parent.getWorldQuaternion(_pq);e.spine.getWorldQuaternion(_wq);
+      _q.setFromAxisAngle(e.leanAx,e.lean*.5);
+      e.spine.quaternion.copy(_pq.invert().multiply(_q.multiply(_wq)));
+    }
+    // eyes: on the face, flaring through the wind-up (the tell)
+    e.root.updateMatrixWorld(true);
+    e.head.getWorldPosition(_v);
+    const fx=Math.sin(e.face),fz=Math.cos(e.face);
+    const flare=e.state==='attack'&&e.at>.2&&e.at<.65?1+2.2*Math.sin(Math.PI*(e.at-.2)/.45):1;
+    e.eyes.forEach((s,i)=>{const side=(i?1:-1)*(e.F.eyeSide||.034);const ef=e.F.eyeFwd||.1;s.position.set(_v.x+(fx*ef+fz*side)*e.S,_v.y+(e.F.eyeUp||.085)*e.S,_v.z+(fz*ef-fx*side)*e.S);s.scale.setScalar(.07*flare*e.S*(e.p2?1.5:1));});
+    e.tracker.track(e.katana);
+  }
+  const A=e=>e.A;
+  function setEyes(e){const dead=e.state==='dead',v=e.root.visible&&(!dead||e.st<.6);
+    const o=e.state==='spawn'?Math.min(1,e.st/1.2):dead?1-e.st/.6:1; // the eyes go out as it falls
+    for(const s of e.eyes){s.visible=v;s.material.opacity=o;}}
+
+  return{
+    list,FOE,
+    spawn(n){for(let i=0;i<n;i++)make(spawns[i%spawns.length]);},
+    update(dt){for(const e of list){update(e,dt);setEyes(e);}},
+    // back to their posts, healed. revive: the slain come back too (when the player falls);
+    // otherwise (travelling between areas) they stay gone
+    reset(revive=true){for(const e of list){if(!revive&&e.state==='dead')continue;e.spawn=e.home;place(e,e.spawn);}},
+  };
+}
