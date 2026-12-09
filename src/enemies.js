@@ -9,6 +9,8 @@ import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { dressOni } from './oni.js';
 import { dressSamurai } from './samurai.js';
 import { dressTurtle } from './turtle.js';
+import { dressKage } from './kage.js';
+import { dressRaijin } from './raijin.js';
 import { createDeath, DEATH_LAND } from './death.js';
 import { charMaterial } from './realism.js';
 
@@ -22,6 +24,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const FOE={hp:90,aggro:12,leash:24,reach:2.0,walk:2.0,run:4.4,maxAttackers:2,
   atk:{to:1.32,rate:1.1,hits:[[.6,.86],[.96,1.2]],dmg:[9,13],armor:.55,in:.1,out:.22,track:.5},
   respawn:9};
+const SCD0={leap:2.5,dash:3.5,jade:3,crescent:2,split:6,drum:2,chain:5}; // boss skill cooldowns at the start of a fight
 
 function eyeTexture(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -84,7 +87,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     // bosses: a static model skinned onto this skeleton (samurai.js / turtle.js), dressed in the
     // rest pose with the root unscaled; dressOni (code armour) is the fallback
     let oni=null;if(F.oni||F.body){root.scale.setScalar(1);root.updateMatrixWorld(true);
-      oni=F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
+      oni=F.body==='raijin'?dressRaijin(m):F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):F.body==='kage'&&bodies.kage?dressKage(m,bodies.kage,{fake:!!F.fake}):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
       mats.push(...oni.mats);root.scale.setScalar(S);}
     const weapon=oni&&oni.weapon||katana;
     const eyes=[0,1].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex,color:F.eye||0xff5a2a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.07);scene.add(s);noInk.push(s);return s;});
@@ -94,15 +97,17 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
       pos:root.position,r:F.r||.3*S,h:F.h||[.2,1.85*S],hp:F.hp,max:F.hp,barH:2.1*S,F,S,home:sp,name:F.name,
       state:'idle',st:0,at:0,cd:rnd(.3,1),face:Math.random()*7,mv:0,rb:0,phase:Math.random(),
       knock:new THREE.Vector2(),lean:0,leanV:0,leanAx:new THREE.Vector3(1,0,0),strafe:Math.random()<.5?1:-1,
-      spawn:sp,hits:[],sdur:0,_lq:null,poise:0,F0:F,oni,scd:{leap:2.5,dash:3.5,jade:3},jhit:false,p2:false,tele:null,dd:0,dl:0,dhit:false,lt:new THREE.Vector2(),
-      alive(){return this.state!=='dead'&&this.state!=='spawn';},
+      spawn:sp,hits:[],sdur:0,_lq:null,poise:0,F0:F,oni,scd:{...SCD0},jhit:false,p2:false,tele:null,dd:0,dl:0,dhit:false,lt:new THREE.Vector2(),
+      chit:false,second:false,splitOn:false,splitT:0,realHits:0,pools:null,poolTele:[],eyeLag:0,
+      bolts:[],dn:0,pul:0,huntT:0,tvx:0,tvz:0,lpx:sp.x,lpz:sp.z,cpair:null,
+      alive(){return this.state!=='dead'&&this.state!=='spawn'&&this.state!=='hidden'&&this.state!=='split';},
       // the player parried this one's blow (main.js passive): dir = from the player toward it.
       // Rocks back; a blade hit (blade=true) from a normal shade also staggers it (knocked away)
       // and cancels the rest of its swing; bosses (tough) and skills only rock.
       parried(dir,blade){
         if(!this.alive())return;
         this.leanAx.set(dir.z,0,-dir.x).normalize();this.leanV+=6;
-        const busy=this.state==='leap'||this.state==='dash'||this.state==='jade';
+        const busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain';
         if(blade&&!busy&&!this.F.tough){this.poise=1.4;this.state='stagger';this.st=0;this.sdur=.55;this.knock.set(dir.x,dir.z).multiplyScalar(2.6/this.S);}
       },
       hurt(amt,p,dir,big){
@@ -116,7 +121,8 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         // poise: after a stagger, normal hits can't stagger again for a moment (no stun-lock)
         // phase 2: below half health the oni awakens (faster, shorter cooldowns, bigger waves)
         if(this.F.skills&&!this.p2&&this.hp<=this.max*this.F.skills.phase2)awaken(this);
-        const F=this.F,busy=this.state==='leap'||this.state==='dash'||this.state==='jade'; // skills have full hyper armour
+        if(this.splitOn&&++this.realHits>=SPLIT_BREAK)dismissFakes(this); // found the real one: the copies melt
+        const F=this.F,busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain'; // skills have full hyper armour
         const stag=!busy&&(F.tough?big&&this.poise<=0:big||(this.poise<=0&&(this.state!=='attack'||this.at<F.atk.armor)));
         if(stag){
           this.poise=F.tough?3:1.4;this.state='stagger';this.st=0;this.sdur=big?.65:.32;this.knock.set(dir.x,dir.z).multiplyScalar((big?4.5:1.6)/this.S);
@@ -125,12 +131,43 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     };
     place(e,sp);combat.addTarget(e);list.push(e);return e;
   }
+  // solid look (fakes stay translucent)
+  function solidMats(e){const fk=!!e.F0.fake;for(const mt of e.mats){mt.opacity=fk?.85:1;mt.transparent=fk;mt.needsUpdate=true;}}
   function place(e,sp){
     e.pos.set(sp.x,groundH(sp.x,sp.z),sp.z);e.solid.x=sp.x;e.solid.z=sp.z;e.solid.r=e.F0?.solidR||sp.kind?.solidR||.25;
-    e.face=Math.atan2(player.pos.x-sp.x,player.pos.z-sp.z);e.hp=e.max;e.state='idle';e.st=0;e.knock.set(0,0);e.provoked=0;e.tg=null;e.tgT=0;e.lean=e.leanV=0;
+    e.face=Math.atan2(player.pos.x-sp.x,player.pos.z-sp.z);e.hp=e.max;e.state='idle';e.st=0;e.knock.set(0,0);e.provoked=0;e.flash=0;e.tg=null;e.tgT=0;e.lean=e.leanV=0;
     e.root.visible=true;e.root.position.y=groundH(sp.x,sp.z);e.root.rotation.x=0;e.death.undo();
-    for(const mt of e.mats){mt.opacity=1;mt.transparent=false;mt.needsUpdate=true;}
-    e.F=e.F0;e.p2=false;e.scd.leap=2.5;e.scd.dash=3.5;e.scd.jade=3;endTele(e);if(e.oni){e.oni.mask.emissive.setHex(e.oni.glow0||0);e.oni.charge&&e.oni.charge(0,false);}
+    solidMats(e);
+    e.F=e.F0;e.p2=false;Object.assign(e.scd,SCD0);endTele(e);if(e.oni){e.oni.mask.emissive.setHex(e.oni.glow0||0);e.oni.charge&&e.oni.charge(0,false);}
+    e.splitOn=false;e.realHits=0;e.eyeLag=0;e.second=false;endPools(e);
+    clearBolts(e);e.pul=0;e.huntT=0;if(e.oni&&e.oni.pulse)e.oni.pulse(0);
+    if(e.F0.fake){e.state='hidden';e.root.visible=false;e.solid.r=0;} // Shadow Split copies wait unseen
+  }
+  // ---- Shadow Split (Kage-Shogun): the boss sinks into ink, pools open round the target, and he
+  // rises from one while copies rise from the others (only his eyes burn red; theirs are purple).
+  // The copies are this list's `fake` foes (hidden until used). Ends after `life` s, or once the
+  // real one has been hit SPLIT_BREAK times, or when he dies: the copies burst into ink.
+  const SPLIT_SINK=.8,SPLIT_BREAK=2;
+  let FK=null;const fakes=()=>FK||(FK=list.filter(o=>o.F0.fake)); // built once all spawns exist
+  function endPools(e){for(const t of e.poolTele)t.end();e.poolTele.length=0;}
+  function dismissFakes(e){e.splitOn=false;for(const f of fakes())if(f.state!=='hidden')die(f,_up);}
+  function startSplit(e,K){
+    const T=e.tg||player,n=Math.min(fakes().length+1,K.count+(e.p2?1:0)),a0=Math.random()*6.28,pools=[];
+    for(let i=0;i<n;i++){let p=null;
+      for(const r of[6,4.5,3]){const a=a0+i/n*6.28,x=T.pos.x+Math.sin(a)*r,z=T.pos.z+Math.cos(a)*r;if(ok(x,z)){p={x,z};break;}}
+      pools.push(p||{x:e.pos.x+Math.sin(a0+i)*1.5,z:e.pos.z+Math.cos(a0+i)*1.5});}
+    e.pools=pools;e.state='split';e.st=0;e.solid.r=0; // no blocker while he is under the ink
+    for(const p of pools)e.poolTele.push(bossFx?bossFx.circle(p.x,p.z,1.6,SPLIT_SINK,[.43,.31,.66]):{end(){}});
+  }
+  function riseSplit(e,K){
+    endPools(e);const pools=e.pools,real=Math.random()*pools.length|0,T=e.tg||player;
+    const up=(o,p)=>{o.pos.set(p.x,groundH(p.x,p.z)-1.9*o.S,p.z); // start under the floor: no one-frame pop before the spawn case runs
+      o.solid.x=p.x;o.solid.z=p.z;o.face=Math.atan2(T.pos.x-p.x,T.pos.z-p.z);
+      o.root.visible=true;o.state='spawn';o.st=0;o.knock.set(0,0);};
+    up(e,pools[real]);e.eyeLag=.15;e.solid.r=e.F0.solidR||.25;
+    let j=0;for(const f of fakes()){if(f.state!=='hidden')continue;let i=j++;if(i>=real)i++;if(i>=pools.length)break;
+      f.hp=f.max;f.F=f.F0;f.tg=player;f.provoked=0;f.cd=rnd(.6,1.4);f.solid.r=f.F0.solidR||.25;f.death.undo();f.root.rotation.x=0;up(f,pools[i]);}
+    e.splitOn=true;e.splitT=K.life;e.realHits=0;e.scd.split=K.cd*(e.p2?.6:1);
   }
   function awaken(e){
     e.p2=true;const F=e.F0;
@@ -139,13 +176,39 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     bossFx&&bossFx.awaken(e);
   }
   function endTele(e){if(e.tele){e.tele.end();e.tele=null;}}
+  // ---- lightning (Raijin): a bolt lands `t` s after its circle opened; it strikes the player and
+  // decoys inside r. Queued per boss, they keep falling after he moves on (not after he dies).
+  const segDist=(px,pz,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz,u=l2>0?Math.max(0,Math.min(1,((px-ax)*vx+(pz-az)*vz)/l2)):0;return Math.hypot(px-ax-vx*u,pz-az-vz*u);};
+  function queueBolt(e,x,z,r,delay,dmg,col){e.bolts.push({x,z,r,t:delay,dmg,tele:bossFx?bossFx.circle(x,z,r,delay,col):null});}
+  function updateBolts(e,dt){
+    for(let i=e.bolts.length-1;i>=0;i--){const b=e.bolts[i];if((b.t-=dt)>0)continue;e.bolts.splice(i,1);b.tele&&b.tele.end();
+      bossFx&&bossFx.bolt&&bossFx.bolt(b.x,b.z,e);
+      for(const t of[player,...decoys()]){if(!t.alive())continue;
+        if(Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<b.r+.15)t.hurt(Math.round(rnd(b.dmg[0],b.dmg[1])),new THREE.Vector3(t.pos.x,t.pos.y+1.1,t.pos.z),null,e);}}
+  }
+  function clearBolts(e){for(const b of e.bolts)b.tele&&b.tele.end();e.bolts.length=0;}
   // Boss: pick a skill when it's ready and the range fits (leap: mid-long, dash: mid).
   function startSkill(e,dist){
     const K=e.F.skills,canLeap=K.leap&&e.A.leap&&e.scd.leap<=0&&dist>=K.leap.min&&dist<=K.leap.max,canDash=K.dash&&e.scd.dash<=0&&dist>=K.dash.min&&dist<=K.dash.max;
     const canJade=K.jade&&e.scd.jade<=0&&dist<=K.jade.max;
-    if(!canLeap&&!canDash&&!canJade)return false;
+    const canCres=K.crescent&&e.scd.crescent<=0&&dist<=K.crescent.max;
+    const canSplit=K.split&&e.scd.split<=0&&dist<=(K.split.max||9)&&!e.splitOn&&fakes().some(f=>f.state==='hidden');
+    const canDrum=K.drum&&e.scd.drum<=0&&dist<=K.drum.max,canChain=K.chain&&e.scd.chain<=0&&dist<=K.chain.max;
+    if(!canLeap&&!canDash&&!canJade&&!canCres&&!canSplit&&!canDrum&&!canChain)return false;
     const P=(e.tg||player).pos,col=e.F.tint;
-    if(canJade&&(!canDash||dist<K.jade.max*.75||Math.random()<.5)){ // Jade Tide: plant the staff, a green circle fills round him
+    if(canSplit){startSplit(e,K.split);bossFx&&bossFx.skill&&bossFx.skill(e,'split');return true;}
+    if(canChain&&(!canDrum||Math.random()<.45)){ // Thunder Chain: the two posts whose line runs nearest you
+      const C=K.chain,ps=C.posts;let best=null,bd=Infinity;
+      for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const d=segDist(P.x,P.z,ps[i][0],ps[i][1],ps[j][0],ps[j][1]);if(d<bd){bd=d;best=[i,j];}}
+      const [i,j]=best,a=ps[i],b=ps[j];e.cpair=best;e.state='chain';e.st=0;e.at=0;e.chit=false;
+      e.tele=bossFx?bossFx.line(a[0],a[1],Math.atan2(b[0]-a[0],b[1]-a[1]),Math.hypot(b[0]-a[0],b[1]-a[1]),C.w,e.p2?C.wind2:C.wind,col):null;
+      bossFx&&bossFx.skill&&bossFx.skill(e,'chain');return true;}
+    if(canDrum&&(!canLeap||Math.random()<.65)){e.state='drum';e.st=0;e.at=.3;e.dn=0;bossFx&&bossFx.skill&&bossFx.skill(e,'drum');return true;}
+    if(canCres&&(!canDash||dist<K.crescent.max*.8||Math.random()<.5)){ // Crescent Cut: a silver-purple fan fills in front of him
+      const C=K.crescent;e.state='crescent';e.st=0;e.at=0;e.chit=false;e.second=false;
+      e.carc=(e.p2?C.arc2:C.arc)*Math.PI/180;e.cwind=C.wind*(e.p2?.85:1); // latched: an awakening mid-wind-up must not change the fan shown
+      e.tele=bossFx?bossFx.cone(e.pos.x,e.pos.z,e.face,C.r,e.carc,e.cwind,col):null;
+    }else if(canJade&&(!canDash||dist<K.jade.max*.75||Math.random()<.5)){ // Jade Tide: plant the staff, a green circle fills round him
       e.state='jade';e.st=0;e.at=0;e.jhit=false;
       e.tele=bossFx?bossFx.circle(e.pos.x,e.pos.z,K.jade.r,K.jade.wind*(e.p2?.8:1)+.2,col):null;
     }else if(canLeap&&(!canDash||Math.random()<.55)){
@@ -157,7 +220,12 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     }
     bossFx&&bossFx.skill&&bossFx.skill(e,e.state);
     return true;
-  }  function die(e,dir){
+  }
+  function die(e,dir){
+    if(e.F0.fake){ // a Shadow Split copy: bursts into purple-black ink at once, gone until the next split
+      endTele(e);e.state='hidden';e.st=0;e.solid.r=0;e.root.visible=false;
+      const c=e.pos.clone();c.y+=1.1*e.S;combat.splatter(c,dir||_up,26,1.5);combat.splash(e.pos.x,e.pos.z,1.6,8);return;}
+    if(e.splitOn)dismissFakes(e);endPools(e);clearBolts(e);if(e.cpair){bossFx&&bossFx.posts&&bossFx.posts(e.cpair,0);e.cpair=null;}
     e.state='dead';e.st=0;e.solid.r=0;endTele(e);
     // death animation: the Oni sinks to a knee; shades pitch forward or reel back and fall
     e.knock.set(0,0);e.lean=e.leanV=0;if(e._lq){e.spine.quaternion.copy(e._lq);e._lq=null;}
@@ -185,7 +253,15 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     const P=T.pos,dx=P.x-e.pos.x,dz=P.z-e.pos.z,dist=Math.hypot(dx,dz),pAlive=T.alive();
     const FOE=e.F;e.st+=dt;e.cd-=dt;e.poise-=dt;let kl=0;
     const prov=(e.provoked=Math.max(0,(e.provoked||0)-dt))>0&&T===player; // hit by you lately
-    if(FOE.skills){e.scd.leap-=dt;e.scd.dash-=dt;e.scd.jade-=dt;}
+    if(FOE.skills){for(const k in e.scd)e.scd[k]-=dt;
+      if(e.splitOn&&(e.splitT-=dt)<=0)dismissFakes(e); // the copies don't last
+      if(e.bolts.length)updateBolts(e,dt);
+      if(e.oni&&e.oni.pulse&&e.pul>0){e.pul=Math.max(0,e.pul-dt*3.5);e.oni.pulse(e.pul);}
+      // the target's velocity (smoothed): Drum Thunder opens its later circles where you're heading
+      if(dt>0){e.tvx+=((P.x-e.lpx)/dt-e.tvx)*Math.min(1,dt*6);e.tvz+=((P.z-e.lpz)/dt-e.tvz)*Math.min(1,dt*6);}e.lpx=P.x;e.lpz=P.z;
+      // phase 2 (Raijin): the storm hunts you, a small white circle under your feet every few seconds
+      const H=FOE.skills.hunt;
+      if(H&&e.p2&&pAlive&&e.state!=='dead'&&(e.huntT-=dt)<=0){e.huntT=H.every;queueBolt(e,P.x,P.z,H.r,H.delay,H.dmg,[.9,.92,1]);}}
     let speed=0,want=null,turn=6,sx=0,sz=0,kw=0;
     switch(e.state){
       case 'idle':{
@@ -198,7 +274,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         want=Math.atan2(dx,dz);
         if(FOE.skills&&pAlive&&e.cd<=0&&startSkill(e,dist))break;
         if(dist>FOE.reach)speed=dist>6?FOE.run:FOE.walk;
-        else if(e.cd<=0&&list.filter(o=>o.state==='attack').length<FOE.maxAttackers&&Math.abs(wrap(want-e.face))<.6){
+        else if(e.cd<=0&&list.filter(o=>o.state==='attack'&&!o.F0.fake).length<FOE.maxAttackers&&Math.abs(wrap(want-e.face))<.6){
           e.state='attack';e.st=0;e.at=0;e.hits=FOE.atk.hits.map(()=>false);
         }else{ // wait your turn: circle the player, keep a little distance
           const k=dist<1.4?-1:0;sx=(-dz*e.strafe+dx*k)/dist*1.1;sz=(dx*e.strafe+dz*k)/dist*1.1;
@@ -211,7 +287,9 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         const fwd=(lunge(Math.min(e.at,a.to))-lunge(t0))*e.S;move(e,Math.sin(e.face)*fwd,Math.cos(e.face)*fwd);
         a.hits.forEach((w,i)=>{
           if(e.hits[i]||e.at<w[0]||e.at>w[1]||!pAlive)return;
-          if(e.tracker.test(P,.38,[.15,1.85],_hp)){e.hits[i]=true;T.hurt(Math.round(rnd(a.dmg[0],a.dmg[1])),_hp.clone(),e.tracker.dir.clone(),e);}
+          if(e.tracker.test(P,.38,[.15,1.85],_hp)){e.hits[i]=true;
+            if(FOE.fake){combat.splash(P.x,P.z,.7,3);return;} // a copy's blade is only shadow: no harm
+            T.hurt(Math.round(rnd(a.dmg[0],a.dmg[1])),_hp.clone(),e.tracker.dir.clone(),e);}
         });
         kw=Math.max(0,Math.min(1,e.at/a.in,(a.to-e.at)/a.out));
         if(e.at>=a.to){e.state='recover';e.st=0;e.cd=rnd(1.1,2.3);}
@@ -270,6 +348,57 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
           if(e.at>=1.32){e.state='recover';e.st=0;e.cd=rnd(1,1.6);e.scd.jade=K.cd*(e.p2?.6:1);}
         }
         break;}
+      case 'crescent':{ // Crescent Cut: wind-up while the fan fills (aim locks at 70%), then one wide
+        // cut across it: hit inside r and the arc. Phase 2: a wider fan and a second cut sweeping back.
+        const C=FOE.skills.crescent,wind=e.second?C.gap:e.cwind,arc=e.carc;
+        if(e.st<wind){
+          if(e.st<wind*.7&&pAlive){want=Math.atan2(dx,dz);turn=9;}
+          e.at=e.second?e.at+(.5-e.at)*Math.min(1,dt*12):Math.min(.5,e.st/wind*.5); // the return cut eases back to the wind-up
+          kw=Math.min(1,e.st/.12+(e.second?1:0));
+          if(e.tele)e.tele.aim(e.pos.x,e.pos.z,e.face);
+        }else{
+          if(!e.chit){e.chit=true;endTele(e);e.at=Math.max(e.at,.9);
+            if(pAlive&&dist<C.r+.3&&Math.abs(wrap(Math.atan2(dx,dz)-e.face))<arc/2+.08)
+              T.hurt(Math.round(rnd(C.dmg[0],C.dmg[1])),new THREE.Vector3(P.x,P.y+1.1,P.z),null,e);
+            bossFx&&bossFx.crescent(e.pos.x,e.pos.z,e.face,C.r,arc,e);}
+          e.at=Math.min(1.32,e.at+dt*1.4);kw=Math.max(0,Math.min(1,(1.32-e.at)/.3));
+          if(e.at>=1.2&&e.p2&&!e.second){ // the return cut: a fresh fan, a short wind-up
+            e.second=true;e.chit=false;e.st=0;
+            e.tele=bossFx?bossFx.cone(e.pos.x,e.pos.z,e.face,C.r,arc,C.gap,e.F.tint):null;}
+          else if(e.at>=1.32){e.state='recover';e.st=0;e.cd=rnd(.9,1.5);e.scd.crescent=C.cd*(e.p2?.6:1);}
+        }
+        break;}
+      case 'split':{ // Shadow Split: sinking into the ink pool; at SPLIT_SINK he and the copies rise
+        e.root.position.y=groundH(e.pos.x,e.pos.z)-2.4*Math.min(1,e.st/SPLIT_SINK)**2;
+        if(e.st<.2&&(e.st*30|0)%2===0)combat.splash(e.pos.x,e.pos.z,1.4,5);
+        if(e.st>=SPLIT_SINK)riseSplit(e,FOE.skills.split);
+        break;}
+      case 'drum':{ // Drum Thunder: he beats the drums on his back; each beat opens a circle round you
+        // (the first on you, the later ones where you're heading); each circle's bolt lands `delay` s
+        // after it opened, in the order they opened: step into a circle that has already struck
+        const K=FOE.skills.drum,n=e.p2?K.beats2:K.beats,bt=e.p2?K.beat2:K.beat;
+        if(pAlive){want=Math.atan2(dx,dz);turn=4;}
+        while(e.dn<n&&e.st>=.25+e.dn*bt){
+          const lead=e.dn?K.lead:0;let x=P.x+e.tvx*lead,z=P.z+e.tvz*lead;if(!ok(x,z)){x=P.x;z=P.z;}
+          queueBolt(e,x,z,K.r,K.delay,K.dmg,e.F.tint);e.dn++;e.pul=1;}
+        const ph=((e.st-.25)%bt)/bt; // a beat: the arm snaps down at each strike, rises between
+        e.at=e.st<.25?.3+e.st*.8:.5-.18*Math.max(0,1-ph*4);
+        const end=.25+n*bt+.15;kw=Math.max(0,Math.min(1,e.st/.15,(end+.3-e.st)/.3));
+        if(e.st>=end+.3){e.state='recover';e.st=0;e.cd=rnd(.8,1.3);e.scd.drum=K.cd*(e.p2?.65:1);}
+        break;}
+      case 'chain':{ // Thunder Chain: the two posts glow while the lane between them fills; then the
+        // bolt jumps post to post: anything in the lane is struck
+        const C=FOE.skills.chain,wind=e.p2?C.wind2:C.wind,ps=C.posts,[i,j]=e.cpair;
+        if(pAlive){want=Math.atan2(dx,dz);turn=4;}
+        e.at=Math.min(.5,e.st/wind*.5);kw=Math.max(0,Math.min(1,e.st/.15,(wind+.6-e.st)/.3));
+        bossFx&&bossFx.posts&&bossFx.posts(e.cpair,e.chit?Math.max(0,1-(e.st-wind)/.3):Math.min(1,e.st/wind));
+        if(!e.chit&&e.st>=wind){e.chit=true;endTele(e);e.pul=1;
+          const a=ps[i],b=ps[j];bossFx&&bossFx.chain(a[0],a[1],b[0],b[1],e);
+          for(const t of[player,...decoys()]){if(!t.alive())continue;
+            if(segDist(t.pos.x,t.pos.z,a[0],a[1],b[0],b[1])<C.w/2+.15)t.hurt(Math.round(rnd(C.dmg[0],C.dmg[1])),new THREE.Vector3(t.pos.x,t.pos.y+1.1,t.pos.z),null,e);}}
+        if(e.st>=wind+.6){bossFx&&bossFx.posts&&bossFx.posts(e.cpair,0);e.cpair=null;e.state='recover';e.st=0;e.cd=rnd(.8,1.3);e.scd.chain=C.cd*(e.p2?.65:1);}
+        break;}
+      case 'hidden':break;
       case 'recover':
         if(pAlive){want=Math.atan2(dx,dz);if(dist<1.6)speed=-.9;}
         if(e.st>.55){e.state='chase';e.st=0;}
@@ -295,9 +424,9 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         break;}
       case 'spawn':{
         const s=Math.min(1,e.st/1.2);
-        e.root.position.y=groundH(e.pos.x,e.pos.z)-1.9*(1-s)*(1-s);
-        for(const mt of e.mats)mt.opacity=s;
-        if(s>=1){for(const mt of e.mats){mt.transparent=false;mt.needsUpdate=true;}e.state='idle';e.st=0;}
+        e.root.position.y=groundH(e.pos.x,e.pos.z)-1.9*e.S*(1-s)*(1-s);
+        for(const mt of e.mats)mt.opacity=s*(e.F0.fake?.85:1);
+        if(s>=1){solidMats(e);e.state='idle';e.st=0;}
         break;}
     }
     // turn, walk, strafe, knockback
@@ -305,7 +434,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     if(speed)move(e,Math.sin(e.face)*speed*dt,Math.cos(e.face)*speed*dt);
     if(sx||sz)move(e,sx*dt,sz*dt);
     if(e.knock.lengthSq()>1e-4){move(e,e.knock.x*dt,e.knock.y*dt);e.knock.multiplyScalar(Math.exp(-7*dt));}
-    if(e.state!=='dead'&&e.state!=='spawn')e.root.position.y+=(groundH(e.pos.x,e.pos.z)-e.root.position.y)*Math.min(1,dt*14);
+    if(e.state!=='dead'&&e.state!=='spawn'&&e.state!=='split')e.root.position.y+=(groundH(e.pos.x,e.pos.z)-e.root.position.y)*Math.min(1,dt*14);
     e.root.rotation.y=e.face;
     if(!e.root.visible)return;
 
@@ -337,18 +466,27 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     e.head.getWorldPosition(_v);
     const fx=Math.sin(e.face),fz=Math.cos(e.face);
     const flare=e.state==='attack'&&e.at>.2&&e.at<.65?1+2.2*Math.sin(Math.PI*(e.at-.2)/.45):1;
-    e.eyes.forEach((s,i)=>{const side=(i?1:-1)*(e.F.eyeSide||.034);const ef=e.F.eyeFwd||.1;s.position.set(_v.x+(fx*ef+fz*side)*e.S,_v.y+(e.F.eyeUp||.085)*e.S,_v.z+(fz*ef-fx*side)*e.S);s.scale.setScalar(.07*flare*e.S*(e.p2?1.5:1));});
+    const fl=e.flash>0?1+1.6*Math.sin(Math.min(1,e.flash/.7)*Math.PI):1; // alarm(): the eyes flare
+    e.eyes.forEach((s,i)=>{const side=(i?1:-1)*(e.F.eyeSide||.034);const ef=e.F.eyeFwd||.1;s.position.set(_v.x+(fx*ef+fz*side)*e.S,_v.y+(e.F.eyeUp||.085)*e.S,_v.z+(fz*ef-fx*side)*e.S);s.scale.setScalar(.07*flare*fl*e.S*(e.p2?1.5:1));});
     e.tracker.track(e.katana);
   }
   const A=e=>e.A;
   function setEyes(e){const dead=e.state==='dead',v=e.root.visible&&(!dead||e.st<.6);
-    const o=e.state==='spawn'?Math.min(1,e.st/1.2):dead?1-e.st/.6:1; // the eyes go out as it falls
+    // a split's rise: the eyes light in the last .3 s, the real one's (red) `eyeLag` later than the copies'
+    const sp=e.state==='spawn'?(e.F0.skills&&e.F0.skills.split||e.F0.fake?Math.min(1,Math.max(0,(e.st-.9-e.eyeLag)/.3)):Math.min(1,e.st/1.2)):1;
+    const o=e.state==='split'?Math.max(0,1-e.st/.3):e.state==='spawn'?sp:dead?1-e.st/.6:1; // the eyes go out as it falls
     for(const s of e.eyes){s.visible=v;s.material.opacity=o;}}
 
   return{
     list,FOE,
     spawn(n){for(let i=0;i<n;i++)make(spawns[i%spawns.length]);},
-    update(dt){for(const e of list){update(e,dt);setEyes(e);}},
+    update(dt){for(const e of list){if(e.flash>0)e.flash-=dt;update(e,dt);setEyes(e);}},
+    // wake them (the Taki-dera bell): every living foe that pred() picks is provoked by the player
+    // (comes for you from any range, like being hit) and its eyes flare. Returns how many.
+    alarm(pred=()=>true,dur=PROVOKE){let n=0;if(!player.alive())return 0;
+      for(const e of list){if(!e.alive()||!pred(e))continue;n++;e.flash=.7;e.provoked=dur;e.tg=player;e.tgT=dur;
+        if(e.state==='idle'){e.state='chase';e.st=0;}}
+      return n;},
     // back to their posts, healed. revive: the slain come back too (when the player falls);
     // otherwise (travelling between areas) they stay gone
     reset(revive=true){for(const e of list){if(!revive&&e.state==='dead')continue;e.spawn=e.home;place(e,e.spawn);}},

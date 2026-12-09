@@ -62,7 +62,8 @@ function makeDummyMesh(){
   return g;
 }
 
-export function createCombat({scene,noInk,cam,groundH,solids,onHit}){
+export function createCombat({scene,noInk,cam,groundH,solids,onHit,onKill}){
+  let mul=1; // player damage multiplier (ink scrolls: setMul)
   const root=new THREE.Group();scene.add(root);noInk.push(root);
   const brush=brushTexture(),blots=[blotTexture(9),blotTexture(14),blotTexture(5)];
 
@@ -156,13 +157,14 @@ void main(){
   }
   const _ax=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
   function damage(t,amt,p,dir,big){
-    t.show=3;
+    t.show=3;amt=Math.round(amt*mul);const was=t.alive();
     _ax.set(dir.x,0,dir.z);if(_ax.lengthSq()<1e-6)_ax.set(p.x-t.pos.x,0,p.z-t.pos.z);_ax.normalize();
     number(p,amt,big?'big':'');
     splatter(p,_ax,big?22:11,big?1.35:1);
     splash(t.pos.x+_ax.x*rnd(.4,.9),t.pos.z+_ax.z*rnd(.4,.9),big?rnd(1.2,1.6):rnd(.6,.9));
     t.hurt(amt,p,_ax.clone(),big);
     onHit&&onHit(t,amt,big);
+    if(was&&!t.alive())onKill&&onKill(t);
   }
 
   // Straw training dummy: wobbles on a damped spring, topples at 0 HP, sinks, grows back.
@@ -269,7 +271,7 @@ void main(){
 
   return{
     targets,addTarget,addDummy,makeStroke,bladeTracker,attack,sweep,area,hit,nearest,number,splatter,splash,
-    trackBlade:k=>player.track(k),
+    trackBlade:k=>player.track(k),setMul:m=>{mul=m;},
     update(dt){updateFx(dt);updateTargets(dt);},
   };
 }

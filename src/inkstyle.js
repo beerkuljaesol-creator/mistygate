@@ -160,11 +160,11 @@ function paperTexture(N=512){
 export function paperPass(){
   const mat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,
     blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,
-    uniforms:{tP:{value:paperTexture()},res:{value:new THREE.Vector2(1,1)}},
+    uniforms:{tP:{value:paperTexture()},res:{value:new THREE.Vector2(1,1)},tint:{value:new THREE.Color(1,1,1)}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`varying vec2 vUv;uniform sampler2D tP;uniform vec2 res;
+    fragmentShader:`varying vec2 vUv;uniform sampler2D tP;uniform vec2 res;uniform vec3 tint;
 void main(){
-  vec3 p=texture2D(tP,gl_FragCoord.xy/512.).rgb;
+  vec3 p=texture2D(tP,gl_FragCoord.xy/512.).rgb*tint; // tint: the night's blue-grey wash
   vec2 q=vUv-.5;q.x*=res.x/res.y;
   float r=length(q*vec2(.85,1.));
   // ragged ink-wash vignette: darker, wobbly at the edges like a brushed frame
@@ -174,5 +174,5 @@ void main(){
 }`});
   const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat));
-  return {scene,cam,setSize(w,h){mat.uniforms.res.value.set(w,h);}};
+  return {scene,cam,setSize(w,h){mat.uniforms.res.value.set(w,h);},setTint(hex){mat.uniforms.tint.value.set(hex);}};
 }

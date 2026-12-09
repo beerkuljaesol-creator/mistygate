@@ -27,10 +27,11 @@ export function builder(){
 }
 export function mergeGeos(list){
   const gs=list.map(g=>g.index?g.toNonIndexed():g),out=new THREE.BufferGeometry();
-  for(const [a,n] of[['position',3],['normal',3],['uv',2]]){
+  const col=gs.some(g=>g.attributes.color); // vertex colours kept when any part has them (missing = white)
+  for(const [a,n] of[['position',3],['normal',3],['uv',2],...(col?[['color',3]]:[])]){
     let len=0;for(const g of gs)len+=g.attributes.position.count*n;
     const arr=new Float32Array(len);let o=0;
-    for(const g of gs){const at=g.attributes[a];if(at)arr.set(at.array,o);o+=g.attributes.position.count*n;}
+    for(const g of gs){const at=g.attributes[a];if(at)arr.set(at.array,o);else if(a==='color')arr.fill(1,o,o+g.attributes.position.count*n);o+=g.attributes.position.count*n;}
     out.setAttribute(a,new THREE.BufferAttribute(arr,n));
   }
   out.computeBoundingSphere();return out;
@@ -107,7 +108,7 @@ void main(){vec2 p=(vUv-.5)*vec2(${(w/h).toFixed(3)},1.)*2.;float r=length(p),a=
 
 // A thin veil of ink sealing a gate, with a red 封 ("seal") brushed on it. uniforms.cut
 // (0..1) burns it away: noise-threshold dissolve with a glowing red edge.
-export function makeSeal(w,h){
+export function makeSeal(w,h,glyph='封'){
   const c=document.createElement('canvas');c.width=256;c.height=Math.round(256*h/w);const g=c.getContext('2d'),H=c.height;
   g.fillStyle='rgba(18,14,12,.32)';g.fillRect(0,0,256,H);
   for(let i=0;i<90;i++){const x=R(0,256),a=R(.04,.18);g.fillStyle=`rgba(12,9,8,${a})`;g.fillRect(x,0,R(1,7),H);} // hanging streaks
@@ -116,7 +117,7 @@ export function makeSeal(w,h){
   const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'rgba(10,8,7,.55)');gr.addColorStop(.15,'rgba(10,8,7,0)');gr.addColorStop(.85,'rgba(10,8,7,0)');gr.addColorStop(1,'rgba(10,8,7,.5)');
   g.fillStyle=gr;g.fillRect(0,0,256,H);
   g.font='bold 150px serif';g.textAlign='center';g.textBaseline='middle';
-  g.shadowColor='rgba(150,20,10,.8)';g.shadowBlur=18;g.fillStyle='rgba(160,28,20,.9)';g.fillText('封',128,H*.46);
+  g.shadowColor='rgba(150,20,10,.8)';g.shadowBlur=18;g.fillStyle='rgba(160,28,20,.9)';g.fillText(glyph,128,H*.46);
   const tex=new THREE.CanvasTexture(c);
   const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{tex:{value:tex},t:{value:0},cut:{value:0}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

@@ -12,6 +12,7 @@ export const GROVE={Z:840,Y:8};
 const GATE_Z=34;                                  // local z of the arrival torii
 const CL={x:0,z:-24,r:14.5};                      // the clearing
 const POND={x:-6,z:-27,r:4.3},PAGODA={x:7,z:-33,h:3};
+const MOON={z:-38.6,cy:1.75,r:1.6,half:1.2};        // the moon gate -> Taki-dera (local)
 // the path: from the plaza (l 27) winding down to the clearing (l -12)
 const pathX=l=>3.2*Math.sin((l-27)*.11);
 const PATH={from:-12,to:27,half:2.1};
@@ -178,6 +179,21 @@ export function createGrove({inkify,inkTex,real}){
     for(let i=0;i<5;i++){const a=i*1.2;b.add('paper',new THREE.PlaneGeometry(.15,.45),x+Math.sin(a)*1.7,1.25,z+Math.cos(a)*1.7,0,a,0);}
     solid(x,z,1.9);}
 
+  // ---- the moon gate (marumon) at the back of the clearing: the way on to Taki-dera -------
+  // A short plaster wall with a round opening; main.js seals it (red 月) until the Turtle falls.
+  // Built without R() so the seeded random sequence (and so the bamboo above) is unchanged.
+  {const z=MOON.z,hw=4.5,h=3.8,d=.5;
+    const s=new THREE.Shape();s.moveTo(-hw,0);s.lineTo(hw,0);s.lineTo(hw,h);s.lineTo(-hw,h);s.lineTo(-hw,0);
+    const hole=new THREE.Path();hole.absarc(0,MOON.cy,MOON.r,0,Math.PI*2,true);s.holes.push(hole);
+    const g=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false,curveSegments:40});g.translate(0,0,-d/2);
+    b.add('plaster',g,0,0,z);
+    b.add('red',new THREE.TorusGeometry(MOON.r+.02,.09,8,48),0,MOON.cy,z+d/2);
+    b.add('red',new THREE.TorusGeometry(MOON.r+.02,.09,8,48),0,MOON.cy,z-d/2);
+    for(const sx of[-1,1])b.add('stone',new THREE.BoxGeometry(hw-MOON.half+.15,.3,d+.3),sx*(hw+MOON.half+.15)/2,.15,z); // sill, open where you walk through
+    b.add('black',new THREE.BoxGeometry(2*hw+.6,.22,d+.7),0,h+.08,z);
+    b.add('roof',new THREE.ConeGeometry(.9,.5,4,1),0,h+.4,z,0,Math.PI/4,0,(2*hw+.4)/1.27,1,(d+.9)/1.27);
+    for(const sx of[-1,1])solid(sx*2.6,z,.6);}
+
   // ---- build: one mesh per material -----------------------------------------------------
   for(const k in b.P){const mesh=new THREE.Mesh(mergeGeos(b.P[k]),MAT[k]);mesh.name='gr_'+k;
     mesh.receiveShadow=true;mesh.castShadow=!['cliff','moss','earth','flag','water'].includes(k);group.add(mesh);
@@ -201,7 +217,7 @@ export function createGrove({inkify,inkTex,real}){
   const portal=makePortal(4.0,4.4);portal.position.set(0,2.2,GATE_Z);group.add(portal);
 
   // ---- collision (world coords) -----------------------------------------------------------
-  const ok=(x,z)=>walk(x,z-Z);
+  const ok=(x,z)=>{const l=z-Z;return walk(x,l)||(Math.abs(x)<MOON.half&&l>MOON.z-.8&&l<MOON.z+1.5);}; // + the way through the moon gate
   const inArea=(x,z)=>Math.abs(z-Z)<80&&Math.abs(x)<80;
   const solids=solidsL.map(([x,z,r])=>({x,z:Z+z,r}));
   const spawns=[{x:pathX(12),z:Z+12},{x:pathX(-2),z:Z-2},{x:-3,z:Z-17},{x:6,z:Z-21},{x:-1,z:Z-30},
@@ -222,6 +238,8 @@ export function createGrove({inkify,inkTex,real}){
     zone,group,ok,inArea,groundH:()=>Y,solids,spawns,portal,noInk:[leaves,portal],
     arrive:{x:0,z:Z+30.5,face:Math.PI},          // facing down the path
     gate:{z:Z+GATE_Z,half:1.9},                   // back out through here -> the shrine
+    // the moon gate: on through here -> Taki-dera; `out` = where you arrive coming back
+    moon:{x:0,z:Z+MOON.z,y:Y+MOON.cy,r:MOON.r,half:MOON.half,out:{x:0,z:Z+MOON.z+2.4,face:0}},
     addBackdrop(mesh){mesh.updateWorldMatrix(true,false);const c=mesh.clone();
       mesh.matrixWorld.decompose(c.position,c.quaternion,c.scale);c.position.z+=Z-66;zone.add(c);},
     update(dt){time+=dt;

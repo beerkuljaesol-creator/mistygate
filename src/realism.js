@@ -213,11 +213,14 @@ export function scatterCards(mesh,tex,{mode='shell',density=3,size=1,max=6000,ke
 // Hazy morning: warm haze on the horizon (= the fog colour, so the distance melts into it),
 // soft blue-grey overhead, a bright sun with Mie glow, slow fbm clouds on a dome.
 export const SKY={horizon:new THREE.Color(0xd9d3c4),zenith:new THREE.Color(0x7d94ad),sun:new THREE.Color(0xfff1d6)};
+// Night (Taki-dera): deep blue-black overhead, a blue haze on the horizon (= the night fog), the
+// MOON in place of the sun. makeSky's `nt` uniform (0 day .. 1 night) switches the shader over.
+export const SKY_NIGHT={horizon:new THREE.Color(0x2c3650),zenith:new THREE.Color(0x121a30),sun:new THREE.Color(0xdfe6ff)};
 export function makeSky(sunDir){
   const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-    uniforms:{sun:{value:sunDir},t:{value:0},hz:{value:SKY.horizon},zn:{value:SKY.zenith},sc:{value:SKY.sun}},
+    uniforms:{sun:{value:sunDir},t:{value:0},nt:{value:0},ec:{value:0},hz:{value:SKY.horizon},zn:{value:SKY.zenith},sc:{value:SKY.sun}},
     vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 d;uniform vec3 sun,hz,zn,sc;uniform float t;
+    fragmentShader:`varying vec3 d;uniform vec3 sun,hz,zn,sc;uniform float t,nt,ec; // ec: the eclipse (Kage-Shogun phase 2)
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
@@ -225,32 +228,45 @@ void main(){
   vec3 v=normalize(d);float y=max(v.y,0.);
   vec3 c=mix(hz,zn,pow(y,.55));
   float sd=max(dot(v,sun),0.);
-  c+=sc*(pow(sd,8.)*.25+pow(sd,64.)*.35);          // mie glow
+  c+=sc*(pow(sd,8.)*.25+pow(sd,64.)*.35)*(1.-nt*.6);  // mie glow
+  c+=sc*nt*(pow(sd,30.)*.16+pow(sd,400.)*.3)*(1.-.75*ec)+vec3(.3,.2,.5)*nt*ec*pow(sd,60.)*.35; // night: the moon's silver halo (purple when eaten)
   c=mix(c,hz,smoothstep(.08,-.05,v.y));            // below the horizon: haze
-  // clouds on a dome above
+  if(nt>0.&&v.y>0.){                                // stars, twinkling, fading into the haze
+    vec2 sp=v.xz/(v.y+.3)*110.;vec2 ci=floor(sp);float r=h(ci);
+    float st=step(.993,r)*smoothstep(.3,.05,length(fract(sp)-.5))*smoothstep(.04,.35,v.y)*(1.-smoothstep(.97,.995,sd));
+    c+=vec3(.82,.87,1.)*st*nt*(.55+.45*sin(t*2.3+r*60.));}
+  // the moon: a big disc with darker maria (local frame round the moon direction)
+  if(nt>0.&&sd>.997){vec3 mx=normalize(cross(sun,vec3(0.,1.,0.))),my=cross(mx,sun);vec2 q=vec2(dot(v,mx),dot(v,my))/.07; // only near the moon, only at night (two fbm)
+    float md=smoothstep(.99745,.99768,sd);
+    float mar=smoothstep(.48,.72,fbm(q*2.2+3.1))*.24+smoothstep(.55,.8,fbm(q*6.+9.))*.08;
+    vec3 mc=mix(vec3(.94,.95,.99)*(1.15-mar)*(.92+.08*sqrt(max(0.,1.-dot(q,q)))),vec3(.035,.03,.05),ec); // eaten: a black disc
+    c=mix(c,mc,md*nt);c+=vec3(.54,.42,.82)*smoothstep(.09,0.,abs(length(q)-.99))*ec*nt*1.3;}   // ... with a purple corona
+  // clouds on a dome above (at night: thin, dark, silver-edged near the moon)
   if(v.y>.02){vec2 q=v.xz/(v.y+.18)*1.6+vec2(t*.004,t*.0015);
     float cl=smoothstep(.5,.78,fbm(q))*smoothstep(.02,.25,v.y);
     float lit=.75+.35*pow(sd,4.);
-    c=mix(c,vec3(.93,.91,.87)*lit,cl*.75);}
-  c=mix(c,sc*1.15,smoothstep(.9993,.9997,sd));      // the sun disc
+    vec3 cc=mix(vec3(.93,.91,.87)*lit,vec3(.07,.085,.13)+sc*pow(sd,10.)*.45,nt);
+    c=mix(c,cc,cl*mix(.75,.55,nt));}
+  c=mix(c,sc*1.15,smoothstep(.9993,.9997,sd)*(1.-nt)); // the sun disc
   gl_FragColor=vec4(c,1.);}`});
   const m=new THREE.Mesh(new THREE.SphereGeometry(450,48,24),mat);m.userData.mat=mat;return m;
 }
 // Environment map (PMREM) for the PBR materials: a dome with the sky's gradient in vertex
 // colours (sRGB, linearised by the patched colour chunk), a dim ground below the horizon and a
 // bright sun disc. (Baking the sky ShaderMaterial itself gave a black, NaN-poisoned env in r128.)
-export function envFrom(ren,sunDir){
+// night: envFrom(ren,moonDir,{pal:SKY_NIGHT,ground:0x0d0c10,ball:[.9,.95,1.1]})
+export function envFrom(ren,sunDir,{pal=SKY,ground:gHex=0x3a3630,ball=[3,2.8,2.4]}={}){
   const g=new THREE.SphereGeometry(40,48,24),p=g.attributes.position,c=[],v=new THREE.Vector3(),k=new THREE.Color();
-  const ground=new THREE.Color(0x3a3630);
+  const ground=new THREE.Color(gHex);
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();
-    if(v.y<-.02)k.copy(ground).lerp(SKY.horizon,Math.max(0,1+v.y*8)*.6);
-    else{k.copy(SKY.horizon).lerp(SKY.zenith,Math.pow(Math.max(v.y,0),.55));
-      const sd=Math.max(v.dot(sunDir),0);k.r+=(Math.pow(sd,8)*.25)*SKY.sun.r;k.g+=(Math.pow(sd,8)*.25)*SKY.sun.g;k.b+=(Math.pow(sd,8)*.25)*SKY.sun.b;}
+    if(v.y<-.02)k.copy(ground).lerp(pal.horizon,Math.max(0,1+v.y*8)*.6);
+    else{k.copy(pal.horizon).lerp(pal.zenith,Math.pow(Math.max(v.y,0),.55));
+      const sd=Math.max(v.dot(sunDir),0);k.r+=(Math.pow(sd,8)*.25)*pal.sun.r;k.g+=(Math.pow(sd,8)*.25)*pal.sun.g;k.b+=(Math.pow(sd,8)*.25)*pal.sun.b;}
     c.push(k.r,k.g,k.b);}
   g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   const sc=new THREE.Scene();
   sc.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
-  const s=new THREE.Mesh(new THREE.SphereGeometry(2.2,16,8),new THREE.MeshBasicMaterial({color:new THREE.Color(3,2.8,2.4)}));
+  const s=new THREE.Mesh(new THREE.SphereGeometry(2.2,16,8),new THREE.MeshBasicMaterial({color:new THREE.Color(...ball)}));
   s.position.copy(sunDir).multiplyScalar(36);sc.add(s);
   const pm=new THREE.PMREMGenerator(ren),rt=pm.fromScene(sc,.03);pm.dispose();return rt.texture;
 }

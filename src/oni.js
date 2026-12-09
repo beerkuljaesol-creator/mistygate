@@ -15,7 +15,7 @@
 // so the enemy can fade them on death).
 import * as THREE from 'three';
 
-export function dressOni(model){
+export function dressOni(model,opt={}){ // opt.glyph: the sashimono's character (Raijin: 雷)
   const B={};
   const want=[['head',/Head$/],['chest',/Spine2$/],['hips',/Hips$/],['lArm',/LeftArm$/],['rArm',/RightArm$/],
     ['lFore',/LeftForeArm$/],['rFore',/RightForeArm$/],['lHand',/LeftHand$/],['rHand',/RightHand$/],
@@ -29,6 +29,7 @@ export function dressOni(model){
     odoshi:L(0xffffff,{map:T.odoshi,side:DS}),brocade:L(0xffffff,{map:T.brocade,side:DS}),sune:L(0xffffff,{map:T.sune,side:DS}),
     cloth:L(0xffffff,{map:T.cloth,side:DS}),rope:L(0xffffff,{map:T.rope}),tassel:L(0x141010),wood:L(0x6b5536),
     flag:L(0xffffff,{map:T.flag})};
+  if(opt.glyph)M.flag=L(0xffffff,{map:flagTexture(opt.glyph,opt.glyphCol||'#e0b43a')});
   // tile a texture su × sv times over a geometry's uvs
   const uvs=(g,su,sv)=>{const a=g.attributes.uv;for(let i=0;i<a.count;i++)a.setXY(i,a.getX(i)*su,a.getY(i)*sv);return g;};
   // cylinder-ish geometry stretched between world points a and b (its +y along a->b)
@@ -121,6 +122,13 @@ export function dressOni(model){
 // red cross-lacing and gold studs; cloth: patterned red hakama; rope: twisted red cord;
 // flag: the sashimono (black, gold mon ring, red 鬼).
 let TEX=null;
+function flagTexture(glyph,col){return canvasTex(128,288,(c,w,h)=>{
+    c.fillStyle='#131010';c.fillRect(0,0,w,h);
+    c.strokeStyle='#c9a24a';c.lineWidth=7;c.beginPath();c.arc(w/2,72,40,0,7);c.stroke();
+    c.lineWidth=3;c.beginPath();c.arc(w/2,72,28,0,7);c.stroke();
+    c.fillStyle=col;c.font='bold 74px serif';c.textAlign='center';c.textBaseline='middle';c.fillText(glyph,w/2,190);
+    c.fillStyle='#c9a24a';c.fillRect(0,h-8,w,8);
+  },false);}
 function canvasTex(w,h,draw,wrap=true){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(cv);if(wrap)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;}
 function armourTextures(){
@@ -165,13 +173,7 @@ function armourTextures(){
     for(let i=-w;i<w*2;i+=16){const g=c.createLinearGradient(i,0,i+16,0);g.addColorStop(0,'#5a0e0a');g.addColorStop(.5,'#d8402f');g.addColorStop(1,'#5a0e0a');
       c.fillStyle=g;c.beginPath();c.moveTo(i,0);c.lineTo(i+12,0);c.lineTo(i+12+h*.6,h);c.lineTo(i+h*.6,h);c.closePath();c.fill();}
   });
-  const flag=canvasTex(128,288,(c,w,h)=>{
-    c.fillStyle='#131010';c.fillRect(0,0,w,h);
-    c.strokeStyle='#c9a24a';c.lineWidth=7;c.beginPath();c.arc(w/2,72,40,0,7);c.stroke();
-    c.lineWidth=3;c.beginPath();c.arc(w/2,72,28,0,7);c.stroke();
-    c.fillStyle='#b8261c';c.font='bold 74px serif';c.textAlign='center';c.textBaseline='middle';c.fillText('鬼',w/2,190);
-    c.fillStyle='#c9a24a';c.fillRect(0,h-8,w,8);
-  },false);
+  const flag=flagTexture('鬼','#b8261c');
   return TEX={odoshi,brocade,sune,cloth,rope,flag};
 }
 

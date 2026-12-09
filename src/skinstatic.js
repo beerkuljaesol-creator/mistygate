@@ -10,6 +10,8 @@
 //              (limbs keep their axis so the clips' rotations still point them right) and
 //              the limbs are then AIMED at the source's pose for the bind.
 //   cfg.material(name) -> material for the source material `name`
+//   cfg.cache  optional {} shared by clones of ONE rig with the same source: the first call stores
+//              its geometries in it, later calls reuse them (no weights pass, shared GPU buffers)
 //   cfg.rigid(p,meshName) -> bone name for a vertex that must move rigidly with one bone
 //              (p = [x,y,z] in the source frame), or null for distance weights
 // Steps: map the source into rig world (turn π, scale k = hips-to-foot drop, hips onto Hips),
@@ -70,6 +72,14 @@ export function skinStatic(model,src,cfg){
     addSeg(s+'Shoulder',s+'Arm');addSeg(s+'Arm',s+'ForeArm');addSeg(s+'ForeArm',s+'Hand');addSeg(s+'Hand',s+'HandMiddle1',.6);
     addSeg(s+'UpLeg',s+'Leg');addSeg(s+'Leg',s+'Foot');addSeg(s+'Foot',s+'ToeBase');addSeg(s+'ToeBase',s+'Toe_End');}
   const skel=new THREE.Skeleton(bones); // inverses = this bind pose
+  const out={mats:[],meshes:[],bone:n=>bone[n]};
+  const addMesh=(name,g)=>{const mat=material(name);mat.skinning=true;
+    const mesh=new THREE.SkinnedMesh(g,mat);mesh.name='static_'+name;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+    model.add(mesh);mesh.updateMatrixWorld(true);mesh.bind(skel,mesh.matrixWorld);out.mats.push(mat);out.meshes.push(mesh);};
+  const finish=()=>{bones.forEach((b,i)=>b.quaternion.copy(saved[i]));model.updateMatrixWorld(true);for(const s of skinned)s.visible=false;return out;};
+  // cfg.cache ({}): the same source on another clone of the same rig (same bone order, same root
+  // rotation/scale) gets the same model-space geometry: reuse it, skip the weights pass
+  if(cfg.cache&&cfg.cache.geos){for(const [name,g] of cfg.cache.geos)addMesh(name,g);return finish();}
 
   // ---- geometry: merged per material, baked into the model's local space -----------------
   src.updateMatrixWorld(true);
@@ -90,7 +100,6 @@ export function skinStatic(model,src,cfg){
         if(U)B.uv.push(U.getX(i),U.getY(i));else B.uv.push(0,0);}
     }
   });
-  const out={mats:[],meshes:[],bone:n=>bone[n]};
   const ab=new THREE.Vector3(),ap=new THREE.Vector3(),cl=new THREE.Vector3(),eps=.4*k;
   const m3=new THREE.Matrix3().getNormalMatrix(inv);
   for(const [name,B] of Object.entries(buckets)){
@@ -115,12 +124,8 @@ export function skinStatic(model,src,cfg){
     g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));
     g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
-    const mat=material(name);mat.skinning=true;
-    const mesh=new THREE.SkinnedMesh(g,mat);mesh.name='static_'+name;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
-    model.add(mesh);mesh.updateMatrixWorld(true);mesh.bind(skel,mesh.matrixWorld);
-    out.mats.push(mat);out.meshes.push(mesh);
+    addMesh(name,g);if(cfg.cache)(cfg.cache.list||(cfg.cache.list=[])).push([name,g]);
   }
-  bones.forEach((b,i)=>b.quaternion.copy(saved[i]));model.updateMatrixWorld(true);
-  for(const s of skinned)s.visible=false;
-  return out;
+  if(cfg.cache)cfg.cache.geos=cfg.cache.list;
+  return finish();
 }

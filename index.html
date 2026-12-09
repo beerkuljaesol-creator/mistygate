@@ -9,7 +9,8 @@
 html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:Georgia,serif}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #v{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,rgba(25,20,16,.3))}
-#hud{position:fixed;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0;text-align:center;color:var(--hud);text-shadow:0 1px 5px #000b;pointer-events:none;font-size:14px;letter-spacing:.05em}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0;text-align:center;color:var(--hud);text-shadow:0 1px 5px #000b;pointer-events:none;font-size:14px;letter-spacing:.05em;transition:opacity .6s}
+body.bossfight #hud{opacity:0} /* the boss bar takes the top of the screen */
 #combat{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #combat .dmg{position:absolute;left:0;top:0;font:700 24px Georgia,serif;color:#17110c;text-shadow:0 0 3px #fff6e4,0 0 7px #fff6e4;white-space:nowrap;will-change:transform}
 #combat .dmg.big{font-size:34px;color:#b3261e;text-shadow:0 0 3px #fff6e4,0 0 8px #fff6e4,0 0 14px #fff6e4aa}
@@ -24,6 +25,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #php i{display:block;height:100%;width:100%;background:linear-gradient(#c8362a,#8e1d15);transition:width .2s}
 #php.low i{background:linear-gradient(#ff5a3a,#b3261e)}
 #php::before{content:'HP';position:absolute;left:0;top:-18px;font:12px Georgia,serif;color:var(--hud);text-shadow:0 1px 4px #000b}
+body.god #php::before{content:'HP \00b7  不死 GOD MODE (F8)';color:#e8c27a;white-space:nowrap}
+body.god #php i{background:linear-gradient(#f0d48a,#a8822f)}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,10,5,.75))}
 #dead{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#120d0ae6 30%,#050302);display:flex;align-items:center;justify-content:center;
   color:#e8dcc4;font:34px Georgia,serif;letter-spacing:.12em;text-shadow:0 0 12px #000}
@@ -32,7 +35,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   border:2px solid #fff3dccc;background:radial-gradient(circle at 40% 35%,#3a2c22,#120c09);color:#fff3dc;font:30px Georgia,serif;cursor:pointer;padding:0;
   box-shadow:0 2px 10px #0008;touch-action:none;--cd:0}
 .sk::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a calc(var(--cd)*360deg),transparent 0)}
-#sk2{right:calc(104px + env(safe-area-inset-right,0px))}.sk.ready{border-color:#e8c27a;box-shadow:0 0 12px #e8c27a88,0 2px 10px #0008}
+#sk2{right:calc(104px + env(safe-area-inset-right,0px))}#sk3{right:calc(186px + env(safe-area-inset-right,0px))}
+.sk.armed{border-color:#b9c6ee;box-shadow:0 0 16px #b9c6eecc,0 2px 10px #0008;animation:kawaP 1s ease-in-out infinite}@keyframes kawaP{50%{box-shadow:0 0 6px #b9c6ee66,0 2px 10px #0008}}.sk.ready{border-color:#e8c27a;box-shadow:0 0 12px #e8c27a88,0 2px 10px #0008}
 .sk b{position:absolute;right:-4px;top:-4px;width:20px;height:20px;border-radius:50%;background:#b3261e;font:700 12px/20px Georgia,serif;color:#fff3dc}
 .sk small{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);font:12px Georgia,serif;white-space:nowrap;color:var(--hud);text-shadow:0 1px 4px #000b}
 #lock{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:6px 14px;border-radius:14px;
@@ -46,10 +50,27 @@ body.sl,body.sl canvas,body.sl .sk{cursor:none}
 /* travel between areas: ink floods in from the centre (ragged edge via the #rag filter) */
 #wipe{position:fixed;inset:-60px;pointer-events:none;opacity:0;--r:0%;filter:url(#rag);
   background:radial-gradient(circle at 50% 50%,#0f0c0a calc(var(--r)*.8),#0f0c0ad0 var(--r),transparent calc(var(--r) + 14%))}
+/* boss kill: a brushed 斬 slammed onto the screen with a red slash through it (main.js bossFinish) */
+#zan{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;z-index:6}
+#zan b{font:900 min(34vh,260px)/1 "Yu Mincho","Hiragino Mincho ProN","MS Mincho",serif;color:#0e0b09;
+  text-shadow:0 0 6px #f4ead6,0 0 28px #f4ead6cc,0 0 70px #f4ead688;filter:url(#brush)}
+#zan i{position:absolute;left:18%;right:18%;top:50%;height:7px;background:linear-gradient(90deg,transparent,#c0241a 12%,#e8392a 50%,#c0241a 88%,transparent);
+  transform:rotate(-24deg) scaleX(0);box-shadow:0 0 14px #ff4a2a99;border-radius:4px}
+#zan.on{animation:zanFade 2.2s ease-out forwards}
+#zan.on b{animation:zanIn 2.2s cubic-bezier(.2,1.4,.4,1) forwards}
+#zan.on i{animation:zanCut 2.2s ease-out forwards}
+@keyframes zanFade{0%{opacity:0}6%{opacity:1}70%{opacity:1}100%{opacity:0}}
+@keyframes zanIn{0%{transform:scale(1.9);filter:url(#brush) blur(6px)}14%{transform:scale(1);filter:url(#brush) blur(0)}100%{transform:scale(1.04)}}
+@keyframes zanCut{0%,16%{transform:rotate(-24deg) scaleX(0)}26%{transform:rotate(-24deg) scaleX(1)}100%{transform:rotate(-24deg) scaleX(1);opacity:.85}}
 #area{position:fixed;left:0;right:0;top:28%;text-align:center;color:#f2e8d4;font:34px Georgia,serif;letter-spacing:.14em;
   text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity 1.2s;pointer-events:none}
 #area small{display:block;font-size:20px;letter-spacing:.5em;color:#d8574a;margin-bottom:6px}
 #area.show{opacity:1}
+/* boss intro (main.js startIntro): letterbox bars, the HUD steps aside */
+body::before,body::after{content:"";position:fixed;left:0;right:0;height:0;background:#000;z-index:5;pointer-events:none;transition:height .45s ease}
+body::before{top:0}body::after{bottom:0}
+body.cine::before,body.cine::after{height:11vh}
+body.cine #hud,body.cine .sk,body.cine #php{opacity:0;transition:opacity .3s}
 #hint{position:fixed;left:0;right:0;bottom:16%;text-align:center;color:#f2e8d4;font:22px Georgia,serif;letter-spacing:.06em;
   text-shadow:0 2px 10px #000,0 0 3px #000;opacity:0;transition:opacity .5s;pointer-events:none}
 #hint small{font-size:16px;color:#e7b0a6}
@@ -57,6 +78,23 @@ body.sl,body.sl canvas,body.sl .sk{cursor:none}
   font:16px Georgia,serif;letter-spacing:.2em;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .6s;pointer-events:none}
 #boss i{display:block;height:8px;margin-top:5px;background:#1a1411b0;border:1px solid #f2e8d455;border-radius:2px;overflow:hidden}
 #boss b{display:block;height:100%;width:100%;background:#b3261e;transition:width .2s}
+/* the Kage-Shogun (data-k="kage"): silver title, shadow-purple bar with a crescent at the phase-2 mark (50%);
+   phase 2 (.p2): darker gradient + one silver flash of the rim; #bpips = bodies standing during a Shadow Split */
+#boss[data-k="kage"]{color:#c9c3e6}
+#boss[data-k="kage"] i{position:relative;border-color:#c9c3e655}
+#boss[data-k="kage"] b{background:#6e4fa8}
+#boss[data-k="kage"] i::after{content:"";position:absolute;left:calc(50% - 3px);top:0;width:6px;height:6px;border-radius:50%;box-shadow:-2px 0 0 0 #c9c3e6;opacity:.9}
+#boss[data-k="kage"].p2 b{background:linear-gradient(90deg,#6e4fa8,#2a1d40)}
+/* Raijin (data-k="raijin"): gold title, storm-blue bar; phase 2 crackles */
+#boss[data-k="raijin"]{color:#f0d27a}
+#boss[data-k="raijin"] i{border-color:#f0d27a55}
+#boss[data-k="raijin"] b{background:linear-gradient(90deg,#2a58d8,#7aa2ff)}
+#boss[data-k="raijin"].p2 b{background:linear-gradient(90deg,#2a58d8,#f0d27a,#2a58d8);background-size:200% 100%;animation:raiCrackle .5s linear infinite}
+@keyframes raiCrackle{to{background-position:-200% 0}}
+#boss.flash i{animation:bflash .9s ease-out}
+@keyframes bflash{0%{box-shadow:0 0 0 1px #c9c3e6,0 0 14px #c9c3e6;border-color:#c9c3e6}100%{box-shadow:none}}
+#bpips{position:absolute;right:-58px;bottom:-5px;font:15px Georgia,serif;letter-spacing:.18em;color:#c9c3e6;opacity:0;transition:opacity .3s}
+#bpips.on{opacity:1}
 /* character select: shown before the game loads the player (src/main.js chooseCharacter) */
 #select{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:26px;z-index:5;
   background:radial-gradient(ellipse at center,#1a1410d0 30%,#0c0907f2);color:#f2e8d4;font-family:Georgia,serif;text-align:center}
@@ -97,8 +135,11 @@ body.touch .sk b{display:none}
 .tbtn:active,.sk:active{filter:brightness(1.5)}
 body.touch #tAtk{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:80px;height:80px;font-size:36px;border-color:#e8c27a}
 body.touch #tJump{right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+body.touch #tBell{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#c9c3e6}
+body.touch #tBell.on{display:block}
 body.touch #sk1{right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
 body.touch #sk2{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
+body.touch #sk3{right:calc(178px + env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
 #joy{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}
 #joy::before{content:'';position:absolute;left:-52px;top:-52px;width:104px;height:104px;border-radius:50%;border:2px solid #fff3dc88;background:#140e0a40}
 #joy i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;background:#fff3dccc;box-shadow:0 2px 8px #0008}
@@ -121,39 +162,62 @@ body:has(#select.show) #turn{display:none!important}
   background:#140e0add;color:#f2e8d4;font:16px Georgia,serif;text-align:center;pointer-events:none}}
 #swap{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:5px 12px;border-radius:14px;
   border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:13px Georgia,serif;cursor:pointer}
+/* ink scrolls (scrolls.js): 巻 button under ⇄ Character once you own one; I opens the panel */
+#combat .dmg.heal{font:700 22px Georgia,serif;color:#bff5d6;text-shadow:0 0 3px #0d3a24,0 0 9px #1e7a4c}
+#scrBtn{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(46px + env(safe-area-inset-top,0px));z-index:3;display:none;padding:4px 12px;border-radius:14px;
+  border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}
+#scrBtn.on{display:block}#scrBtn small{margin-left:6px;font-size:13px;color:#e8c98a;letter-spacing:.1em}
+#scrolls{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0a0705aa}
+#scrolls.open{display:flex}
+#scrolls .box{width:min(440px,92vw);padding:18px 18px 14px;border-radius:6px;color:#2a1d12;
+  background:linear-gradient(#f3e9cf,#e6d7b2);box-shadow:0 10px 40px #000a,inset 0 0 30px #b8975c55;border-top:10px solid #3a2616;border-bottom:10px solid #3a2616}
+#scrolls h3{margin:0 0 2px;font:700 22px "Yu Mincho","MS Mincho",Georgia,serif;letter-spacing:.2em;text-align:center}
+#scrolls .cnt{display:block;text-align:center;font:13px Georgia,serif;color:#6b5236;margin-bottom:10px}
+#scrolls .scr{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0;padding:8px 10px;border:1px solid #8a6c4455;border-radius:4px;
+  background:#fffaf033;font:15px Georgia,serif;color:inherit;text-align:left;cursor:pointer}
+#scrolls .scr b{font:900 30px "Yu Mincho","MS Mincho",serif;color:var(--c);width:36px;text-align:center}
+#scrolls .scr span{flex:1}#scrolls .scr small{display:block;font-size:12.5px;color:#6b5236}
+#scrolls .scr i{font:italic 12px Georgia,serif;color:#6b5236}
+#scrolls .scr.eq{background:#fffaf0aa;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}#scrolls .scr.eq i{color:var(--c);font-weight:700}
+#scrolls .scr.locked{opacity:.45;cursor:default}
+#scrolls .close{display:block;margin:8px auto 0;padding:4px 16px;border:1px solid #6b5236;border-radius:12px;background:none;font:13px Georgia,serif;color:#2a1d12;cursor:pointer}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><filter id="rag"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="4"/>
-  <feDisplacementMap in="SourceGraphic" scale="110" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+  <feDisplacementMap in="SourceGraphic" scale="110" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="brush"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="v"></div>
-<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
+<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · 3 Iai Counter · I ink scrolls · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
 <div id="xhair"></div>
 <div id="lock">Click the game to look around with the mouse · Esc frees the cursor</div>
 <div id="hurt"></div>
 <div id="php"><i></i></div>
 <div id="dead">You have fallen</div>
 <button id="sk1" class="sk" title="Thrust Slash (1)">突<b>1</b><small>Thrust Slash</small></button>
-<button id="sk2" class="sk" title="Ink Spike (2)">墨<b>2</b><small>Ink Spike</small></button><div id="msg">You have reached the gate.<br>Beyond the last gate, a shrine waits.</div>
+<button id="sk2" class="sk" title="Ink Spike (2)">墨<b>2</b><small>Ink Spike</small></button><button id="sk3" class="sk" title="Iai Counter (3)">居<b>3</b><small>Iai Counter</small></button><div id="msg">You have reached the gate.<br>Beyond the last gate, a shrine waits.</div>
 <button id="tAtk" class="tbtn" title="Attack">斬<small>Attack</small></button>
 <button id="tJump" class="tbtn" title="Jump">跳<small>Jump</small></button>
+<button id="tBell" class="tbtn" title="Ring the bell">鐘<small>Bell</small></button>
 <div id="joy"><i></i></div>
 <div id="turn">Turn your phone sideways to play</div>
-<div id="boss">鬼 &nbsp;ONI OF THE LAST GATE<i><b></b></i></div>
-<div id="area"></div>
+<div id="boss">鬼 &nbsp;ONI OF THE LAST GATE<span id="bpips"></span><i><b></b></i></div>
+<div id="area"></div><div id="zan"><b>斬</b><i></i></div>
 <div id="hint"></div>
 <div id="wipe"></div>
 <div id="select">
   <h1><small>旅人を選べ</small>Choose your character</h1>
   <div class="cards">
     <button class="card" data-char="wanderer"><b style="--c1:#c8362a;--c2:#5a120c">旅</b><span>The Wanderer</span>
-      <small>A grey-bearded, scarred old samurai under a black jingasa: black kosode and hakama, red obi. <i>Passive: parries 30% of enemy blows.</i></small></button>
+      <small>A grey-bearded, scarred old samurai under a black jingasa: black kosode and hakama, red obi. 3 Iai Counter: wait in the stance, the next blow sends him dashing through with a draw cut. <i>Passive: parries 30% of enemy blows.</i></small></button>
     <button class="card" data-char="shinobi"><b style="--c1:#5a4f86;--c2:#1c1830">忍</b><span>The Shinobi</span>
-      <small>A hooded ninja in night-blue cloth, bound with dark straps. No sword: click to throw shuriken; 1 Shuriken Tornado, 2 Ninja Clone. <i>Passive: dodges 30% of enemy attacks.</i></small></button>
+      <small>A hooded ninja in night-blue cloth, bound with dark straps. No sword: click to throw shuriken; 1 Shuriken Tornado, 2 Ninja Clone, 3 Kawarimi (a log takes the next hit). <i>Passive: dodges 30% of enemy attacks.</i></small></button>
   </div>
   <label>Your name <input id="pname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="shown to other players"></label>
   <p>Click a character · or ← → and Enter</p>
 </div>
 <div id="loading">Loading…</div>
 <button id="swap"title="Back to character select">⇄ Character</button>
+<button id="scrBtn" title="Ink scrolls (I)">巻</button>
+<div id="scrolls"><div class="box"><h3>巻物 Ink Scrolls</h3><span class="cnt"></span><div class="list"></div><button class="close">Close (I)</button></div></div>
 <div id="net">Offline</div>
 <div id="ptags"></div>
 <!-- Shown until the game script runs (src/main.js removes it). Opened as a file, the browser
