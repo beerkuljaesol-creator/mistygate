@@ -56,7 +56,7 @@ async function openRoom(){
 export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusEl,combat=null,onDuel=null,onDuelHit=null}){
   let myId='';
   const D={st:'',to:'',hp:DUEL.hp,t:0,n:0,hits:[],asked:new Set()};
-  const duelReset=()=>{D.st='';D.to='';D.hp=DUEL.hp;D.t=0;D.hits.length=0;};
+  const duelReset=()=>{D.st='';D.drew=false;D.to='';D.hp=DUEL.hp;D.t=0;D.hits.length=0;};
   // the opponent as a combat target (one object, re-pointed at the current opponent)
   const foe={pos:new THREE.Vector3(),r:.38,h:[.1,1.85],hp:DUEL.hp,max:DUEL.hp,barH:2.2,enemy:true,duel:true,
     alive(){return D.st==='on'&&peers.has(D.to);},
@@ -165,7 +165,9 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
     if(!D.st)return;
     const P=peers.get(D.to),d=dOf(P);
     const gone=!P||!P.root||!L||P.state.zone!==zone||performance.now()-(P.seen||0)>ONLINE.stale*1000||P.root.position.distanceTo(L.pos)>(D.st==='ask'?12:DUEL.leash);
-    if(D.st==='lost'){D.t-=dt;if(D.t<=0)duelReset();return;}
+    if(D.st==='lost'){ // both fell at once: their packet says 'lost' too -> a draw
+      if(!D.drew&&d&&d.to===myId&&d.st==='lost'){D.drew=true;onDuel&&onDuel('draw',srcOf(P).name);}
+      D.t-=dt;if(D.t<=0)duelReset();return;}
     if(gone){const was=D.st;duelReset();if(was!=='ask')onDuel&&onDuel('abandon');return;}
     if(D.st==='ask'){if(d&&d.to===myId&&(d.st==='ask'||d.st==='count')){D.st='count';D.t=DUEL.count;D.hp=DUEL.hp;P.lastHit=Math.max(0,...(Array.isArray(d.hits)?d.hits.map(h=>num(h[0])):[0]));onDuel&&onDuel('count',srcOf(P).name);}return;}
     if(D.st==='count'){if(!d||d.to!==myId||!['ask','count','on'].includes(d.st)){duelReset();onDuel&&onDuel('abandon');return;}D.t-=dt;if(D.t<=0){D.st='on';onDuel&&onDuel('start',srcOf(P).name);}return;}
@@ -173,7 +175,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
     D.cap=Math.min(DUEL.dps*1.6,(D.cap??DUEL.dps)+dt*DUEL.dps);
     foe.pos.copy(P.root.position);foe.hp=Math.max(0,Math.min(DUEL.hp,num(d&&d.hp,DUEL.hp)));
     if(!d||d.to!==myId||!d.st){duelReset();onDuel&&onDuel('abandon');return;}
-    if(d.st==='lost'){duelReset();onDuel&&onDuel('win',srcOf(P).name);return;}
+    if(d.st==='lost'){duelReset();onDuel&&onDuel('win',srcOf(P).name);return;} // (if we fall in the same moment, our 'lost' makes theirs a draw)
     if(Array.isArray(d.hits))for(const h of d.hits.slice(-DUEL.maxHits)){if(!Array.isArray(h)||h.length<6)continue;const n=num(h[0]);if(n<=(P.lastHit||0))continue;P.lastHit=n;
       if(String(h[1])!==myId)continue;let amt=Math.max(0,Math.min(120,num(h[2])));amt=Math.min(amt,D.cap);D.cap-=amt;if(amt<=0)continue; // trust-based: at most DUEL.dps a second gets through
       onDuelHit&&onDuelHit(amt,!!h[3],new THREE.Vector3(num(h[4]),0,num(h[5])),srcOf(P));}

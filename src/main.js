@@ -2302,10 +2302,11 @@ function onDuel(ev,name=''){duelLogA.push(ev);const N=String(name).replace(/[<>&
   else if(ev==='withdraw')showArea('<small>決闘</small>Challenge withdrawn');
   else if(ev==='count'){duelEl&&duelEl.classList.add('on');duelName=N;sfx.play('drum',{vol:.9});}
   else if(ev==='start'){zanGlyph('決');sfx.play('gong');}
-  else if(ev==='win'||ev==='lose'){zanGlyph(ev==='win'?'勝':'敗');sfx.play(ev==='win'?'chime':'death');
-    setTimeout(()=>showArea(ev==='win'?'<small>勝利</small>You defeated '+duelName:'<small>敗北</small>'+duelName+' wins the duel'),1400);duelEl&&duelEl.classList.remove('on');}
+  else if(ev==='draw'){duelDraw=true;}
+  else if(ev==='win'||ev==='lose'){duelDraw=false;zanGlyph(ev==='win'?'勝':'敗');sfx.play(ev==='win'?'chime':'death');
+    setTimeout(()=>showArea(duelDraw?'<small>引き分け</small>You and '+duelName+' fall together: a draw':ev==='win'?'<small>勝利</small>You defeated '+duelName:'<small>敗北</small>'+duelName+' wins the duel'),1400);duelEl&&duelEl.classList.remove('on');}
   else if(ev==='abandon'){showArea('<small>決闘</small>The duel is abandoned');duelEl&&duelEl.classList.remove('on');}}
-let duelName='',duelShown='';
+let duelName='',duelShown='',duelDraw=false;
 function drawDuel(){if(!online||!duelEl)return;if(duelBtn)duelBtn.classList.toggle('on',online.canDuel());const d=online.duel;if(d.st!=='count'&&d.st!=='on')return;
   const s=d.st==='count'?Math.ceil(d.t)+'|':'',k=s+Math.round(d.hp)+'|'+Math.round(d.foeHp);if(k===duelShown)return;duelShown=k;
   duelEl.innerHTML='<b>決闘</b><div class="dr"><span>You</span><i><u style="width:'+(d.hp/DUEL.hp*100).toFixed(1)+'%"></u></i></div><div class="dr"><span>'+duelName+'</span><i><u style="width:'+(d.foeHp/DUEL.hp*100).toFixed(1)+'%"></u></i></div>'+(d.st==='count'?'<em>'+Math.ceil(d.t)+'</em>':'');}

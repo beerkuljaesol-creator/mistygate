@@ -36,6 +36,7 @@ export function createLake({inkify,inkTex,real,lite=false}){
   const {Z,Y}=LAKE;
   const zone=new THREE.Group(),group=new THREE.Group();group.position.set(0,Y,Z);zone.add(group);
   const L=realMaker(inkify,inkTex,real);
+  const glossy=(lam,ink,o,after)=>{let m=inkify(lam,inkTex,ink);if(real){m=real.standardFrom(m,o);after&&after(m);}return m;};
   const iceTex=iceTexture();iceTex.repeat.set(5,5);
   const MAT={
     cliff:L(0x5a6470,{},{drip:1.1},['cliff',{scale:1/5,normal:1.5,rough:[.3,.5]}]),
@@ -47,8 +48,9 @@ export function createLake({inkify,inkTex,real,lite=false}){
     red:L(0x7e2a24,{},{drip:0,wash:.5},['lacquer',{scale:1/.8,normal:.6,rough:[.5,.12],detail:.6,macro:.2}]),
     rope:L(0xcfc2a0,{},{wash:.4,drip:0},['cloth',{scale:1/.6,normal:1,rough:[.2,.75]}]),
     paper:new THREE.MeshBasicMaterial({color:0xf2eee2,side:THREE.DoubleSide}),
-    ice:new THREE.MeshStandardMaterial({color:0x6b88a2,map:iceTex,roughness:.06,metalness:0,envMapIntensity:1.1}),
-    crystal:new THREE.MeshStandardMaterial({color:0xbfe2f4,roughness:.12,metalness:0,envMapIntensity:1.6,emissive:0x16303f,flatShading:true}),
+    // inkified like the rest (the P look), then glossy PBR
+    ice:glossy(new THREE.MeshLambertMaterial({color:0x6b88a2,map:iceTex}),{wash:.3,drip:0,sat:.7},{rough:.06,envI:1.1}),
+    crystal:glossy(new THREE.MeshLambertMaterial({color:0xbfe2f4,emissive:0x16303f}),{wash:.25,drip:0,sat:.8},{rough:.12,envI:1.6},m=>{m.emissive.setHex(0x16303f);m.flatShading=true;}),
   };
   const b=builder(),solidsL=[];const solid=(x,z,r)=>solidsL.push([x,z,r]);
   const tile=(g,s)=>{const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*s,uv.getY(i)*s);return g;};
