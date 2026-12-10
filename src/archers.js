@@ -13,6 +13,7 @@
 //   spawns: [{x,z,zone}] -> {list, update(dt,zone), reset()}
 import * as THREE from 'three';
 import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { sfx } from './audio.js';
 
 const skClone=SU.clone||SU.SkeletonUtils.clone;
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -28,12 +29,12 @@ function eyeTexture(){
 }
 // yumi in its own frame: grip at the origin, +Y up the bow, +Z toward the target (the bow's back);
 // asymmetric (grip a third of the way up), tips curling back toward the archer
-const BOW={top:1.18,bot:-.62,bend:.17};
-function bowGeometry(){
+export const BOW={top:1.18,bot:-.62,bend:.17};
+export function bowGeometry(){
   const pts=[];for(let i=0;i<=24;i++){const h=BOW.bot+(BOW.top-BOW.bot)*i/24,u=h>0?h/BOW.top:h/BOW.bot;pts.push(new THREE.Vector3(0,h,-BOW.bend*u*u));}
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,.013,6,false);
 }
-function arrowGeometry(){ // along +Y from the nock (0) to the head (.86)
+export function arrowGeometry(){ // along +Y from the nock (0) to the head (.86)
   const shaft=new THREE.CylinderGeometry(.006,.006,.8,5);shaft.translate(0,.4,0);
   const head=new THREE.ConeGeometry(.016,.07,4);head.translate(0,.835,0);
   const f1=new THREE.PlaneGeometry(.03,.12);f1.translate(.016,.1,0);const f2=f1.clone();f2.rotateY(Math.PI*2/3);const f3=f1.clone();f3.rotateY(-Math.PI*2/3);
@@ -78,7 +79,7 @@ export function createArchers({scene,noInk,combat,src,idle,addHat,groundH,ok,sol
     const nock=new THREE.Mesh(arrowGeo,arrowMat);nock.visible=false;scene.add(nock);
     const line=new THREE.Mesh(lineGeo,lineMat.clone());line.visible=false;scene.add(line);noInk.push(line);
     const eyes=[0,1].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex,color:A.eye,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.07);scene.add(s);noInk.push(s);return s;});
-    const solid={x:sp.x,z:sp.z,r:.3};solids.push(solid);
+    const solid={x:sp.x,z:sp.z,r:.3,foe:true};solids.push(solid);
     const a={enemy:true,archer:true,root,model:m,mixer,act,B,mats,bow,string,nock,line,eyes,solid,death:createDeath(m),dG:new THREE.Vector3(),
       pos:root.position,r:.3,h:[.2,1.8],hp:A.hp,max:A.hp,barH:2.15,home:sp,zone:sp.zone,
       state:'idle',st:0,cd:rnd(.5,1.5),face:0,w:0,ct:0,tgt:null,aim:new THREE.Vector3(),lockT:0,shot:false,lean:0,leanV:0,leanAx:new THREE.Vector3(1,0,0),saved:[],landed:false,melt:false,
@@ -116,6 +117,7 @@ export function createArchers({scene,noInk,combat,src,idle,addHat,groundH,ok,sol
   const flying=[];
   for(let i=0;i<16;i++){const mesh=new THREE.Mesh(arrowGeo,arrowMat);mesh.visible=false;mesh.castShadow=true;scene.add(mesh);flying.push({mesh,t:-1,stuck:0,v:new THREE.Vector3(),src:null,att:false});}
   function loose(a,from,dir){
+    sfx.play('twang',{at:a.pos});
     const f=flying.find(x=>x.t<0)||flying[0];
     f.t=0;f.stuck=0;f.src=a;f.att=false;f.v.copy(dir).multiplyScalar(A.speed);f.mesh.position.copy(from);f.mesh.visible=true;
     f.mesh.quaternion.setFromUnitVectors(_Y,dir);
@@ -190,7 +192,7 @@ export function createArchers({scene,noInk,combat,src,idle,addHat,groundH,ok,sol
         a.w=Math.max(0,a.w-dt/A.out);a.cd-=dt;
         const T=pickTarget(a);
         if(T){const want=Math.atan2(T.pos.x-a.pos.x,T.pos.z-a.pos.z)+A.yawFix;a.face+=wrap(want-a.face)*Math.min(1,dt*4);
-          if(a.cd<=0){a.state='shoot';a.st=0;a.ct=0;a.tgt=T;a.shot=false;a.act.shoot.reset().play();}}
+          if(a.cd<=0){a.state='shoot';a.st=0;a.ct=0;a.tgt=T;a.shot=false;a.act.shoot.reset().play();sfx.play('creak',{at:a.pos,delay:A.raise/A.rate});}}
       }else if(a.state==='stagger'){
         a.w=Math.max(0,a.w-dt/.15);if(a.st>=A.stagger){a.state='idle';a.st=0;a.cd=rnd(.6,1.2);}
       }else if(a.state==='shoot'){

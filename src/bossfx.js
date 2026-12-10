@@ -5,10 +5,13 @@
 //     createInkSpikes pool whose damage goes to the PLAYER instead of the combat targets)
 //   awaken(e) / skill(e,name): hooks for main.js (title card, camera shake)
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 import { createInkSpikes } from './inkspike.js';
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const FRAG=`uniform float p,a,kind,arc;uniform vec3 col;varying vec2 vUv;
+// 設定 striped warnings (colour-blind aid): one shared uniform, set by main via setTelegraphPattern
+const PAT={value:0};export function setTelegraphPattern(on){PAT.value=on?1:0;}
+const FRAG=`uniform float p,a,kind,arc,pat;uniform vec3 col;varying vec2 vUv;
 float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -30,9 +33,10 @@ void main(){
     float fill=(1.-smoothstep(p-.04,p,r))*.45;
     al=max(max(rim,side*.7)*(.8+.2*sin(p*40.)),fill*br);
     cc=mix(col,vec3(.79,.76,.9),max(rim,side*.6));}
+  if(pat>.5){float s=step(.5,fract((vUv.x+vUv.y)*9.));al*=.4+.6*s;cc=mix(cc,vec3(1.),s*.35);} // diagonal hatching
   gl_FragColor=vec4(cc,al*a);}`;
 
-export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwaken,onBolt,onPosts}){
+export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwaken,onBolt,onPosts,onIce}){
   const circleGeo=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
   const lineGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5); // starts at its origin, runs along +z
   const decals=[];
@@ -40,7 +44,7 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     let d=decals.find(o=>!o.on&&o.kind===kind);
     if(!d){
       const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,
-        uniforms:{p:{value:0},a:{value:1},kind:{value:kind},arc:{value:2},col:{value:new THREE.Color(.5,.07,.05)}},
+        uniforms:{p:{value:0},a:{value:1},kind:{value:kind},arc:{value:2},pat:PAT,col:{value:new THREE.Color(.5,.07,.05)}},
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:FRAG});
       const m=new THREE.Mesh(kind===1?lineGeo:circleGeo,mat);m.renderOrder=1;scene.add(m);noInk.push(m);
       d={kind,m,mat,on:false};decals.push(d);
@@ -62,9 +66,11 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
   // Crescent Cut: a silver arc of light sweeping out over the fan, ink splashed along its rim
   const arcs=[];
   function crescent(x,z,ang,r,arc,e){
+    sfx.play('swish',{at:{x,z},k:2,pitch:.6});sfx.play('clang',{at:{x,z},pitch:1.3,vol:.4});
     let f=arcs.find(o=>!o.on);
     if(!f){const mat=new THREE.MeshBasicMaterial({color:0xc9c3e6,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
       const m=new THREE.Mesh(new THREE.BufferGeometry(),mat);m.renderOrder=2;scene.add(m);noInk.push(m);f={m,mat,arc:-1};arcs.push(f);}
+    f.mat.color.setHex(e&&e.F.arcCol||0xc9c3e6); // Yuki-onna: frost white-blue
     if(f.arc!==arc){f.m.geometry.dispose();f.m.geometry=new THREE.RingGeometry(.8,1,40,1,Math.PI/2-arc/2,arc).rotateX(-Math.PI/2);f.arc=arc;}
     // RingGeometry's angle 0 is +x; after rotateX(-π/2) the ring's +y goes to -z, so π/2 = local -z: rotate like the cone
     Object.assign(f,{on:true,t:0,r,dur:.38});f.m.visible=true;f.m.position.set(x,groundH(x,z)+.12,z);f.m.rotation.y=ang+Math.PI;
@@ -80,6 +86,11 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
   // the Turtle Warrior's Jade Tide: jade spikes (own pool, no ink blots) + a green flash ring
   const jadeSpikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:130,splash:false,
     colors:{ink:0x0b2a18,wash:0x4fc07e,seam:0x9dffc0}});
+  // Yuki-onna: ice spears (own pool, pale crystal, no ink blots); visual only, the circle itself hurts
+  const iceSpikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:120,splash:false,
+    colors:{ink:0x1d3a52,wash:0xbfe6ff,seam:0xffffff}});
+  function ice(x,z,r,e){flash(x,z,r*1.1,.45,0xbfe8ff);
+    iceSpikes.ring(x,z,{hit:true},{waves:2,first:r*.35,gap:r*.45,speed:24,h:[1,1.7],r:[.13,.2]});onIce&&onIce(x,z,e);}
   const flashGeo=new THREE.RingGeometry(.82,1,48).rotateX(-Math.PI/2),flashes=[];
   function flash(x,z,r,dur=.55,col=0x6dffa0){
     let f=flashes.find(o=>!o.on);
@@ -98,18 +109,26 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
   // sagging to waist height over the lane. onBolt (main.js) shakes the camera and flashes the sky.
   const BOLT={dur:.34,top:26,seg:14,jit:.9},bolts=[];
   const boltGeo=(pts,r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'catmullrom',.05),pts.length*3,r,5,false);
-  function boltOn(pts){
+  // vertical bolts reuse BAKED shapes (local: ground at the origin), turned at random: the Thunder
+  // Seal can call dozens a second and a fresh TubeGeometry each is a GPU upload. chain() builds its own.
+  const baked=[];
+  for(let k=0;k<6;k++){const pts=[],px=rnd(-3,3),pz=rnd(-3,3);
+    for(let i=0;i<=BOLT.seg;i++){const u=i/BOLT.seg,j=i&&i<BOLT.seg;
+      pts.push(new THREE.Vector3(px*(1-u)+(j?rnd(-BOLT.jit,BOLT.jit):0),BOLT.top*(1-u),pz*(1-u)+(j?rnd(-BOLT.jit,BOLT.jit):0)));}
+    baked.push({core:boltGeo(pts,.07),glow:boltGeo(pts,.34)});}
+  function boltOn(pts,at){
     let f=bolts.find(o=>!o.on);
     if(!f){const core=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xfff6d8,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
       const glow=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0x7f9cff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
       core.renderOrder=glow.renderOrder=3;scene.add(core,glow);noInk.push(core,glow);f={core,glow};bolts.push(f);}
-    f.core.geometry.dispose();f.glow.geometry.dispose();f.core.geometry=boltGeo(pts,.07);f.glow.geometry=boltGeo(pts,.34);
+    if(f.own){f.core.geometry.dispose();f.glow.geometry.dispose();}
+    if(at){const b=baked[Math.floor(Math.random()*baked.length)];f.core.geometry=b.core;f.glow.geometry=b.glow;f.own=false;
+      f.core.position.copy(at);f.glow.position.copy(at);f.core.rotation.y=f.glow.rotation.y=rnd(0,6.28);}
+    else{f.core.geometry=boltGeo(pts,.07);f.glow.geometry=boltGeo(pts,.34);f.own=true;
+      f.core.position.set(0,0,0);f.glow.position.set(0,0,0);f.core.rotation.y=f.glow.rotation.y=0;}
     Object.assign(f,{on:true,t:0});f.core.visible=f.glow.visible=true;}
   function bolt(x,z,e){
-    const y=groundH(x,z),pts=[];let px=x+rnd(-3,3),pz=z+rnd(-3,3);
-    for(let i=0;i<=BOLT.seg;i++){const u=i/BOLT.seg;
-      pts.push(new THREE.Vector3(px+(x-px)*u+(i&&i<BOLT.seg?rnd(-BOLT.jit,BOLT.jit):0),y+BOLT.top*(1-u),pz+(z-pz)*u+(i&&i<BOLT.seg?rnd(-BOLT.jit,BOLT.jit):0)));}
-    boltOn(pts);flash(x,z,3.2,.4,0xffe27a);combat.splash(x,z,rnd(1,1.4),6);
+    boltOn(null,new THREE.Vector3(x,groundH(x,z),z));flash(x,z,3.2,.4,0xffe27a);combat.splash(x,z,rnd(1,1.4),6);
     onBolt&&onBolt(x,z,e);
   }
   function chain(x0,z0,x1,z1,e){
@@ -125,19 +144,19 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     if(e.F0&&e.F0.body==='raijin')bolt(x,z,e); // Raijin comes down from the clouds on a bolt
     onSlam&&onSlam(x,z,e);
   }
-  return{circle,line,cone,crescent,slam,jade,bolt,chain,posts(pair,k){onPosts&&onPosts(pair,k);},
+  return{circle,line,cone,crescent,slam,jade,bolt,chain,ice,posts(pair,k){onPosts&&onPosts(pair,k);},
     awaken(e){onAwaken&&onAwaken(e);},
     update(dt){
       for(const d of decals){if(!d.on)continue;d.t+=dt;
         d.mat.uniforms.p.value=Math.min(1,d.t/Math.max(.05,d.dur));
         if(d.fade>=0){d.fade+=dt;d.mat.uniforms.a.value=Math.max(0,1-d.fade/.25);if(d.fade>.25){d.on=false;d.m.visible=false;}}}
-      spikes.update(dt);jadeSpikes.update(dt);
+      spikes.update(dt);jadeSpikes.update(dt);iceSpikes.update(dt);
       for(const f of bolts){if(!f.on)continue;f.t+=dt;const u=f.t/BOLT.dur,fl=u<.5?(Math.random()<.35?.35:1):1-u; // a flicker, then out
         f.core.material.opacity=Math.max(0,fl);f.glow.material.opacity=Math.max(0,fl)*.35;if(u>=1){f.on=false;f.core.visible=f.glow.visible=false;}}
       for(const f of flashes){if(!f.on)continue;f.t+=dt;const u=Math.min(1,f.t/f.dur);
         f.m.scale.setScalar(.2+f.r*(1-(1-u)*(1-u)));f.mat.opacity=(1-u)*.85;if(u>=1){f.on=false;f.m.visible=false;}}
       for(const f of arcs){if(!f.on)continue;f.t+=dt;const u=Math.min(1,f.t/f.dur);
         f.m.scale.setScalar(.3+f.r*(1-(1-u)*(1-u)));f.mat.opacity=(1-u*u)*.95;if(u>=1){f.on=false;f.m.visible=false;}}},
-    reset(){for(const d of decals){d.on=false;d.m.visible=false;}spikes.reset();jadeSpikes.reset();for(const f of flashes){f.on=false;f.m.visible=false;}for(const f of arcs){f.on=false;f.m.visible=false;}for(const f of bolts){f.on=false;f.core.visible=f.glow.visible=false;}onPosts&&onPosts(null,0);},
+    reset(){for(const d of decals){d.on=false;d.m.visible=false;}spikes.reset();jadeSpikes.reset();iceSpikes.reset();for(const f of flashes){f.on=false;f.m.visible=false;}for(const f of arcs){f.on=false;f.m.visible=false;}for(const f of bolts){f.on=false;f.core.visible=f.glow.visible=false;}onPosts&&onPosts(null,0);},
   };
 }

@@ -19,6 +19,7 @@ const pathX=l=>2.4*Math.sin((l-2.6)*.2);
 const stepH=l=>Math.min(PATH.n,Math.max(0,Math.ceil((PATH.l0-l)/((PATH.l0-PATH.l1)/PATH.n))))*PATH.rise;
 const POSTS=[0,1,2,3].map(i=>{const a=Math.PI/4+i*Math.PI/2;return[Math.sin(a)*10.2,ARENA.z+Math.cos(a)*10.2];});
 const DRUM={x:0,z:-19.6};
+const FROST={x:-12.2,z:ARENA.z,half:1.25}; // the frost gate (氷門) on the west rim: on to the Frozen Lake
 
 export function createRaiden({inkify,inkTex,real,lite=false}){
   const {Z,Y}=RAIDEN;
@@ -38,6 +39,7 @@ export function createRaiden({inkify,inkTex,real,lite=false}){
     rope:L(0xcfc2a0,{},{wash:.4,drip:0},['cloth',{scale:1/.6,normal:1,rough:[.2,.75]}]),
     hide:L(0xd8cbb0,{},{wash:.3,drip:0},['plaster',{scale:1/1.5,normal:.5,rough:[.3,.6]}]),
     copper:L(0x3f7a68,{rough:.4},{drip:0,wash:.3}),
+    frost:L(0xa9c3d4,{},{drip:.2,wash:.4},['rock',{scale:1/1.2,normal:1,rough:[.15,.2],tint:.7}]),
     paper:new THREE.MeshBasicMaterial({color:0xf2eee2,side:THREE.DoubleSide}),
     gold:new THREE.MeshBasicMaterial({color:0xcbb47a}),
   };
@@ -117,6 +119,11 @@ export function createRaiden({inkify,inkTex,real,lite=false}){
     b.add('stone',new THREE.BoxGeometry(1.6,.5,1.4),x,y+.25,z);b.add('wood',new THREE.BoxGeometry(1.1,.9,.9),x,y+.95,z);
     b.add('roof',new THREE.ConeGeometry(1.05,.6,4),x,y+1.7,z,0,Math.PI/4,0);}
 
+  // ---- the frost gate: a pale stone torii on the west rim, facing the arena (+x) -----------------
+  {const {x,z}=FROST,hw=1.45,h=3.6,y=ARENA.y;
+    for(const s of[-1,1]){b.add('frost',new THREE.CylinderGeometry(.2,.24,h,10),x,y+h/2,z+s*hw);solid(x,z+s*hw,.4);}
+    b.add('frost',new THREE.BoxGeometry(.24,.22,2*hw+.7),x,y+h-.75,z);
+    b.add('frost',kasagi(hw+.9,.3,.45),x,y+h,z,0,Math.PI/2,0);}
   // ---- build: one mesh per material ---------------------------------------------------------
   for(const k in b.P){const mesh=new THREE.Mesh(mergeGeos(b.P[k]),MAT[k]);mesh.name='rd_'+k;
     mesh.receiveShadow=true;mesh.castShadow=!['cliff','moss','gravel','step','paper'].includes(k);group.add(mesh);}
@@ -154,7 +161,8 @@ export function createRaiden({inkify,inkTex,real,lite=false}){
       leap:{cd:9,min:5,max:14,from:.25,lock:.55,impact:1.48,to:2.3,rate:1.05,short:1.1,hitR:2.6,dmg:[22,28],spikeDmg:[12,16]},
       // phase 2: every `every` s a small white circle opens under you; the bolt lands `delay` s later
       hunt:{every:3.4,delay:1.05,r:1.7,dmg:[12,16]}}};
-  const spawns=[{x:-1.5,z:Z+27},{x:2,z:Z+31},{x:pathX(11),z:Z+11},{x:-5,z:Z-3},{x:5,z:Z-4},
+  const spawns=[{x:pathX(19),z:Z+19},{x:pathX(15)+.6,z:Z+15}, // up the ridge, clear of the arrival point
+    {x:pathX(11),z:Z+11},{x:-5,z:Z-3},{x:5,z:Z-4},
     {x:0,z:Z+DRUM.z+3.2,kind:raijin}];
 
   let time=0;
@@ -162,6 +170,7 @@ export function createRaiden({inkify,inkTex,real,lite=false}){
     zone,group,ok,inArea,groundH:(x,z)=>Y+floor(x,z-Z),solids,spawns,portal,noInk:[portal,...sparks],
     arrive:{x:0,z:Z+30.5,face:Math.PI},
     gate:{z:Z+GATE_Z,half:1.9},                    // back out through here -> Taki-dera's hall
+    frost:{x:FROST.x,z:Z+FROST.z,y:Y+ARENA.y,half:FROST.half,out:{x:FROST.x+2.6,z:Z+FROST.z,face:Math.PI/2}}, // -> the Frozen Lake (main.js seals it)
     posts:postsW.map(([x,z])=>({x,z,y:Y+ARENA.y+5.1})),
     charge(i,k){chg[i]=k;},
     addBackdrop(mesh){mesh.updateWorldMatrix(true,false);const c=mesh.clone();

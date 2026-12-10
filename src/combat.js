@@ -152,17 +152,18 @@ void main(){
   // hp, max, barH, alive(), hurt(amt,p,dir,big)}. Combat adds an HP bar and handles FX.
   const targets=[];
   function addTarget(t){
-    const bar=document.createElement('div');bar.className='hp'+(t.enemy?' foe':'');bar.innerHTML='<i></i>';ov.appendChild(bar);
+    const bar=document.createElement('div');bar.className='hp'+(t.enemy?' foe':'');bar.innerHTML='<i></i><b></b>';ov.appendChild(bar);
     t.bar=bar;t.show=0;targets.push(t);return t;
   }
   const _ax=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
-  function damage(t,amt,p,dir,big){
+  function damage(t,amt,p,dir,big,att){
+    if(t.state==='broken'&&att&&att.auto)return; // 体幹: only a blow the player strikes can be the deathblow
     t.show=3;amt=Math.round(amt*mul);const was=t.alive();
     _ax.set(dir.x,0,dir.z);if(_ax.lengthSq()<1e-6)_ax.set(p.x-t.pos.x,0,p.z-t.pos.z);_ax.normalize();
-    number(p,amt,big?'big':'');
+    if(t.state!=='broken')number(p,amt,big?'big':''); // a deathblow shows its own number
     splatter(p,_ax,big?22:11,big?1.35:1);
     splash(t.pos.x+_ax.x*rnd(.4,.9),t.pos.z+_ax.z*rnd(.4,.9),big?rnd(1.2,1.6):rnd(.6,.9));
-    t.hurt(amt,p,_ax.clone(),big);
+    t.hurt(amt,p,_ax.clone(),big,att);
     onHit&&onHit(t,amt,big);
     if(was&&!t.alive())onKill&&onKill(t);
   }
@@ -199,7 +200,7 @@ void main(){
       t.update&&t.update(dt);
       t.show-=dt;
       const s=t.show>0&&t.alive()&&toScreen(_n.copy(t.pos).setY(t.pos.y+t.barH));
-      if(s){t.bar.style.display='block';t.bar.style.transform=`translate(${s[0]-32}px,${s[1]}px)`;t.bar.firstChild.style.width=(t.hp/t.max*100)+'%';t.bar.style.opacity=Math.min(1,t.show*2);}
+      if(s){t.bar.style.display='block';t.bar.style.transform=`translate(${s[0]-32}px,${s[1]}px)`;t.bar.firstChild.style.width=(t.hp/t.max*100)+'%';if(t.pstMax){const w=(t.pst/t.pstMax*100).toFixed(0)+'%';if(t.bar.lastChild.style.width!==w)t.bar.lastChild.style.width=w;const br=t.state==='broken';if(br!==t._br){t._br=br;t.bar.classList.toggle('broken',br);}if(br)t.show=Math.max(t.show,.6);}t.bar.style.opacity=Math.min(1,t.show*2);}
       else t.bar.style.display='none';
     }
     for(let i=nums.length-1;i>=0;i--){const n=nums[i];n.age+=dt;
@@ -239,7 +240,7 @@ void main(){
   function sweep(att,reach=0){
     for(const t of targets){
       if(!t.alive()||att.hit.has(t))continue;
-      if(player.test(t.pos,t.r+.06+reach,t.h,_hit)){att.hit.add(t);damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),_hit.clone(),player.dir,att.big);}
+      if(player.test(t.pos,t.r+.06+reach,t.h,_hit)){att.hit.add(t);damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),_hit.clone(),player.dir,att.big,att);}
     }
   }
   // Area hit (ink spikes): every living target whose body is within `radius` of (x,z), once
@@ -253,14 +254,14 @@ void main(){
       att.hit.add(t);n++;
       _ad.set(dx,0,dz);if(d<1e-4)_ad.set(0,0,1);_ad.normalize();
       _hit.set(t.pos.x-_ad.x*t.r,t.pos.y+(t.h[0]+t.h[1])*.45,t.pos.z-_ad.z*t.r);
-      damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),_hit.clone(),_ad,att.big);
+      damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),_hit.clone(),_ad,att.big,att);
     }
     return n;
   }
   // Direct hit on one target (projectiles: shuriken), once per attack.
   function hit(att,t,p,dir){
     if(!t.alive()||att.hit.has(t))return false;
-    att.hit.add(t);damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),p,dir,att.big);return true;
+    att.hit.add(t);damage(t,Math.round(rnd(att.dmg[0],att.dmg[1])),p,dir,att.big,att);return true;
   }
   // nearest living target, enemies preferred over dummies within the same range
   function nearest(x,z,range){

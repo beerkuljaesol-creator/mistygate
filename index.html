@@ -20,17 +20,44 @@ body.bossfight #hud{opacity:0} /* the boss bar takes the top of the screen */
 #combat .dmg.hurt{color:#fff0e0;font-size:26px;text-shadow:0 0 3px #6e0c08,0 0 8px #6e0c08,0 0 14px #6e0c08}
 #combat .hp.foe{border-color:#ff8a5a99}
 #combat .hp.foe i{background:#e8e0d0}
+#combat .hp.elite{border-color:#e8c27a;box-shadow:0 0 6px #e8c27a88;height:8px}#combat .hp.elite i{background:linear-gradient(#f3e2b0,#c9a24a)}
+#combat .hp.elite::before{content:attr(data-n);position:absolute;left:50%;bottom:11px;transform:translateX(-50%);white-space:nowrap;font:13px "Yu Mincho","MS Mincho",Georgia,serif;color:#f3d98a;text-shadow:0 1px 3px #000,0 0 6px #000a;letter-spacing:.06em}
 #php{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:min(240px,40vw);height:11px;
   background:#140e0aaa;border:1px solid #fff3dccc;border-radius:3px;box-shadow:0 2px 8px #0007;pointer-events:none}
 #php i{display:block;height:100%;width:100%;background:linear-gradient(#c8362a,#8e1d15);transition:width .2s}
 #php.low i{background:linear-gradient(#ff5a3a,#b3261e)}
 #php::before{content:'HP';position:absolute;left:0;top:-18px;font:12px Georgia,serif;color:var(--hud);text-shadow:0 1px 4px #000b}
 body.god #php::before{content:'HP \00b7  不死 GOD MODE (F8)';color:#e8c27a;white-space:nowrap}
+/* Ki gauge (気, main.js KI): thin gold bar under the HP bar; full = the 奥 button (key 4) glows */
+#ki{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(15px + env(safe-area-inset-bottom,0px));width:min(240px,40vw);height:6px;
+  background:#140e0aaa;border:1px solid #fff3dc88;border-radius:3px;pointer-events:none}
+#ki i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#e8c27a);transition:width .2s}
+#ki::after{content:'気';position:absolute;left:calc(100% + 6px);top:-6px;font:13px "Yu Mincho","MS Mincho",serif;color:#e8c27a;text-shadow:0 1px 4px #000b}
+#ki.full i{background:linear-gradient(90deg,#e8c27a,#fff1c2,#e8c27a);background-size:200% 100%;animation:kiGlow 1.2s linear infinite;box-shadow:0 0 8px #ffd98a}
+@keyframes kiGlow{to{background-position:-200% 0}}
+body.touch #ki{bottom:auto;top:calc(62px + env(safe-area-inset-top,0px));width:min(220px,30vw)}
+body.cine #ki{opacity:0}
+#sk4{right:calc(268px + env(safe-area-inset-right,0px));font-size:26px}#sk4.ready{animation:ougiP 1.1s ease-in-out infinite} @keyframes ougiP{50%{box-shadow:0 0 22px #ffd98a,0 2px 10px #0008}}
+body.touch #sk4{right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(208px + env(safe-area-inset-bottom,0px));width:54px;height:54px;font-size:24px}
 body.god #php i{background:linear-gradient(#f0d48a,#a8822f)}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,10,5,.75))}
+#frost{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,transparent 50%,rgba(190,225,255,.35) 72%,rgba(235,247,255,.8));box-shadow:inset 0 0 60px rgba(200,235,255,.7)}
+#duel{position:fixed;left:50%;top:64px;transform:translateX(-50%);width:min(420px,80vw);padding:8px 14px 10px;background:rgba(14,10,8,.72);border:1px solid rgba(190,40,30,.7);border-radius:6px;color:#eee4d0;font:13px Georgia,serif;display:none;pointer-events:none;z-index:6;text-align:center}
+#duel.on{display:block}
+#duel b{display:block;color:#e0b060;letter-spacing:.3em;font-size:15px;margin-bottom:4px}
+#duel .dr{display:flex;align-items:center;gap:8px;margin:3px 0}
+#duel .dr span{width:92px;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#duel .dr i{flex:1;height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden}
+#duel .dr u{display:block;height:100%;background:linear-gradient(90deg,#8e1d16,#d8452e);transition:width .2s}
+#duel em{display:block;font:bold 34px Georgia,serif;color:#fff;font-style:normal;margin-top:4px}
 #dead{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#120d0ae6 30%,#050302);display:flex;align-items:center;justify-content:center;
   color:#e8dcc4;font:34px Georgia,serif;letter-spacing:.12em;text-shadow:0 0 12px #000}
 #combat .hp i{display:block;height:100%;width:100%;background:#b3261e;transition:width .15s}
+/* 体幹 posture (enemies.js POSTURE): a thin amber bar under the HP; broken = red pulse + a 斬 cue above */
+#combat .hp b{position:absolute;left:0;top:calc(100% + 2px);height:3px;width:0;background:linear-gradient(90deg,#c98a2a,#ffd36a);border-radius:1px;transition:width .12s}
+#combat .hp.broken{border-color:#ff4a2a;animation:brkP .35s ease-in-out infinite alternate}#combat .hp.broken b{background:#ff4a2a;width:100%!important}
+#combat .hp.broken::after{content:'斬';position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:900 26px "Yu Mincho","MS Mincho",serif;color:#e8392a;text-shadow:0 0 6px #000,0 0 12px #e8392a88}
+@keyframes brkP{to{box-shadow:0 0 10px #ff4a2a}}
 .sk{position:fixed;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:64px;height:64px;border-radius:50%;
   border:2px solid #fff3dccc;background:radial-gradient(circle at 40% 35%,#3a2c22,#120c09);color:#fff3dc;font:30px Georgia,serif;cursor:pointer;padding:0;
   box-shadow:0 2px 10px #0008;touch-action:none;--cd:0}
@@ -56,6 +83,22 @@ body.sl,body.sl canvas,body.sl .sk{cursor:none}
   text-shadow:0 0 6px #f4ead6,0 0 28px #f4ead6cc,0 0 70px #f4ead688;filter:url(#brush)}
 #zan i{position:absolute;left:18%;right:18%;top:50%;height:7px;background:linear-gradient(90deg,transparent,#c0241a 12%,#e8392a 50%,#c0241a 88%,transparent);
   transform:rotate(-24deg) scaleX(0);box-shadow:0 0 14px #ff4a2a99;border-radius:4px}
+/* photo mode (main.js setPhoto, F9): everything but the scene hides; shutter flash on save */
+body.photo #hud,body.photo .sk,body.photo #php,body.photo #ki,body.photo #combat,body.photo #ptags,body.photo #net,body.photo #swap,body.photo #snd,
+body.photo #scrBtn,body.photo #rinBtn,body.photo #cycle,body.photo #lock,body.photo #hint,body.photo #boss,body.photo #area,body.photo #rank,body.photo .tbtn,body.photo #lockMark,body.photo #xhair,body.photo #joy{display:none!important}
+#photoHint{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:none;padding:5px 14px;border-radius:14px;background:#140e0a99;color:var(--hud);font:13px Georgia,serif;pointer-events:none;z-index:7;white-space:nowrap}
+body.photo #photoHint{display:block}
+#shutter{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}#shutter.on{animation:shut .45s ease-out}
+@keyframes shut{0%{opacity:.85}100%{opacity:0}}
+/* area rank (main.js rankStamp): a red hanko stamped lower right, grade + time / HP lost / deaths */
+#rank{position:fixed;right:9vw;top:58vh;display:flex;align-items:center;gap:14px;pointer-events:none;opacity:0;z-index:6}
+#rank b{width:86px;height:86px;display:flex;align-items:center;justify-content:center;border:5px solid #c0241a;border-radius:10px;color:#c0241a;
+  font:900 58px/1 "Yu Mincho","MS Mincho",serif;background:#f3e9d6cc;box-shadow:0 0 0 2px #f3e9d688;filter:url(#brush)}
+#rank span{font:15px/1.5 Georgia,serif;color:var(--hud);text-shadow:0 1px 4px #000c;letter-spacing:.05em}#rank em{color:#ffcf6a;font-style:normal}
+#rank.on{animation:rankFade 5s ease-out forwards}#rank.on b{animation:rankIn .45s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes rankFade{0%{opacity:0}6%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@keyframes rankIn{0%{transform:scale(2.4) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(-8deg)}}
+body.touch #rank{top:40vh;right:5vw}
 #zan.on{animation:zanFade 2.2s ease-out forwards}
 #zan.on b{animation:zanIn 2.2s cubic-bezier(.2,1.4,.4,1) forwards}
 #zan.on i{animation:zanCut 2.2s ease-out forwards}
@@ -118,7 +161,7 @@ body.cine #hud,body.cine .sk,body.cine #php{opacity:0;transition:opacity .3s}
 #select label{font-size:14px;color:#cdbfa6;letter-spacing:.06em}
 #pname{margin-left:10px;width:190px;padding:8px 12px;border-radius:8px;border:1px solid #f2e8d455;background:#140e0acc;color:#f2e8d4;font:16px Georgia,serif}
 #pname:focus{outline:2px solid #e8c27a;outline-offset:1px}
-#net{position:fixed;right:calc(130px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:5px 12px;border-radius:14px;
+#net{position:fixed;right:calc(178px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:5px 12px;border-radius:14px;
   background:#140e0a99;color:#b9ab93;font:13px Georgia,serif;pointer-events:none}
 #net.on::before{content:'';display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#6fcf7a;box-shadow:0 0 6px #6fcf7a}
 #ptags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
@@ -135,8 +178,19 @@ body.touch .sk b{display:none}
 .tbtn:active,.sk:active{filter:brightness(1.5)}
 body.touch #tAtk{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:80px;height:80px;font-size:36px;border-color:#e8c27a}
 body.touch #tJump{right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+/* lock-on (main.js LOCK): reticle over the locked foe; touch button above the skills */
+#lockMark{position:fixed;left:0;top:0;width:46px;height:46px;display:none;pointer-events:none;z-index:2;border:2px solid #e8392a;border-radius:50%;
+  box-shadow:0 0 8px #e8392a99,inset 0 0 6px #e8392a66;animation:lockSpin 2.4s linear infinite}
+#lockMark::before,#lockMark::after{content:'';position:absolute;left:50%;top:-7px;width:2px;height:50px;margin-left:-1px;top:-4px;background:linear-gradient(#e8392a 0 9px,transparent 9px 41px,#e8392a 41px)}
+#lockMark::after{transform:rotate(90deg)}
+@keyframes lockSpin{to{rotate:360deg}}
+body.touch #tGuard{right:calc(186px + env(safe-area-inset-right,0px));bottom:calc(178px + env(safe-area-inset-bottom,0px));width:52px;height:52px;font-size:22px;border-color:#e8c27a}
+body.touch #tLock{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(184px + env(safe-area-inset-bottom,0px));width:48px;height:48px;font-size:22px}
+#tLock.on{border-color:#e8392a;box-shadow:0 0 14px #e8392acc;color:#ffb0a0}
 body.touch #tBell{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#c9c3e6}
 body.touch #tBell.on{display:block}
+body.touch #tDuel{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));border-color:#e8392a}body.touch #tDuel.on{display:block}
+body.touch #tFox{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#9fd2ff}body.touch #tFox.on{display:block}
 body.touch #sk1{right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
 body.touch #sk2{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
 body.touch #sk3{right:calc(178px + env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
@@ -162,45 +216,89 @@ body:has(#select.show) #turn{display:none!important}
   background:#140e0add;color:#f2e8d4;font:16px Georgia,serif;text-align:center;pointer-events:none}}
 #swap{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:5px 12px;border-radius:14px;
   border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:13px Georgia,serif;cursor:pointer}
+/* sound (audio.js): 音 button left of ⇄ Character, M toggles; struck through when muted */
+#snd{position:fixed;right:calc(132px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:4px 10px;border-radius:14px;
+  border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}
+#snd.off{opacity:.55;text-decoration:line-through}
+/* 妖怪絵巻 emaki (emaki.js): a hand-scroll of pages, scrolls sideways; the game pauses while open */
+#emBtn{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(80px + env(safe-area-inset-top,0px));z-index:3;padding:4px 10px;border-radius:14px;
+  border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}#emBtn small{margin-left:5px;font:12px Georgia,serif;color:#e8c98a}
+#emaki{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:#0a0705b0}#emaki.open{display:flex}
+#emaki .ebox{width:min(960px,96vw);padding:16px 18px 12px;border-radius:6px;background:linear-gradient(#e9dcc2,#f3e8d2 12%,#f3e8d2 88%,#e2d3b6);color:#2a1d14;
+  box-shadow:0 10px 40px #000a;border-top:10px solid #4a2c1c;border-bottom:10px solid #4a2c1c;font:14px Georgia,serif}
+#emaki h2{margin:0 0 8px;font:900 26px "Yu Mincho","MS Mincho",serif;color:#b3261e}#emaki h2 small{font:15px Georgia,serif;color:#5a4636;margin-left:8px}
+#emaki .roll{display:flex;gap:0;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+#emaki .pg{flex:0 0 200px;padding:6px 14px 8px;border-left:1px solid #8a5a3a44;scroll-snap-align:start;display:flex;flex-direction:column;gap:3px}
+#emaki .eg{font:900 64px/1.15 "Yu Mincho","MS Mincho",serif;color:#140e0a;filter:url(#brush);text-align:center;white-space:nowrap;overflow:hidden}
+#emaki .pg b{font:700 16px Georgia,serif}#emaki .pg i{font-size:12px;color:#6a5644}#emaki .pg p{margin:2px 0;font-size:13px;line-height:1.35}
+#emaki .pg .tl{color:#8a2a1e}#emaki .pg span{margin-top:auto;font:12px "Yu Mincho",Georgia,serif;color:#5a4636}
+#emaki .pg.lock{opacity:.55}#emaki .pg.lock .eg{color:#8a7a66}
+#emaki .erw{margin-top:6px;font:italic 13px Georgia,serif;color:#8a2a1e}
+#emaki .sbtns{display:flex;justify-content:flex-end;margin-top:8px}#emaki button{padding:6px 14px;border-radius:6px;border:1px solid #8a5a3a;background:#fff8ea;font:14px Georgia,serif;cursor:pointer}
+body.photo #emBtn{display:none!important}
+/* 設定 settings (settings.js buildSettings): #setBtn under 音, panel pauses the game */
+#setBtn{position:fixed;right:calc(132px + env(safe-area-inset-right,0px));top:calc(46px + env(safe-area-inset-top,0px));z-index:3;padding:4px 10px;border-radius:14px;
+  border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}
+#settings{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:#0a0705aa}#settings.open{display:flex}
+#settings .sbox{width:min(440px,92vw);max-height:88vh;overflow:auto;padding:18px 22px;border-radius:10px;background:#f1e7d2;color:#2a1d14;
+  box-shadow:0 10px 40px #000a;font:14px Georgia,serif;border:2px solid #8a5a3a}
+#settings h2{margin:0 0 6px;font:900 26px "Yu Mincho","MS Mincho",serif;color:#b3261e}#settings h2 small{font:15px Georgia,serif;color:#5a4636;margin-left:8px}
+#settings h3{margin:12px 0 4px;font:700 14px "Yu Mincho","MS Mincho",Georgia,serif;color:#8a5a3a;border-bottom:1px solid #8a5a3a55}
+#settings .srow{display:flex;align-items:center;gap:10px;padding:4px 0;cursor:pointer}#settings .srow span{flex:1}
+#settings input[type=range]{width:140px;accent-color:#b3261e}#settings input[type=checkbox]{width:18px;height:18px;accent-color:#b3261e}
+#settings .srow b{width:42px;text-align:right;font-weight:400;color:#5a4636}
+#settings .sbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#settings button{padding:6px 14px;border-radius:6px;border:1px solid #8a5a3a;background:#fff8ea;color:#2a1d14;font:14px Georgia,serif;cursor:pointer}
+body.photo #setBtn{display:none!important}
 /* ink scrolls (scrolls.js): 巻 button under ⇄ Character once you own one; I opens the panel */
 #combat .dmg.heal{font:700 22px Georgia,serif;color:#bff5d6;text-shadow:0 0 3px #0d3a24,0 0 9px #1e7a4c}
 #scrBtn{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(46px + env(safe-area-inset-top,0px));z-index:3;display:none;padding:4px 12px;border-radius:14px;
   border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}
-#scrBtn.on{display:block}#scrBtn small{margin-left:6px;font-size:13px;color:#e8c98a;letter-spacing:.1em}
-#scrolls{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0a0705aa}
-#scrolls.open{display:flex}
-#scrolls .box{width:min(440px,92vw);padding:18px 18px 14px;border-radius:6px;color:#2a1d12;
+#scrBtn.on{display:block}
+/* 輪廻 Rinne (rinne.js): the cycle + curse over the HP bar; the 輪 button once the peak is cleared */
+#cycle{position:fixed;left:calc(60px + env(safe-area-inset-left,0px));bottom:calc(45px + env(safe-area-inset-bottom,0px));display:none;font:13px "Yu Mincho","MS Mincho",Georgia,serif;color:#d6b4ff;text-shadow:0 1px 4px #000c;pointer-events:none;letter-spacing:.05em}
+#cycle.on{display:block}body.touch #cycle{bottom:auto;top:calc(26px + env(safe-area-inset-top,0px))}body.cine #cycle{opacity:0}
+#rinBtn{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(80px + env(safe-area-inset-top,0px));z-index:3;display:none;padding:4px 12px;border-radius:14px;
+  border:1px solid #d6b4ff99;background:#140e0a99;color:#d6b4ff;font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}#rinBtn.on{display:block}
+#rinne .scr{--c:#7a3fb0}#rinne p{font:13px/1.5 Georgia,serif;color:#4a3826;margin:0 0 8px;text-align:center}
+#scrBtn small{margin-left:6px;font-size:13px;color:#e8c98a;letter-spacing:.1em}
+:is(#scrolls,#rinne){position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#0a0705aa}
+:is(#scrolls,#rinne).open{display:flex}
+:is(#scrolls,#rinne) .box{width:min(440px,92vw);padding:18px 18px 14px;border-radius:6px;color:#2a1d12;
   background:linear-gradient(#f3e9cf,#e6d7b2);box-shadow:0 10px 40px #000a,inset 0 0 30px #b8975c55;border-top:10px solid #3a2616;border-bottom:10px solid #3a2616}
-#scrolls h3{margin:0 0 2px;font:700 22px "Yu Mincho","MS Mincho",Georgia,serif;letter-spacing:.2em;text-align:center}
-#scrolls .cnt{display:block;text-align:center;font:13px Georgia,serif;color:#6b5236;margin-bottom:10px}
-#scrolls .scr{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0;padding:8px 10px;border:1px solid #8a6c4455;border-radius:4px;
+:is(#scrolls,#rinne) h3{margin:0 0 2px;font:700 22px "Yu Mincho","MS Mincho",Georgia,serif;letter-spacing:.2em;text-align:center}
+:is(#scrolls,#rinne) .cnt{display:block;text-align:center;font:13px Georgia,serif;color:#6b5236;margin-bottom:10px}
+:is(#scrolls,#rinne) .scr{display:flex;align-items:center;gap:12px;width:100%;margin:6px 0;padding:8px 10px;border:1px solid #8a6c4455;border-radius:4px;
   background:#fffaf033;font:15px Georgia,serif;color:inherit;text-align:left;cursor:pointer}
-#scrolls .scr b{font:900 30px "Yu Mincho","MS Mincho",serif;color:var(--c);width:36px;text-align:center}
-#scrolls .scr span{flex:1}#scrolls .scr small{display:block;font-size:12.5px;color:#6b5236}
-#scrolls .scr i{font:italic 12px Georgia,serif;color:#6b5236}
-#scrolls .scr.eq{background:#fffaf0aa;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}#scrolls .scr.eq i{color:var(--c);font-weight:700}
-#scrolls .scr.locked{opacity:.45;cursor:default}
-#scrolls .close{display:block;margin:8px auto 0;padding:4px 16px;border:1px solid #6b5236;border-radius:12px;background:none;font:13px Georgia,serif;color:#2a1d12;cursor:pointer}
+:is(#scrolls,#rinne) .scr b{font:900 30px "Yu Mincho","MS Mincho",serif;color:var(--c);width:36px;text-align:center}
+:is(#scrolls,#rinne) .scr span{flex:1}:is(#scrolls,#rinne) .scr small{display:block;font-size:12.5px;color:#6b5236}
+:is(#scrolls,#rinne) .scr i{font:italic 12px Georgia,serif;color:#6b5236}
+:is(#scrolls,#rinne) .scr.eq{background:#fffaf0aa;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}:is(#scrolls,#rinne) .scr.eq i{color:var(--c);font-weight:700}
+:is(#scrolls,#rinne) .scr.locked{opacity:.45;cursor:default}
+:is(#scrolls,#rinne) .close{display:block;margin:8px auto 0;padding:4px 16px;border:1px solid #6b5236;border-radius:12px;background:none;font:13px Georgia,serif;color:#2a1d12;cursor:pointer}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><filter id="rag"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="4"/>
   <feDisplacementMap in="SourceGraphic" scale="110" xChannelSelector="R" yChannelSelector="G"/></filter>
   <filter id="brush"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="v"></div>
-<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · 3 Iai Counter · I ink scrolls · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
+<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · 3 Iai Counter · 4 Ougi (full 気) · F guard (見切り: just before a hit) · Q lock-on · G duel (online) · F9 photo · I ink scrolls · M sound · F10 settings · B bestiary · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
 <div id="xhair"></div>
 <div id="lock">Click the game to look around with the mouse · Esc frees the cursor</div>
 <div id="hurt"></div>
-<div id="php"><i></i></div>
+<div id="frost"></div>
+<div id="duel"></div>
+<div id="php"><i></i></div><div id="ki"><i></i></div>
 <div id="dead">You have fallen</div>
 <button id="sk1" class="sk" title="Thrust Slash (1)">突<b>1</b><small>Thrust Slash</small></button>
-<button id="sk2" class="sk" title="Ink Spike (2)">墨<b>2</b><small>Ink Spike</small></button><button id="sk3" class="sk" title="Iai Counter (3)">居<b>3</b><small>Iai Counter</small></button><div id="msg">You have reached the gate.<br>Beyond the last gate, a shrine waits.</div>
+<button id="sk2" class="sk" title="Ink Spike (2)">墨<b>2</b><small>Ink Spike</small></button><button id="sk3" class="sk" title="Iai Counter (3)">居<b>3</b><small>Iai Counter</small></button><button id="sk4" class="sk" title="Ougi: ultimate (4), needs a full Ki gauge">奥<b>4</b><small>Ougi</small></button><div id="msg">You have reached the gate.<br>Beyond the last gate, a shrine waits.</div>
 <button id="tAtk" class="tbtn" title="Attack">斬<small>Attack</small></button>
 <button id="tJump" class="tbtn" title="Jump">跳<small>Jump</small></button>
-<button id="tBell" class="tbtn" title="Ring the bell">鐘<small>Bell</small></button>
+<button id="tGuard" class="tbtn" title="Guard / Mikiri (F)">守<small>Guard</small></button><button id="tLock" class="tbtn" title="Lock on (Q)">的<small>Lock</small></button><div id="lockMark"></div>
+<button id="tBell" class="tbtn" title="Ring the bell">鐘<small>Bell</small></button><button id="tFox" class="tbtn" title="Pray at the fox shrine">狐<small>Pray</small></button><button id="tDuel" class="tbtn" title="Duel (G)">決<small>Duel</small></button>
 <div id="joy"><i></i></div>
 <div id="turn">Turn your phone sideways to play</div>
 <div id="boss">鬼 &nbsp;ONI OF THE LAST GATE<span id="bpips"></span><i><b></b></i></div>
-<div id="area"></div><div id="zan"><b>斬</b><i></i></div>
+<div id="area"></div><div id="rank"></div><div id="shutter"></div><div id="photoHint">写真 Photo &middot; drag / mouse to orbit &middot; wheel to zoom &middot; Enter save PNG &middot; F9 exit</div><div id="zan"><b>斬</b><i></i></div>
 <div id="hint"></div>
 <div id="wipe"></div>
 <div id="select">
@@ -210,13 +308,19 @@ body:has(#select.show) #turn{display:none!important}
       <small>A grey-bearded, scarred old samurai under a black jingasa: black kosode and hakama, red obi. 3 Iai Counter: wait in the stance, the next blow sends him dashing through with a draw cut. <i>Passive: parries 30% of enemy blows.</i></small></button>
     <button class="card" data-char="shinobi"><b style="--c1:#5a4f86;--c2:#1c1830">忍</b><span>The Shinobi</span>
       <small>A hooded ninja in night-blue cloth, bound with dark straps. No sword: click to throw shuriken; 1 Shuriken Tornado, 2 Ninja Clone, 3 Kawarimi (a log takes the next hit). <i>Passive: dodges 30% of enemy attacks.</i></small></button>
+    <button class="card" data-char="archer"><b style="--c1:#6f8a3a;--c2:#1f2a10">弓</b><span>The Yumitori</span>
+      <small>A wandering archer under a straw kasa with a black-lacquered yumi. Hold click to draw, release to loose; a full draw pierces. 1 Rain of Arrows, 2 Kabura-ya (a whistling arrow that shakes every foe near where it lands). <i>Passive: dodges 25% of enemy attacks.</i></small></button>
   </div>
   <label>Your name <input id="pname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="shown to other players"></label>
   <p>Click a character · or ← → and Enter</p>
 </div>
 <div id="loading">Loading…</div>
 <button id="swap"title="Back to character select">⇄ Character</button>
+<button id="snd" title="Sound on/off (M)">音</button>
+<button id="setBtn" title="Settings (F10)">設</button><button id="emBtn" title="Yokai Emaki bestiary (B)">絵</button><div id="emaki"></div><div id="settings"></div>
 <button id="scrBtn" title="Ink scrolls (I)">巻</button>
+<div id="rinne"><div class="box"><h3>輪廻 Rinne</h3><span class="cnt"></span><div class="list"></div><button class="close">Not yet</button></div></div>
+<div id="cycle"></div><button id="rinBtn" title="Rinne: begin again, stronger">輪</button>
 <div id="scrolls"><div class="box"><h3>巻物 Ink Scrolls</h3><span class="cnt"></span><div class="list"></div><button class="close">Close (I)</button></div></div>
 <div id="net">Offline</div>
 <div id="ptags"></div>
