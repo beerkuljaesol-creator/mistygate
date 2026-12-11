@@ -189,7 +189,7 @@ function ambience(dt,st){
   // crickets at night / birds by day (short tone bursts)
   M.cr-=dt;if(M.cr<=0){M.cr=rnd(.4,1.4);
     if(night&&!storm){const b=bus({dest:ambG,vol:.14,life:.6});if(b){const f=rnd(4200,4700);for(let i=0;i<3;i++)tone(b,t+i*.06,{f0:f,dur:.035,vol:.5});}}
-    else if(!storm&&z!=='raiden'&&z!=='lake'&&Math.random()<.22){const b=bus({dest:ambG,vol:.07,life:.8,wet:.3});if(b){const f=rnd(2400,3400);
+    else if(!storm&&z!=='raiden'&&z!=='lake'&&z!=='yomi'&&Math.random()<.22){const b=bus({dest:ambG,vol:.07,life:.8,wet:.3});if(b){const f=rnd(2400,3400);
       for(let i=0;i<Math.floor(rnd(2,5));i++)tone(b,t+i*.11,{f0:f,f1:f*rnd(1.1,1.4),dur:.07,vol:.6,sweep:.06});}}}
   lastZone=z;}
 

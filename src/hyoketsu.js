@@ -159,6 +159,8 @@ export function createLake({inkify,inkTex,real,lite=false}){
     arrive:{x:0,z:Z+30.5,face:Math.PI},
     gate:{z:Z+GATE_Z,half:1.9},                    // back out through here -> Raiden-dake's summit
     ice:{x:0,z:Z+ICE.z,r:ICE.r},
+    // through the half-sunken torii (going -z) -> 黄泉 Yomi; back from it you arrive in front of it facing the shore
+    sunk:{x:SUNK.x,z:Z+SUNK.z,y:Y,half:1.7,out:{x:SUNK.x,z:Z+SUNK.z+2.6,face:0}},
     addBackdrop(mesh){mesh.updateWorldMatrix(true,false);const c=mesh.clone();
       mesh.matrixWorld.decompose(c.position,c.quaternion,c.scale);c.position.z+=Z-66;zone.add(c);},
     update(dt){time+=dt;

@@ -202,7 +202,7 @@ function hideHead(sm,hide){
 // hair) whose 3 vertices pass `inside(i)`, offset `off` m along position-smoothed normals (split
 // seams share one direction, so the shell doesn't crack open), same skin weights, bound to the
 // body's skeleton. aRest = rest position (parent-space metres) for the painting shaders.
-function makeShell(sm,rest,toP,off,inside,mat,shape=p=>p){
+export function makeShell(sm,rest,toP,off,inside,mat,shape=p=>p){
   const g=sm.geometry,N=g.attributes.normal,SI=g.attributes.skinIndex.array,SW=g.attributes.skinWeight.array;
   const pInv=new THREE.Matrix4().copy(toP).invert();
   const inn=new Uint8Array(rest.length);for(let i=0;i<rest.length;i++)inn[i]=inside(i)?1:0;
@@ -230,7 +230,7 @@ function makeShell(sm,rest,toP,off,inside,mat,shape=p=>p){
 }
 
 // Lambert with the colour painted from vRest (rest-pose position) by `body` (GLSL, sets col)
-function paintMaterial(name,uniforms,body){
+export function paintMaterial(name,uniforms,body){
   const m=new THREE.MeshLambertMaterial({color:0xffffff,skinning:true});m.name=name;
   // r128 caches programs by onBeforeCompile's SOURCE, which is the same closure for every garment
   m.customProgramCacheKey=()=>name;

@@ -10,7 +10,7 @@
 // textContent and cut to 16 characters.
 import * as THREE from 'three';
 
-export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.5}};
+export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.5,onmyoji:.36}};
 // 決闘 duels: both players press G near each other (DUEL.ask m) -> countdown -> a fight on a separate duel HP
 // (DUEL.hp; the real HP is untouched). Hits are decided by the ATTACKER (its blade/arrows/stars hit the
 // opponent's avatar, which is a combat target while the duel is on) and listed in its presence `d.hits`;
@@ -110,7 +110,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
     duelTick(dt,L,myZone);
     for(const P of peers.values()){
       const s=P.state;if(!s)continue;
-      const who=['shinobi','archer'].includes(s.who)?s.who:'wanderer';
+      const who=['shinobi','archer','onmyoji'].includes(s.who)?s.who:'wanderer';
       if(P.who!==who&&!P.loading)build(P,who);
       if(!P.root)continue;
       const here=s.zone===myZone;P.root.visible=here;

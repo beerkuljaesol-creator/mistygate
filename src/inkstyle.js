@@ -127,6 +127,8 @@ if(uInkOn>.5){
 
 // Grade only (drain colour, keep reds) for skinned/textured things like the player.
 export function inkGrade(mat,sat=.55){
+  if(mat.userData.inkGraded)return; // once: a material shared by two meshes would declare its uniforms twice (no shader)
+  mat.userData.inkGraded=true;
   const u={uInkSat:{value:sat},uInkOn:inkUniforms.uInkOn};
   // chains a shader the material already has (wanderer.js skin/eyes/hands) and grades AFTER
   // it (at alphamap_fragment, past map/color), with its own program cache key

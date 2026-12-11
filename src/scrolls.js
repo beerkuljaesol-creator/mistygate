@@ -10,6 +10,7 @@ export const SCROLLS={
   kage:  {k:'影',name:'Moon Shadow',  desc:'Skill cooldowns −30%',   from:'the Kage-Shogun',        col:0x8a6fd0},
   raijin:{k:'雷',name:'Thunder Seal', desc:'Every 3rd hit calls lightning on foes nearby',from:'Raijin',col:0xe0b43a},
   yuki:  {k:'雪',name:'Frost Veil',   desc:'Your hits break posture 40% faster',from:'Yuki-onna',col:0x8fd0f0},
+  kagebo:{k:'鏡',name:'Mirror Shadow',desc:'Once per area, a killing blow leaves you at 1 HP',from:'Kagebōshi',col:0xb8291c},
 };
 export const SCROLL_FX={dmg:1.2,heal:10,cd:.7,thunderEvery:3,pst:1.4,thunderDmg:[10,14],thunderR:5};
 const KEY='mgScrolls',MAX_EQ=2,PICK_R=1.3;

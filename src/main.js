@@ -3,7 +3,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useJsonModels } from './jsonmodels.js';
 import { createCombat } from './combat.js';
-import { createEnemies, setPostureMul } from './enemies.js';
+import { createEnemies, setPostureMul, setSlowField } from './enemies.js';
 import { makeInkTexture, inkify, inkGrade, inkUniforms, paperPass } from './inkstyle.js';
 import { createInkSpikes } from './inkspike.js';
 import { createBossFx, setTelegraphPattern } from './bossfx.js';
@@ -18,6 +18,7 @@ import { createGrove, GROVE } from './grove.js';
 import { createTakidera, TAKI } from './takidera.js';
 import { createRaiden, RAIDEN } from './raiden.js';
 import { createLake, LAKE } from './hyoketsu.js';
+import { createYomi, YOMI } from './yomi.js';
 import { createShuriken } from './shuriken.js';
 import { createInkTornado } from './inktornado.js';
 import { createKawarimi } from './kawarimi.js';
@@ -26,9 +27,14 @@ import { dressWanderer } from './wanderer.js';
 import { patchColorPipeline, prepMaterials, realify, standardFrom, makeSky, envFrom, SKY, SKY_NIGHT, cardMaterial, scatterCards, wind, charMaterial, charify } from './realism.js';
 import { createScrolls, SCROLLS, SCROLL_FX } from './scrolls.js';
 import { sfx } from './audio.js';
-import { createKitsune, KI_PER } from './kitsune.js';
+import { createKitsune, KI_PER, FOX_SPOTS } from './kitsune.js';
+import { createMonks, MONK, MONK_SPOTS, BEAD_DMG } from './monk.js';
+import { createHitodama, HITO } from './hitodama.js';
 import { createEmaki, PAGES } from './emaki.js';
+import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
+import { createOnmyoji, CRANE } from './onmyoji.js';
+import { dressOnmyoji } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
 // Hosted as a Claude artifact, .fbx/.glb can't be served or shared (the share review only takes
@@ -64,7 +70,7 @@ const cam=new THREE.PerspectiveCamera(55,1,0.1,700);
 const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;
 if(TOUCH)document.body.classList.add('touch');
 const ren=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-ren.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.25:2));
+ren.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1:2)); // (画質 applyGfx sets it again from the settings)
 ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
 ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.0;
 document.body.prepend(ren.domElement);
@@ -165,6 +171,8 @@ function applyEclipse(){
 function setNight(n){if(n===night)return;night=n;applyLook(false);if(!n&&eclipse){eclipse=0;applyEclipse();}}
 function setStorm(s){if(s===storm)return;storm=s;applyLook(false);rain.visible=s;}
 function setSnow(s){if(s===snow)return;snow=s;if(!s)whiteout=0;applyLook(false);snowPts.visible=s;}
+// 黄泉: the world there is only half painted, so the sumi-e look is forced on (and given back on leaving)
+function setYomi(on){if(on){if(!inkLook){yomiForced=true;inkUniforms.uInkOn.value=1;setLook(true);}}else if(yomiForced){yomiForced=false;inkUniforms.uInkOn.value=0;setLook(false);}}
 let curMood=null,flashK=0;
 // lightning: the sky and the ambient light flare (k 0..1), decaying in frame(); a double flicker for the far ones
 function skyFlash(k){flashK=Math.max(flashK,k*SET.flash);} // 設定: flashes scale
@@ -288,9 +296,27 @@ lake.zone.visible=false;scene.add(lake.zone);noInk.push(...lake.noInk);solids.pu
 const frostPortal=makePortal(2.3,3);frostPortal.position.set(raiden.frost.x-.05,raiden.frost.y+1.5,raiden.frost.z);frostPortal.rotation.y=Math.PI/2;raiden.zone.add(frostPortal);noInk.push(frostPortal);
 const frostSeal=makeSeal(2.5,3.1,'氷');frostSeal.position.set(raiden.frost.x+.06,raiden.frost.y+1.6,raiden.frost.z);frostSeal.rotation.y=Math.PI/2;raiden.zone.add(frostSeal);noInk.push(frostSeal);
 let lakeSealed=true,lakeCut=0,lakeFoes=null,lakeDone=false;
+// 黄泉 YOMI (yomi.js), the last area: through the Frozen Lake's half-sunken torii, sealed (冥) until Yuki-onna falls.
+// The sumi-e look is forced there (setYomi). Kagebōshi, your shadow, is its boss; its fall opens the ending scroll.
+const yomi=createYomi({inkify,inkTex,real:REALM});
+yomi.zone.visible=false;scene.add(yomi.zone);noInk.push(...yomi.noInk);solids.push(...yomi.solids);
+const yomiPortal=makePortal(3.4,2.1);yomiPortal.position.set(lake.sunk.x,lake.sunk.y+1.05,lake.sunk.z);lake.zone.add(yomiPortal);noInk.push(yomiPortal);
+const yomiSeal=makeSeal(3.7,2.3,'冥');yomiSeal.position.set(lake.sunk.x,lake.sunk.y+1.15,lake.sunk.z+.08);lake.zone.add(yomiSeal);noInk.push(yomiSeal);
+let yomiSealed=true,yomiCut=0,yomiFoes=null,yomiDone=false,yomiForced=false;let hyakFoes=null; // 百鬼夜行 pool (HYAKKI)
 // the Kage-Shogun's body (Taki-dera's boss, static glb skinned in kage.js) loads on demand: loadTaki() from
 // arriveIn (grove or takidera), once; takiFoes stays null until it's in (every use checks)
 let makeTakiFoes=null,takiLoad=null;
+// 手習い lessons (tenarai.js): practice shades = their own createEnemies set, made on demand
+let tutFoes=null,makeTutFoes=null;
+const TUT_SPAWNS=[{x:TUT.x,z:TUT.z,kind:{tutor:true,hp:300,aggro:0,leash:14,posture:50,atk:{rate:.7,dmg:[2,3]}}},
+  ...TUT.kata.map(p=>({x:p.x,z:p.z,kind:{kata:true,hp:50,aggro:0,leash:14,atk:{rate:.8,dmg:[2,3]}}}))];
+const tut=createTenarai({scene,noInk,groundH:(x,z)=>groundH(x,z),touch:TOUCH,el:document.getElementById('tenarai'),
+  onLesson(i){if(i===1){if(tutFoes)tutFoes.reset(true);else if(makeTutFoes)makeTutFoes();}
+    if(i===4)ki=Math.max(ki,kiNeed());}, // a full gauge for the 奥義 lesson
+  onFinish(){if(tutFoes)setTimeout(()=>{if(tutFoes&&!tut.active)tutFoes.dismiss();},1500);}});
+addEventListener('mg-tenarai',()=>{resetTenarai();if(tut.active)return; // 設定: replay the lessons
+  tutWant=true;if(zone!=='plateau')showArea('<small>手習い</small>The lessons begin on the plateau');});
+addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&tut.active&&!isPaused()&&!(e.target&&e.target.tagName==='INPUT'))tut.next();});
 function loadTaki(){if(takiLoad||!makeTakiFoes)return takiLoad;
   takiLoad=new GLTFLoader().loadAsync('models/ShinobiSamurai.glb').catch(e=>{console.warn('ShinobiSamurai.glb',e);return null;})
     .then(g=>{makeTakiFoes(g);if(zone==='takidera')takiFoes.reset(false);return takiFoes;});
@@ -309,7 +335,7 @@ new GLTFLoader().load('models/scene.glb',g=>{
     if(o.name==='Waterfall'||/Card/.test(o.name))noInk.push(o); // alpha cards would outline as solid quads
     if(far.test(o.name))backdrop.push(o);
   });
-  backdrop.forEach(o=>{shrine.addBackdrop(o);grove.addBackdrop(o);taki.addBackdrop(o);raiden.addBackdrop(o);lake.addBackdrop(o);}); // the same far ridges + spires behind the shrine
+  backdrop.forEach(o=>{shrine.addBackdrop(o);grove.addBackdrop(o);taki.addBackdrop(o);raiden.addBackdrop(o);lake.addBackdrop(o);yomi.addBackdrop(o);}); // the same far ridges + spires behind the shrine
   scene.add(g.scene);
 },undefined,e=>console.error('Failed to load scene.glb:',e));
 
@@ -341,7 +367,7 @@ rain.frustumCulled=false;rain.visible=false;scene.add(rain);noInk.push(rain);
 let stormT=3,flashDbl=0;
 function updateStorm(rdt){
   const k=RAIN.len/RAIN.v;
-  for(let i=0;i<RAIN.n;i++){let y=rainD[i*3+1]-=RAIN.v*rdt;if(y<RAIN.y0){y=rainD[i*3+1]+=RAIN.y1-RAIN.y0;}
+  for(let i=0;i<Math.min(RAIN.n,rainG.drawRange.count/2);i++){let y=rainD[i*3+1]-=RAIN.v*rdt;if(y<RAIN.y0){y=rainD[i*3+1]+=RAIN.y1-RAIN.y0;}
     const x=rainD[i*3]+RAIN.wx*(y-RAIN.y0)/RAIN.v,z=rainD[i*3+2]+RAIN.wz*(y-RAIN.y0)/RAIN.v,j=i*6;
     rainP[j]=x;rainP[j+1]=y;rainP[j+2]=z;rainP[j+3]=x+RAIN.wx*k;rainP[j+4]=y+RAIN.len;rainP[j+5]=z+RAIN.wz*k;}
   rainG.attributes.position.needsUpdate=true;rain.position.copy(cam.position);
@@ -365,7 +391,7 @@ const snowPts=new THREE.Points(snowG,new THREE.PointsMaterial({map:flakeTex,colo
 snowPts.frustumCulled=false;snowPts.visible=false;scene.add(snowPts);noInk.push(snowPts);
 let snowT=0;
 function updateSnow(rdt){snowT+=rdt;const wx=.4+5.5*whiteout,wz=-.3-2*whiteout,v=SNOW.v*(1+1.4*whiteout),B=SNOW.box;
-  for(let i=0;i<SNOW.n;i++){const j=i*4;let y=snowD[j+1]-=v*rdt;if(y<SNOW.y0)y=snowD[j+1]+=SNOW.y1-SNOW.y0;
+  for(let i=0,n=Math.min(SNOW.n,snowG.drawRange.count);i<n;i++){const j=i*4;let y=snowD[j+1]-=v*rdt;if(y<SNOW.y0)y=snowD[j+1]+=SNOW.y1-SNOW.y0;
     let x=snowD[j]+=(wx+Math.sin(snowT*.9+snowD[j+3])*.35)*rdt,z=snowD[j+2]+=(wz+Math.cos(snowT*.7+snowD[j+3])*.3)*rdt;
     if(x>B)x=snowD[j]-=2*B;else if(x<-B)x=snowD[j]+=2*B;if(z>B)z=snowD[j+2]-=2*B;else if(z<-B)z=snowD[j+2]+=2*B;
     snowP[i*3]=x;snowP[i*3+1]=y;snowP[i*3+2]=z;}
@@ -445,6 +471,9 @@ const CHARS={
   // 弓取り Yumitori (the archer): Ch24 again under a straw kasa, cloth tinted (`tint`), a yumi (yumi.js), no sword
   archer:{file:'models/Ch24.fbx',hat:true,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25},tint:0xd2b98c,
     posture:{Neck:5,Head:9}},
+  // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
+  // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
+  onmyoji:{file:'models/Onmyoji.fbx',hat:false,dress:'onmyoji',weapon:'ofuda',passive:{dodge:.2}},
 };
 // Scale a loaded character to ~1.85 m and stand it on the ground.
 function fitHeight(obj){
@@ -472,6 +501,15 @@ async function loadPlayer(who='wanderer'){
     const b3=document.getElementById('sk3');SKILLS.iai.el=null;if(b3)b3.style.display='none';
     const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'hold click to draw, release to loose (full draw pierces) · 1 Rain of Arrows · 2 Kabura-ya');
     const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='射<small>Shoot</small>';}
+  if(C.weapon==='ofuda'){ // 1 Bakuhatsu, 2 Kekkai, 3 Shikigami
+    const b1=document.getElementById('sk1');SKILLS.thrust.el=null;SKILLS.baku.el=b1;
+    if(b1){b1.title='Bakuhatsu: every stuck talisman bursts (1)';b1.innerHTML='爆<b>1</b><small>Bakuhatsu</small>';}
+    const b2=document.getElementById('sk2');SKILLS.spike.el=null;SKILLS.kekkai.el=b2;
+    if(b2){b2.title='Kekkai, a barrier that slows foes (2)';b2.innerHTML='結<b>2</b><small>Kekkai</small>';}
+    const b3=document.getElementById('sk3');SKILLS.iai.el=null;SKILLS.shiki.el=b3;
+    if(b3){b3.title='Shikigami, paper cranes (3)';b3.innerHTML='式<b>3</b><small>Shikigami</small>';}
+    const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click throw a talisman (it sticks) · 1 Bakuhatsu (bursts them) · 2 Kekkai · 3 Shikigami');
+    const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='符<small>Charm</small>';}
   // Textures were stripped out of the FBX files; point the loader at public/textures/.
   const mgr=new THREE.LoadingManager();
   mgr.setURLModifier(u=>{
@@ -504,6 +542,7 @@ async function loadPlayer(who='wanderer'){
   // Scale to ~1.85m tall and stand on the ground.
   body.add(obj);fitHeight(obj);
   if(bodyGlb)dressShinobi(obj,bodyGlb.scene); // before the mixer/retarget maps: it edits the rest skeleton
+  if(C.dress==='onmyoji')dressOnmyoji(obj); // eboshi + kariginu + hakama over the Space Pirate (onmyojidress.js), rest pose
   const foeBase=foeObj||obj;if(foeObj)fitHeight(foeObj);
 
   obj.traverse(o=>{
@@ -634,6 +673,22 @@ async function loadPlayer(who='wanderer'){
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
     attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:lake.spawns,bossFx,bodies:{}});
   lakeFoes.spawn(lake.spawns.length);
+  // 黄泉: three shades and Kagebōshi (+ its copies, hidden until a split)
+  yomiFoes=createEnemies({scene:yomi.zone,noInk,combat,model:foeBase,
+    clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:yomi.spawns,bossFx,bodies:{}});
+  yomiFoes.spawn(yomi.spawns.length);
+  // 百鬼夜行: a pool of eight shades and the three elites, unseen until a wave calls them up (HYAKKI)
+  const hsp=[...Array(8)].map((_,i)=>({x:i-4,z:yomi.arena.z})).concat(['swift','iron','ink'].map((el,i)=>({x:i-1,z:yomi.arena.z-2,elite:el})));
+  hyakFoes=createEnemies({scene:yomi.zone,noInk,combat,model:foeBase,
+    clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:hsp,bossFx,bodies:{}});
+  hyakFoes.spawn(hsp.length);for(const e of hyakFoes.list)hyakFoes.hide(e);
+  // 手習い: the practice shades by the start (made only when the lessons run)
+  makeTutFoes=()=>{if(tutFoes)return tutFoes;tutFoes=createEnemies({scene,noInk,combat,model:foeBase,
+    clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:TUT_SPAWNS});
+    tutFoes.spawn(TUT_SPAWNS.length);for(const e of tutFoes.list)e.face=TUT.face;return tutFoes;};
 
   let hand;
   obj.traverse(o=>{if(o.isBone){if(/Head$/.test(o.name))head=o;if(/Spine2$/.test(o.name))chest=o;if(/RightHand$/.test(o.name))hand=o;
@@ -658,10 +713,14 @@ async function loadPlayer(who='wanderer'){
   // PBR pass (src/realism.js charify): Ch24's glossiness map as roughness, cloth weave on the
   // wanderer's kosode/hakama, skin a little sheen; shiny Phong parts (blade) turn metal
   const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
-  charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
+  charify(obj,{rough:.6},m=>/^(wanderer(Shirt|Pants)|onmyoji(Robe|Hakama))$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   if(C.tint){const tc=new THREE.Color(C.tint);obj.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.color&&/Ch24/.test(m.name)&&m.color.multiply(tc));});}
   if(C.weapon==='bow')yumi=createYumi({scene,noInk,combat,groundH,solids});
+  if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});setSlowField(omy.slowAt);
+    const cc=obj.animations.find(a=>a.name==='mixamo.com')||obj.animations[0]; // her cast: her own clip, not retargeted
+    if(!cc)console.warn('Onmyoji.fbx has no clip: skill 1 is off');
+    if(cc){const a=mixer.clipAction(makeInPlace(retargetClip(cc.clone(),retargetMap(obj,obj),1,C.posture)));a.setEffectiveWeight(0);a.play();SKILLS.baku.action=a;}}
   // Ninja Clone (the Shinobi's skill 2): shadow copies of the finished model (after charify)
   if(C.weapon==='shuriken')clones=createClones({scene,model:obj,body,ok,groundH,combat});
   // shadow archers (src/archers.js): Erika Archer's own body + clips (no retarget), on high ground
@@ -680,6 +739,7 @@ async function makeAvatar(who){
   const C=CHARS[who]||CHARS.wanderer;
   const [obj,headGlb]=await Promise.all([new FBXLoader(avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null]);
   new THREE.Group().add(obj);fitHeight(obj); // a parent like the player's body (dressWanderer works in parent space)
+  if(C.dress==='onmyoji')dressOnmyoji(obj);
   obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
     (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.shininess!==undefined){m.shininess=8;m.specular.setScalar(.12);}inkGrade(m,.5);});}});
   if(headGlb){const w=dressWanderer(obj,headGlb.scene);w.mats.forEach(m=>inkGrade(m,.5));}
@@ -692,11 +752,11 @@ async function makeAvatar(who){
     if(lh){obj.updateMatrixWorld(true);const pv=new THREE.Group(),s=new THREE.Vector3(),q=new THREE.Quaternion();lh.getWorldScale(s);lh.getWorldQuaternion(q);
       pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());pv.add(new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));lh.add(pv);}}
   const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
-  charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
+  charify(obj,{rough:.6},m=>/^(wanderer(Shirt|Pants)|onmyoji(Robe|Hakama))$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   return obj;
 }
-function myName(){const el=document.getElementById('pname');const v=(el&&el.value||'').trim().slice(0,16);return v||(myWho==='shinobi'?'Shinobi':myWho==='archer'?'Yumitori':'Wanderer');}
+function myName(){const el=document.getElementById('pname');const v=(el&&el.value||'').trim().slice(0,16);return v||(myWho==='shinobi'?'Shinobi':myWho==='archer'?'Yumitori':myWho==='onmyoji'?'Onmyoji':'Wanderer');}
 // every star we throw also goes to the other players (drawn there, harmless)
 function starOut(p,d,att,speed){shuriken.throw(p,d,att,speed);online&&online.shot(p,d,speed);}
 
@@ -1281,6 +1341,7 @@ function throwRelease(p0){
   if(throwTgt&&throwTgt.alive()){dir.copy(throwTgt.pos);dir.y+=(throwTgt.h[0]+throwTgt.h[1])*.5;dir.sub(p).normalize();}
   else if(shiftLock){cam.getWorldDirection(dir);dir.multiplyScalar(30).add(cam.position).sub(p).normalize();} // at the crosshair
   else dir.set(Math.sin(face),0,Math.cos(face));
+  if(omy){omy.shoot(p.addScaledVector(dir,.12),dir,combat.attack(THROW.dmg,false),throwTgt);return;} // a talisman
   for(let i=0;i<THROW.count;i++){
     const d=dir.clone().applyAxisAngle(_Y,(i-(THROW.count-1)/2)*THROW.spread);
     starOut(p.clone().addScaledVector(d,.12),d,combat.attack(THROW.dmg,false),THROW.speed);
@@ -1293,7 +1354,7 @@ function throwRelease(p0){
 function updateThrow(dt){
   if(throwT<0)return;
   throwT+=dt;
-  if(throwT>=THROW.dur||pDead>=0||!uArm){throwT=-1;shuriken.held(null);if(throwNext&&pDead<0)startThrow();else return;}
+  if(throwT>=THROW.dur||pDead>=0||!uArm){throwT=-1;(omy||shuriken).held(null);if(throwNext&&pDead<0)startThrow();else return;}
   const T2=throwT,w=Math.max(0,Math.min(1,T2/THROW.in,(THROW.dur-T2)/THROW.out));
   for(const b of[chest,uArm,fArm,rHand])slashSaved.push([b,b.quaternion.clone()]);
   const tw=throwKey(T2,_thA);
@@ -1304,8 +1365,8 @@ function updateThrow(dt){
   ik2(uArm,fArm,rHand,_thA,_P,ARM.R,null,w);
   if(!rMid)rHand.traverse(o=>{if(!rMid&&/RightHandMiddle1$/.test(o.name))rMid=o;});
   (rMid||rHand).getWorldPosition(_thB);const T=T2;
-  if(T<THROW.rel)shuriken.held(_thB,body.getWorldQuaternion(_thQ).multiply(THROW_HOLD));
-  else{shuriken.held(null);if(!throwDone){throwDone=true;throwRelease(_thB);}}
+  if(T<THROW.rel)(omy||shuriken).held(_thB,body.getWorldQuaternion(_thQ).multiply(THROW_HOLD));
+  else{(omy||shuriken).held(null);if(!throwDone){throwDone=true;throwRelease(_thB);}}
 }
 // Slash trail: a fading ribbon between the blade's mid and tip over the last ~0.15 s.
 const TRAIL_N=18,trailPts=[]; // {b,t,age}
@@ -1483,6 +1544,7 @@ function animate(moving,dt,run){
   if(!torsoRest&&chest&&mv<.01&&!jump&&slashT<0&&skillT<0)captureTorsoRest();
   parryBody();updateCarry(kw,jw);skillWrist(kw);updateIai();
   updateThrow(dt);updateSeal(dt);poseBow(dt);
+  if(skillT>=0&&skill===SKILLS.baku&&!skill.done&&skillT*skill.rate>=skill.rel&&pDead<0){skill.done=true;bakuRelease();}
   if(skillT>=0&&skill===SKILLS.tornado&&pDead<0)updateTornado(dt);
   else inkTornado.update(dt,null,0);
   updateSlash(dt);
@@ -1623,8 +1685,9 @@ const up=e=>{
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{dist=Math.min(16,Math.max(4,dist+e.deltaY*.01));},{passive:true});
 
-const ok=(x,z)=>lake.inArea(x,z)?lake.ok(x,z):raiden.inArea(x,z)?(lakeSealed&&x<raiden.frost.x+.8&&Math.abs(z-raiden.frost.z)<3?false:raiden.ok(x,z)):taki.inArea(x,z)?(raiSealed&&z<taki.hall.z+.8&&z>taki.hall.z-6&&Math.abs(x-taki.hall.x)<3?false:taki.ok(x,z)):grove.inArea(x,z)?(moonSealed&&z<grove.moon.z+1&&Math.abs(x-grove.moon.x)<3?false:grove.ok(x,z)):shrine.inArea(x,z)?(backSealed&&z<shrine.back.z+.6&&Math.abs(x-shrine.back.x)<3&&z>shrine.back.z-12?false:shrine.ok(x,z)):(gateSealed&&z<GATE_B.z+.7&&z>-70)?false:x*x+z*z<26*26||(Math.abs(x)<2.8&&z<-13&&z>-38.5)||x*x+(z+50)*(z+50)<14*14;
+const ok=(x,z)=>yomi.inArea(x,z)?yomi.ok(x,z):lake.inArea(x,z)?(yomiSealed&&Math.abs(x-lake.sunk.x)<2.6&&z<lake.sunk.z+.8&&z>lake.sunk.z-1.5?false:lake.ok(x,z)):raiden.inArea(x,z)?(lakeSealed&&x<raiden.frost.x+.8&&Math.abs(z-raiden.frost.z)<3?false:raiden.ok(x,z)):taki.inArea(x,z)?(raiSealed&&z<taki.hall.z+.8&&z>taki.hall.z-6&&Math.abs(x-taki.hall.x)<3?false:taki.ok(x,z)):grove.inArea(x,z)?(moonSealed&&z<grove.moon.z+1&&Math.abs(x-grove.moon.x)<3?false:grove.ok(x,z)):shrine.inArea(x,z)?(backSealed&&z<shrine.back.z+.6&&Math.abs(x-shrine.back.x)<3&&z>shrine.back.z-12?false:shrine.ok(x,z)):(gateSealed&&z<GATE_B.z+.7&&z>-70)?false:x*x+z*z<26*26||(Math.abs(x)<2.8&&z<-13&&z>-38.5)||x*x+(z+50)*(z+50)<14*14;
 const groundH=(x,z)=>{
+  if(yomi.inArea(x,z))return yomi.groundH(x,z);
   if(lake.inArea(x,z))return lake.groundH(x,z);
   if(raiden.inArea(x,z))return raiden.groundH(x,z);
   if(taki.inArea(x,z))return taki.groundH(x,z);
@@ -1658,15 +1721,17 @@ const SKILLS={
 let skill=null,spikeDone=false;const _sp=new THREE.Vector3();
 let skillT=-1,slashAtt=null,skillAtts=[],hitStop=0,shake=0;
 const combat=createCombat({scene,noInk,cam,groundH,solids,
-  onHit:(d,amt,big)=>{if(d.enemy&&!d.duel&&!(d.F0&&d.F0.fake))kiAdd(big?KI.big:KI.hit);hitStop=Math.max(hitStop,big?.09:.045);sfx.play('hit',{big,at:d.pos,vol:.9});shake=Math.max(shake,big?.12:.05);
+  onHit:(d,amt,big)=>{if(d.F0&&(d.F0.tutor||d.F0.kata))tut.ev('hit');if(d.enemy&&!d.duel&&!(d.F0&&d.F0.fake))kiAdd(big?KI.big:KI.hit);hitStop=Math.max(hitStop,big?.09:.045);sfx.play('hit',{big,at:d.pos,vol:.9});shake=Math.max(shake,big?.12:.05);
     if(!thunderBusy&&d.enemy&&scrolls.has('raijin')&&++thunderN>=SCROLL_FX.thunderEvery&&t-thunderCd>.3){thunderN=0;thunderCd=t;thunderStrike(d);}},
   onKill:(t)=>{if(t&&t.F0&&t.F0.fake)return; // Shadow Split copies pay nothing
     emaki.kill(t);
-    kiAdd(KI.kill);if(cursed('hunger')&&pDead<0&&php<PHP){const a=Math.min(8,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}if(t&&t.F&&t.F.elite)eliteSlain(t);if(scrolls.has('turtle')&&pDead<0&&php<PHP){const a=Math.min(SCROLL_FX.heal,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}}}); // 亀 Jade Shell
+    kiAdd(KI.kill);if(cursed('hunger')&&pDead<0&&php<PHP){const a=Math.min(8,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}if(t&&t.F&&t.F.elite&&!(hy&&hy.foes.includes(t)))eliteSlain(t); /* 百鬼夜行 elites pay no bounty */if(scrolls.has('turtle')&&pDead<0&&php<PHP){const a=Math.min(SCROLL_FX.heal,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}}}); // 亀 Jade Shell
 // Ink scrolls (scrolls.js): bosses drop them, two can be equipped; I or the 巻 button opens the panel
+// 旅の僧: the wandering monk (monk.js); created before applyScrolls first runs (his 数珠 beads add damage)
+const monk=createMonks({scene,noInk,groundH:(x,z)=>groundH(x,z)});for(const z in MONK_SPOTS)solids.push({x:MONK_SPOTS[z].x,z:MONK_SPOTS[z].z,r:.55});
 const scrolls=createScrolls({scene,noInk,groundH:(x,z)=>groundH(x,z),btn:document.getElementById('scrBtn'),panel:document.getElementById('scrolls'),
   onPick:(id,eq)=>{applyScrolls();if(id)sfx.play('chime');if(id)showArea('<small>巻物 &nbsp;'+SCROLLS[id].k+'</small>'+SCROLLS[id].name+'<br><span style="font-size:17px;letter-spacing:.08em">'+SCROLLS[id].desc+(eq?'':' &middot; press I to equip')+'</span>');}});
-function applyScrolls(){combat.setMul(scrolls.has('oni')?SCROLL_FX.dmg:1);setPostureMul(scrolls.has('yuki')?SCROLL_FX.pst:1);}
+function applyScrolls(){combat.setMul((scrolls.has('oni')?SCROLL_FX.dmg:1)*(1+BEAD_DMG*monk.beads()));setPostureMul(scrolls.has('yuki')?SCROLL_FX.pst:1);}
 const cdMul=()=>(scrolls.has('kage')?SCROLL_FX.cd:1)*(cursed('wither')?1.4:1); // 影 Moon Shadow; 枯 Wither (輪廻 curse)
 applyScrolls();
 // Sound (audio.js): unlocked by the first gesture (browsers start audio suspended); M or the 音 button mutes
@@ -1674,7 +1739,7 @@ applyScrolls();
   const un=()=>sfx.unlock();addEventListener('pointerdown',un,true);addEventListener('keydown',un,true);addEventListener('touchend',un,true);addEventListener('click',un,true);
   if(sb)sb.addEventListener('click',e=>{e.stopPropagation();sfx.unlock();sfx.toggle();upd();sb.blur();});
   addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!(e.target&&e.target.tagName==='INPUT')){sfx.toggle();upd();}});}
-addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!(e.target&&e.target.tagName==='INPUT')){scrolls.show();if(scrolls.isOpen()&&document.exitPointerLock)document.exitPointerLock();}
+addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!monkOpen&&!(e.target&&e.target.tagName==='INPUT')){scrolls.show();if(scrolls.isOpen()&&document.exitPointerLock)document.exitPointerLock();}
   else if(e.code==='Escape'&&scrolls.isOpen())scrolls.show(false);});
 // KI (気) + OUGI (奥義): your hits, kills and saved blows (parry, dodge, Kawarimi, Iai) fill the gauge
 // under the HP bar; full, key 4 / the 奥 button unleashes the character's ultimate. Wanderer 一閃 Issen:
@@ -1696,12 +1761,19 @@ function startOugi(){
   if(katana){zanGlyph('閃');let best=null,bd=OUGI.r*1.4;
     for(const t of combat.targets)if(t.enemy&&t.alive()){const d=Math.hypot(t.pos.x-P.x,t.pos.z-P.z);if(d<bd){bd=d;best=t;}}
     iaiHit(P,best,'一閃');ougi.att=combat.attack(OUGI.dmg,true);}
+  else if(omy){zanGlyph('封');omy.pentagram(P.x,P.z,OMY.starR);ougi.att=combat.attack(OUGI.dmg,true);ougi.star={x:P.x,z:P.z}; /* hits where it was drawn */sfx.play('seal');}
   else if(yumi&&!combat.targets.some(t=>t.enemy&&t.alive()&&Math.hypot(t.pos.x-P.x,t.pos.z-P.z)<OUGI.bowR)){ki=ki0;ougi=null;pInv=0;slowT=0;showArea('<small>天弓</small>No foe within reach');return;} // keep the Ki
   else if(yumi){zanGlyph('弓');bowT=-1; // 天弓: an arrow from the sky for every foe in reach, nearest first
     ougi.list=combat.targets.filter(t=>t.enemy&&t.alive()&&Math.hypot(t.pos.x-P.x,t.pos.z-P.z)<OUGI.bowR).sort((a,b)=>Math.hypot(a.pos.x-P.x,a.pos.z-P.z)-Math.hypot(b.pos.x-P.x,b.pos.z-P.z)).slice(0,OUGI.bowMax);}
-  else{zanGlyph('千');clones&&clones.spawn(P,face);sfx.play('poof');}}
+  else{zanGlyph('千');clones&&clones.spawn(P,face);sfx.play('poof');}
+  tut.ev('ougi');}
 function updateOugi(dt){
   const o=ougi;o.t+=dt;const P=pl.position;
+  if(o.star){ // 五芒星: everything inside the star is struck once, its posture loaded
+    if(!o.hit&&o.t>=OMY.starHit){o.hit=true;sfx.play('zan');shake=Math.max(shake,.35);
+      const S=o.star;for(const t of combat.targets)if(t.enemy&&t.alive()&&Math.hypot(t.pos.x-S.x,t.pos.z-S.z)<OMY.starR+(t.r||.4)&&Math.abs(t.pos.y-P.y)<3){
+        combat.hit(o.att,t,t.pos.clone().setY(t.pos.y+1.2),new THREE.Vector3(t.pos.x-S.x,0,t.pos.z-S.z).normalize());if(t.alive()&&t.addPosture)t.addPosture(OMY.starPst);omy.burst(t.pos.clone().setY(t.pos.y+1),1.4);}}
+    if(o.t>OMY.starHit+.5)ougi=null;return;}
   if(o.list){ // 天弓
     while(o.n<o.list.length&&o.t>=.25+o.n*OUGI.bowGap){const t=o.list[o.n++];if(!t.alive())continue;
       const tp=t.pos.clone();tp.y+=(t.h[0]+t.h[1])*.5;const p=tp.clone().add(new THREE.Vector3(1.5,16,.8));
@@ -1911,6 +1983,33 @@ SKILLS.iai={instant:true,cd:IAI.cd,el:document.getElementById('sk3'),cdLeft:0,
 const KAWA={cd:14,window:6,inv:.8,behind:1.5};
 let kawaT=-1;
 const kawa=createKawarimi({scene,noInk,groundH:(x,z)=>groundH(x,z)});
+// 陰陽師 ONMYŌJI (onmyoji.js; the 4th character, weapon 'ofuda'): a click throws a talisman with the shuriken's flick
+// (THROW), homing onto throwTarget and sticking where it hits. 1 爆 Bakuhatsu = her own Mixamo clip (Standing 1H Magic
+// Attack, inside Onmyoji.fbx): at `rel` every stuck talisman bursts (one attack each; none stuck: a fan of OMY.fan flies
+// instead). 2 結界 Kekkai: a barrier circle (on the target, else ahead) that slows the foes in it (enemies.js
+// setSlowField). 3 式神 Shikigami: paper cranes dart at the foes nearest them. Ougi 五芒星: Seimei's star under her,
+// every foe inside struck hard and its posture loaded.
+let omy=null;
+const OMY={burst:[18,24],fan:5,fanSpread:.17,kekkaiAt:12,starR:9,starHit:.75,starPst:60};
+SKILLS.baku={rate:1.15,to:1.9,in:.12,out:.35,cd:6,rel:.88, /* measured: the right hand thrusts out .46 -> .88 */el:null,cdLeft:0,action:null,done:false,
+  start(){this.done=false;const tg=throwTarget(18);if(tg&&!shiftLock)face=Math.atan2(tg.pos.x-pl.position.x,tg.pos.z-pl.position.z);}};
+SKILLS.kekkai={instant:true,cd:12,el:null,cdLeft:0,
+  start(){const P=pl.position,tg=throwTarget(OMY.kekkaiAt);let x=P.x+Math.sin(face)*3,z=P.z+Math.cos(face)*3;
+    if(tg){x=tg.pos.x;z=tg.pos.z;}if(!ok(x,z)){x=P.x;z=P.z;}omy.kekkai(x,z);sfx.play('seal');}};
+SKILLS.shiki={instant:true,cd:15,el:null,cdLeft:0,start(){omy.cranes(pl.position,face,crPick);sfx.play('whoosh',{pitch:1.5});}};
+function crPick(p){let best=null,bd=1e9;const P=pl.position; // the living foe nearest the crane, within reach of her
+  for(const t of combat.targets)if(t.enemy&&t.alive()&&Math.hypot(t.pos.x-P.x,t.pos.z-P.z)<CRANE.range){const d=Math.hypot(t.pos.x-p.x,t.pos.z-p.z);if(d<bd){bd=d;best=t;}}
+  return best;}
+function bakuRelease(){
+  // the talismans on one foe burst as ONE blow (their damage summed): one posture load, at most one break per cast
+  const P=pl.position,per=new Map();let n=omy.detonate((t,p)=>{const o=per.get(t);if(o)o.n++;else per.set(t,{n:1,p});});
+  for(const [t,o] of per){const d=new THREE.Vector3(t.pos.x-P.x,0,t.pos.z-P.z).normalize();
+    combat.hit(combat.attack([OMY.burst[0]*o.n,OMY.burst[1]*o.n],true),t,o.p,d);combat.splash(t.pos.x,t.pos.z,.9+.15*Math.min(o.n,6),5);}
+  if(n){sfx.play('slam',{pitch:1.4});shake=Math.max(shake,.25);hitStop=Math.max(hitStop,.08);return;}
+  // nothing armed: a fan of talismans leaves her hand instead
+  rHand.getWorldPosition(_thB);const tg=throwTarget(18),dir=new THREE.Vector3(Math.sin(face),0,Math.cos(face));
+  for(let i=0;i<OMY.fan;i++){const d=dir.clone().applyAxisAngle(_Y,(i-(OMY.fan-1)/2)*OMY.fanSpread);omy.shoot(_thB.clone(),d,combat.attack(THROW.dmg,false),i===(OMY.fan-1)/2?tg:null);}
+  sfx.play('throw',{pitch:.8});}
 SKILLS.kawa={instant:true,cd:KAWA.cd,el:null,cdLeft:0,
   start(){kawaT=0;const p=pl.position;kawa.puff(p,5,.3);}};
 const _kw=new THREE.Vector3();
@@ -1956,7 +2055,8 @@ function skillRoot(S,a,b){
 }
 // --- Player health. Enemies (src/enemies.js) hit through playerAPI.hurt(). ---
 const DMG_IN=diff().dmg*(cursed('brittle')?1.35:1); // 輪廻: damage taken
-const PHP=100;let php=PHP,pInv=0,pCalm=99,pDead=-1,hurtFlash=0,enemies=null,shrineFoes=null,pDeath=null,pLanded=false;
+let mirrorUsed=false; // 鏡 Mirror Shadow (Kagebōshi's scroll): spent until the next area / respawn
+let PHP=100;let php=PHP,pInv=0,pCalm=99,pDead=-1,hurtFlash=0,enemies=null,shrineFoes=null,pDeath=null,pLanded=false;
 // Shadow archers (src/archers.js): on high ground over a climb. Plateau: the island rim at the top
 // of the stairs; Taki-dera: the front of the stage, over the courtyard. face 0 = +z.
 const ARCHER_SPAWNS=[{x:-4.5,z:-40.5,zone:"plateau",face:0},{x:4.5,z:-40.5,zone:"plateau",face:0},
@@ -1995,15 +2095,21 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
       const kx=pl.position.x-src.pos.x,kz=pl.position.z-src.pos.z,kl=Math.hypot(kx,kz)||1;pKnock.set(kx/kl,kz/kl).multiplyScalar(2.6);
       hitStop=Math.max(hitStop,big0(amt));shake=Math.max(shake,.1);buzz(30);return;}
     amt=Math.round(amt*DMG_IN); // 輪廻: foes hit harder each cycle, 脆 Brittle more
+    if(src&&src.F0&&src.F0.chill&&amt>0&&mFight)mFight.chill=true; // 旅の僧 (lake): her cold touched you
     if(src&&src.F0&&src.F0.chill&&amt>0)chillT=Math.max(chillT,src.F0.chill); // Yuki-onna's blows chill: slower for a while
-    php=Math.max(0,php-(godMode?0:amt));ast(zone).lost+=godMode?0:amt;buzz(amt>18?60:30);pInv=.35;pCalm=0;hurtFlash=1; // god mode (F8): hits still land and show, HP stays
+    let inv=.35;
+    if(!godMode&&php-amt<=0&&php>1&&scrolls.has('kagebo')&&!mirrorUsed){ // 鏡 Mirror Shadow: your shadow takes the killing blow, once per area
+      mirrorUsed=true;amt=Math.round(php-1);combat.number(p.clone().setY(p.y+.4),'鏡','parry');sfx.play('gong',{pitch:1.4});
+      combat.splatter(p,new THREE.Vector3(0,1,0),14,1.1);inv=1.2;}
+    if(mFight&&amt>0)mFight.hit=true; // 旅の僧 (shrine): struck in the fight
+    php=Math.max(0,php-(godMode?0:amt));ast(zone).lost+=godMode||tut.active||hy?0:amt;buzz(amt>18?60:30);pInv=inv;pCalm=0;hurtFlash=1; // god mode (F8): hits still land and show, HP stays
     const kx=pl.position.x-src.pos.x,kz=pl.position.z-src.pos.z,kl=Math.hypot(kx,kz)||1;
     pKnock.set(kx/kl,kz/kl).multiplyScalar(3.2);
     sfx.play('hurt');combat.number(p,amt,'hurt');combat.splatter(p,new THREE.Vector3(kx/kl,0,kz/kl),9,.9);
     hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.15);
-    if(php<=0){pDead=0;online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
+    if(php<=0){pDead=0;omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
       sfx.play('death');
-      ast(zone).deaths++;ki=0;ougi=null;
+      if(!hy)ast(zone).deaths++;mFight=null;if(zone==='raiden')monkFail('raiden');ki=0;ougi=null;
       pDeath&&pDeath.start(kx/kl*Math.sin(face)+kz/kl*Math.cos(face)>.2?'fwd':'back');}
   }};
 // --- Passives -----------------------------------------------------------------------------
@@ -2051,6 +2157,7 @@ function parryBody(){
 }
 // 体幹 deathblow (enemies.js calls it when a broken foe is struck): the 斬 lands, hit stop, Ki
 function onDeathblow(e,killed,dmg){
+  if(e.F0&&e.F0.tutor)tut.ev('deathblow');
   if(!(killed&&e.name)){zanGlyph('斬');sfx.play('zan');} // a slain boss gets bossFinish's 斬
   hitStop=Math.max(hitStop,.2);shake=Math.max(shake,.3);buzz([20,30,50]);kiAdd(15);
   const c=e.pos.clone();c.y+=1.6*e.S;combat.number(c,killed?'斬殺':String(dmg),killed?'parry':'big');
@@ -2075,6 +2182,7 @@ addEventListener('blur',guardRelease);
   for(const ev of['pointerup','pointercancel','pointerleave'])gb.addEventListener(ev,guardRelease);}}
 const mikiriWin=()=>guardOpen&&performance.now()/1000-guardAt<MIKIRI.win;
 function mikiriHit(p,dir,src){
+  tut.ev('mikiri');if(mFight&&src===mFight.B)mFight.mik++;
   guardOpen=false;guardMiss=-9;
   if(katana)parryHit(p,dir,src,'見切り');else dodgeHit(p,src,'見切り');
   sfx.play('clang',{pitch:1.35,vol:.7,delay:.03});hitStop=Math.max(hitStop,.14);buzz(25);
@@ -2216,7 +2324,7 @@ inkScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),inkMat));
 // Default = the realistic look: ink outlines and ink textures/paper off (O / P bring them back).
 let inkOn=false;inkUniforms.uInkOn.value=0;
 addEventListener('keydown',e=>{if(e.code==='KeyO')inkOn=!inkOn;
-  if(e.code==='KeyP'){inkUniforms.uInkOn.value=inkUniforms.uInkOn.value?0:1;setLook(!!inkUniforms.uInkOn.value);}}); // P: ink textures + paper + painted sky
+  if(e.code==='KeyP'){yomiForced=false;/* the player's choice wins over the Yomi default */inkUniforms.uInkOn.value=inkUniforms.uInkOn.value?0:1;setLook(!!inkUniforms.uInkOn.value);}}); // P: ink textures + paper + painted sky
 const paper=paperPass();
 function render(){
   prepMaterials(scene); // new materials: sRGB colour maps, unlit ones skip tone mapping (src/realism.js)
@@ -2241,6 +2349,25 @@ function resize(){
   inkRT.setSize(W,H);inkMat.uniforms.px.value.set(1/W,1/H);inkMat.uniforms.w.value=Math.max(1,pr);paper.setSize(W,H);
 }
 addEventListener('resize',resize);resize();
+// 画質 GRAPHICS QUALITY (設定 SET.gfx: auto | low | medium | high). A level sets the pixel ratio, the sun's shadow map
+// (low = no shadows: every material recompiles once) and how much rain / snow is drawn. 'auto' starts at medium on phones,
+// high elsewhere, and drops a level while the frame rate stays under GFX_AUTO.fps (never raises it: no flip-flopping).
+const GFX={low:{pr:.75,sh:0,fx:.35},medium:{pr:TOUCH?1.25:1,sh:1024,fx:.6},high:{pr:2,sh:2048,fx:1}},GFX_ORD=['low','medium','high'];
+const GFX_AUTO={fps:38,win:4,wait:3};let gfxLv=null;let devStep=false;const gfxA={t:0,n:0,wait:GFX_AUTO.wait};
+function applyGfx(lv){if(lv===gfxLv||!GFX[lv])return;const G=GFX[lv];gfxLv=lv;
+  ren.setPixelRatio(Math.min(devicePixelRatio,G.pr));resize();
+  const on=G.sh>0;if(on!==ren.shadowMap.enabled){ren.shadowMap.enabled=on;scene.traverse(o=>{const m=o.material;if(m)(Array.isArray(m)?m:[m]).forEach(x=>x.needsUpdate=true);});}
+  if(on&&sun.shadow.mapSize.x!==G.sh){sun.shadow.mapSize.set(G.sh,G.sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  rainG.setDrawRange(0,Math.round(RAIN.n*G.fx)*2);snowG.setDrawRange(0,Math.round(SNOW.n*G.fx));}
+function gfxWant(){return SET.gfx==='auto'?(gfxLv&&gfxA.auto?gfxA.pending||gfxLv:TOUCH?'medium':'high'):SET.gfx;}
+// called every frame with the raw frame time (ms); only counts while the game really runs
+function gfxTick(ms,live){if(SET.gfx!=='auto'||!live||devStep||ms<=0||ms>250)return; // > 250 ms = a hitch (loading, compiles, a throttled tab), not load
+  if(gfxA.wait>0){gfxA.wait-=ms/1000;return;} // load hitches, a level change's recompile
+  gfxA.t+=ms/1000;gfxA.n++;if(gfxA.t<GFX_AUTO.win)return;
+  const fps=gfxA.n/gfxA.t;gfxA.t=0;gfxA.n=0;gfxA.best=Math.max(gfxA.best||0,fps);const i=GFX_ORD.indexOf(gfxLv);
+  // only when it once ran faster: a screen held at 30 Hz (battery saver) is a cap, not load. The drop waits for the
+  // next travel wipe (arriveIn): turning shadows off recompiles every material, a freeze mid-fight
+  if(fps<GFX_AUTO.fps&&gfxA.best>45&&i>0&&!gfxA.pending){gfxA.auto=true;gfxA.pending=GFX_ORD[i-1];}}
 
 // --- Travel between the areas (plateau/island <-> shrine): walking through a gate's portal
 // starts an ink wipe; while the screen is black the player is moved, both areas' foes go
@@ -2250,7 +2377,8 @@ const hintEl=document.getElementById('hint'),wipeEl=document.getElementById('wip
 const AREAS={plateau:'<small>霧の門</small>The Misty Gate',shrine:'<small>鳥居の先</small>Shrine of the Last Gate',grove:'<small>竹林</small>The Bamboo Grove',
   raiden:'<small>雷山</small>Raiden-dake <span style="font-size:.6em;opacity:.8">&middot; The Thunder Peak</span>',
   lake:'<small>氷結湖</small>Hyōketsu-ko <span style="font-size:.6em;opacity:.8">&middot; The Frozen Lake</span>',
-  takidera:'<small>滝寺</small>Taki-dera <span style="font-size:.6em;opacity:.8">&middot; Temple of the Falling Moon</span>'};
+  takidera:'<small>滝寺</small>Taki-dera <span style="font-size:.6em;opacity:.8">&middot; Temple of the Falling Moon</span>',
+  yomi:'<small>黄泉の門</small>Yomi-no-Mon <span style="font-size:.6em;opacity:.8">&middot; The Gate of Yomi</span>'};
 let areaTimer=0,bossWas=false;
 // A boss falls: the world slows to SLOW.k for SLOW.dur s (real time, easing back over the last
 // SLOW.ease), a brushed 斬 lands mid-screen (#zan, CSS animation), then the boss's card.
@@ -2325,7 +2453,7 @@ function drawLock(){
   if(!lockT||!lockMk)return;_lkV.copy(lockT.pos);_lkV.y+=(lockT.h[0]+lockT.h[1])*.55;_lkV.project(cam);
   const on=_lkV.z<1&&Math.abs(_lkV.x)<1.1&&Math.abs(_lkV.y)<1.1;lockMk.style.display=on?'block':'none';
   if(on)lockMk.style.transform='translate('+((_lkV.x+1)/2*innerWidth)+'px,'+((1-_lkV.y)/2*innerHeight)+'px) translate(-50%,-50%)';}
-// 輪廻 RINNE panel (rinne.js): offered when Raiden-dake falls silent, and again from the 輪 button after that.
+// 輪廻 RINNE panel (rinne.js): offered from the ending scroll (Kagebōshi falls), and from the 輪 button once the lake is cleared.
 // Pick a curse -> the next cycle begins at once (page reload: the world starts fresh, foes stronger).
 const rinEl=document.getElementById('rinne'),rinBtn=document.getElementById('rinBtn'),cycEl=document.getElementById('cycle');
 if(cycEl&&RINNE.cycle){const C=CURSES[RINNE.curse];cycEl.textContent='輪廻 '+NUM[RINNE.cycle]+(C?' · '+C.k+' '+C.name:'');cycEl.classList.add('on');}
@@ -2343,9 +2471,32 @@ addEventListener('keydown',e=>{if(e.code==='Escape'&&rinEl&&rinEl.classList.cont
 // 写真 PHOTO MODE (F9): the world freezes (game dt = 0, input dropped), the HUD hides (body.photo), the
 // camera still orbits (drag / mouse) and zooms (wheel) round the player. Enter saves a PNG with the area's
 // red hanko in the corner (rendered and read back in the same task, so no preserveDrawingBuffer); F9 / Esc exits.
-const PHOTO_SEAL={plateau:'霧',shrine:'社',grove:'竹',takidera:'月',raiden:'雷',lake:'氷'};
+const PHOTO_SEAL={plateau:'霧',shrine:'社',grove:'竹',takidera:'月',raiden:'雷',lake:'氷',yomi:'冥'};
 let photo=false;
-const isPaused=()=>photo||setOpen||(typeof emaki!=='undefined'&&emaki.open); // the game stands still: real-time timers wait too
+// 黄泉 the ending (Kagebōshi falls): a scroll with the journey's tally; 輪廻 begins again, or stay and wander.
+// Seen once per cycle is enough to unlock the 輪 button (it stays on); localStorage mgEnd counts the endings.
+let endOpen=false,endShown=false,endSeen=false;const endEl=document.getElementById('ending');
+function showEnding(on){if(!endEl)return;endOpen=on;if(on)endSeen=true;endEl.classList.toggle('open',on);if(!on)return;
+  if(document.pointerLockElement)document.exitPointerLock();sfx.play('gong',{pitch:.8});
+  let n=0;try{n=(+localStorage.getItem('mgEnd')||0)+1;localStorage.setItem('mgEnd',n);}catch(e){}
+  let ranks={};try{ranks=JSON.parse(localStorage.getItem('mgRanks'))||{};}catch(e){}
+  let T=0,D=0;for(const z in AST){T+=AST[z].t;D+=AST[z].deaths;}
+  const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const rk=['plateau','shrine','grove','takidera','raiden','lake','yomi'].map(z=>ranks[z]||'・').join('');
+  endEl.querySelector('.txt').innerHTML='<p>The shadow lies down again at your feet. Beyond the last gate there is only paper, '+
+    'and the road you painted to reach it.</p><table>'+
+    '<tr><td>Journey</td><td>'+mm(T)+(D?' &middot; '+D+' death'+(D>1?'s':''):' &middot; no deaths')+'</td></tr>'+
+    '<tr><td>絵巻</td><td>'+emaki.seen()+' pages</td></tr>'+
+    '<tr><td>人魂</td><td>'+hito.count()+' / '+hito.total()+' souls</td></tr>'+
+    '<tr><td>狐火</td><td>'+fox.count()+' shrines blessed</td></tr>'+
+    '<tr><td>数珠</td><td>'+monk.beads()+' / 7 beads</td></tr>'+
+    '<tr><td>Ranks</td><td class="rk">'+rk+'</td></tr>'+
+    (RINNE.cycle?'<tr><td>輪廻</td><td>cycle '+RINNE.cycle+'</td></tr>':'')+
+    (n>1?'<tr><td>Endings</td><td>'+n+'</td></tr>':'')+'</table>';}
+endEl?.querySelector('.go').addEventListener('click',e=>{e.stopPropagation();showEnding(false);showRinne(true);});
+endEl?.querySelector('.stay').addEventListener('click',e=>{e.stopPropagation();showEnding(false);});
+addEventListener('keydown',e=>{if(endOpen&&e.code==='Escape')showEnding(false);});
+const isPaused=()=>photo||setOpen||endOpen||monkOpen||(typeof emaki!=='undefined'&&emaki.open); // the game stands still: real-time timers wait too
 function setPhoto(on){photo=on;document.body.classList.toggle('photo',on);sfx.play('ui',{pitch:on?1.2:.8});
   if(on){slashT<0&&(slashReq=false);setLock(null);}}
 function savePhoto(){
@@ -2361,7 +2512,7 @@ function savePhoto(){
   const a=document.createElement('a');a.download='misty-gate-'+zone+'-'+Date.now()+'.png';a.href=c.toDataURL('image/png');a.click();
   const f=document.getElementById('shutter');if(f){f.classList.remove('on');void f.offsetWidth;f.classList.add('on');}sfx.play('knock',{pitch:1.6});}
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;
-  if(e.code==='F9'&&!e.repeat){e.preventDefault();if(photo||mixer&&pDead<0&&travelT<0&&!intro&&!setOpen&&!emaki.open)setPhoto(!photo);}
+  if(e.code==='F9'&&!e.repeat){e.preventDefault();if(photo||mixer&&pDead<0&&travelT<0&&!intro&&!setOpen&&!endOpen&&!monkOpen&&!emaki.open)setPhoto(!photo);}
   else if(photo&&e.code==='Enter'&&!e.repeat){e.preventDefault();savePhoto();}
   else if(photo&&e.code==='Escape')setPhoto(false);});
 // 設定 SETTINGS panel (settings.js): F10 / #setBtn; the game pauses (dt 0) while it is open
@@ -2370,10 +2521,118 @@ const setEl=document.getElementById('settings');
 const setSync=setEl?buildSettings(setEl,()=>showSettings(false)):()=>{};
 function showSettings(on){if(!setEl)return;setOpen=on;setEl.classList.toggle('open',on);if(on){setSync();if(document.pointerLockElement)document.exitPointerLock();}sfx.play('ui',{pitch:on?1.1:.85});}
 document.getElementById('setBtn')?.addEventListener('click',e=>{e.stopPropagation();showSettings(!setOpen);});
-addEventListener('keydown',e=>{if(e.code==='F10'){e.preventDefault();if(!photo&&!emaki.open)showSettings(!setOpen);}else if(setOpen&&e.code==='Escape')showSettings(false);});
+addEventListener('keydown',e=>{if(e.code==='F10'){e.preventDefault();if(!photo&&!endOpen&&!monkOpen&&!emaki.open)showSettings(!setOpen);}else if(setOpen&&e.code==='Escape')showSettings(false);});
+onSettings((S,k)=>{if(k==='gfx'){gfxA.auto=false;gfxA.pending=null;gfxA.best=0;gfxA.t=gfxA.n=0;gfxA.wait=GFX_AUTO.wait;}applyGfx(gfxWant());});
 onSettings(S=>{sfx.setVolumes({master:S.master,music:S.music,sfx:S.sfx,amb:S.amb});setTelegraphPattern(S.pattern);});
 // 狐火 KITSUNEBI (kitsune.js): a hidden fox shrine per area; clearing the area wakes fox-fires that lead to it
 const fox=createKitsune({scene,noInk,groundH});solids.push(...fox.solids);
+// 人魂 HITODAMA (hitodama.js): 5 lost souls hidden per area; each full set = +HITO.hp max HP for good
+const hito=createHitodama({scene,noInk,groundH});
+const hitoMax=()=>Math.round(100*(1+HITO.hp*hito.sets()));PHP=hitoMax();php=PHP;
+function hitoGot(h){
+  sfx.play('chime',{pitch:1.6,vol:.6});sfx.play('chime',{pitch:2.1,vol:.35,delay:.12});buzz(15);
+  combat.number(pl.position.clone().setY(pl.position.y+2.2),'魂 '+h.n+'/5','heal');
+  if(h.set){const add=hitoMax()-PHP;PHP=hitoMax();php=Math.min(PHP,php+add);sfx.play('bell',{pitch:1.8,vol:.4,delay:.3});
+    showArea('<small>人魂 &middot; '+hito.count()+' / '+hito.total()+'</small>Five souls at rest<br><small>max HP +'+Math.round(HITO.hp*100)+'% for good ('+PHP+')</small>');}}
+// 百鬼夜行 HYAKKI YAKŌ, the night parade (a challenge once Kagebōshi has fallen this session): a black stone with a red 百
+// in the middle of Yomi's arena; E (touch #tHyak) starts ten waves out of the ink. Each wave calls up `HYAKKI.waves[i]`
+// shades + elites from the hidden pool `hyakFoes` round the arena, away from you; from wave 3 a random curse (`HY_CURSE`)
+// is laid on that wave: 疾 haste, 怒 fury (harder blows), 鉄 iron (more HP). Between waves +`heal` of max HP and `gap` s.
+// Falling or leaving Yomi ends the run (the wave reached is kept); all ten = a hanko with the time, best in
+// localStorage mgHyakki {best (s), wave}.
+const HYAKKI={waves:[[3],[4],[3,'swift'],[5],[4,'iron'],[5,'ink'],[6,'swift'],[5,'iron','ink'],[7,'swift','iron'],[8,'swift','iron','ink']],
+  gap:4,heal:.2,ring:[7,12.5],near:2.6};
+const HY_CURSE={haste:{k:'疾',name:'Haste'},fury:{k:'怒',name:'Fury'},iron:{k:'鉄',name:'Iron'}};
+const WAVE_NUM=['一','二','三','四','五','六','七','八','九','十'];
+let hy=null,hyReq=false;let hyBest={};try{hyBest=JSON.parse(localStorage.getItem('mgHyakki'))||{};}catch(e){}
+const hyEl=document.getElementById('hyakki'),hyBtn=document.getElementById('tHyak');
+hyBtn?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();hyReq=true;});
+addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)hyReq=true;});
+const hyStone=(()=>{const g=new THREE.Group(),c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#b8291c';x.font='900 100px "Yu Mincho","MS Mincho",serif';x.textAlign='center';x.textBaseline='middle';x.fillText('百',64,70);
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(.34,.5,2.2,7),new THREE.MeshLambertMaterial({color:0x151212}));st.position.y=1.1;st.castShadow=true;
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));gl.position.set(0,1.45,.42);
+  g.add(st,gl);g.position.set(0,YOMI.Y,yomi.arena.z);g.visible=false;yomi.zone.add(g);noInk.push(gl);return g;})();
+const hySolid={x:0,z:yomi.arena.z,r:0};solids.push(hySolid);
+function hyOpen(){const B=yomiFoes&&yomiFoes.list.find(e=>e.name);return !!B&&B.state==='dead'&&endSeen&&!endOpen;} // after the ending scroll has had its turn
+function hyWave(){const W=HYAKKI.waves[hy.w],P=pl.position,pick=[];
+  const plain=hyakFoes.list.filter(e=>!e.F0.elite),el=id=>hyakFoes.list.find(e=>e.F0.elite&&e.F0.elite.id===id);
+  for(let i=0;i<W[0];i++)pick.push(plain[i]);for(const id of W.slice(1))pick.push(el(id));
+  const cs=Object.keys(HY_CURSE);hy.curse=hy.w>=2?cs[Math.random()*cs.length|0]:null;
+  const a0=Math.random()*6.28;let n=0;
+  for(const e of pick){let x=0,z=yomi.arena.z;
+    for(let t=0;t<24;t++){const a=a0+(n+t*.37)*2.39996,d=HYAKKI.ring[0]+Math.random()*(HYAKKI.ring[1]-HYAKKI.ring[0]);x=Math.sin(a)*d;z=yomi.arena.z+Math.cos(a)*d;
+      if(ok(x,z)&&Math.hypot(x-P.x,z-P.z)>5)break;}
+    hyakFoes.rise(e,x,z);n++;
+    if(hy.curse==='haste')e.F={...e.F0,walk:e.F0.walk*1.3,run:e.F0.run*1.3,atk:{...e.F0.atk,rate:e.F0.atk.rate*1.3}};
+    else if(hy.curse==='fury')e.F={...e.F0,atk:{...e.F0.atk,dmg:e.F0.atk.dmg.map(v=>Math.round(v*1.35))}};
+    else if(hy.curse==='iron'){e.max=Math.round(e.F0.hp*1.6);e.hp=e.max;}
+    if(hy.curse!=='iron'){e.max=e.F0.hp;e.hp=e.max;}}
+  hy.foes=pick;hy.state='fight';
+  showArea('<small>百鬼夜行 &middot; 第'+WAVE_NUM[hy.w]+'波</small>Wave '+(hy.w+1)+' of 10'+(hy.curse?'<br><span style="font-size:17px">'+HY_CURSE[hy.curse].k+' '+HY_CURSE[hy.curse].name+'</span>':''));
+  sfx.play('drum',{vol:1.2});shake=Math.max(shake,.12);}
+function hyEnd(won){if(!hy)return;const T=hy.t,w=hy.w+(won?1:0);
+  for(const e of hyakFoes.list)if(e.state!=='hidden')hyakFoes.hide(e);hyakFoes.clearInk();
+  hy=null;hyEl&&hyEl.classList.remove('on');
+  const better=won&&(!hyBest.best||T<hyBest.best),deeper=w>(hyBest.wave||0); // wave = waves cleared
+  if(better)hyBest.best=T;if(deeper)hyBest.wave=w;if(better||deeper)try{localStorage.setItem('mgHyakki',JSON.stringify(hyBest));}catch(e){}
+  const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  if(won)monkTask('yomi');
+  if(won){zanGlyph('百');sfx.play('gong');showArea('<small>百鬼夜行 &middot; '+mm(T)+(better?' &middot; best':'')+'</small>The parade has passed');}
+  else if(zone==='yomi')showArea('<small>百鬼夜行</small>The parade ends at wave '+(w+1)+'<br><small>'+w+' cleared'+(deeper?' &middot; furthest yet':'')+'</small>');} // (leaving Yomi: the new area keeps its title)
+function updateHyakki(dt,p){
+  const open=zone==='yomi'&&(hyOpen()||!!hy);hyStone.visible=open;hySolid.r=open?.55:0;
+  const near=open&&!hy&&pDead<0&&travelT<0&&!isPaused()&&!intro&&Math.hypot(p.x-hyStone.position.x,p.z-hyStone.position.z)<HYAKKI.near;
+  if(hyBtn)hyBtn.classList.toggle('on',near);
+  if(near&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='百 &nbsp;Hyakki Yakō, the night parade '+(TOUCH?'':'[E]')+
+    '<br><small>ten waves'+(hyBest.best?' &middot; best '+Math.floor(hyBest.best/60)+':'+String(Math.floor(hyBest.best%60)).padStart(2,'0'):hyBest.wave?' &middot; best '+hyBest.wave+' cleared':'')+'</small>';}
+  if(hyReq){hyReq=false;if(near){hy={w:0,t:0,state:'gap',gt:1.2,foes:[],curse:null};sfx.play('bell',{pitch:.8});}}
+  if(!hy)return;
+  if(zone!=='yomi'||pDead>=0){hyEnd(false);return;}
+  hy.t+=dt;
+  if(hy.state==='fight')for(const e of hy.foes)if(e.alive())e.provoked=Math.max(e.provoked||0,1); // they never give up the hunt (no leash home)
+  if(hy.state==='gap'){if((hy.gt-=dt)<=0)hyWave();}
+  else if(hy.foes.every(e=>e.state==='dead'||e.state==='hidden')){
+    if(hy.w>=HYAKKI.waves.length-1){hyEnd(true);return;}
+    hy.w++;hy.state='gap';hy.gt=HYAKKI.gap;php=Math.min(PHP,php+PHP*HYAKKI.heal);}
+  if(hyEl){const left=hy.foes.filter(e=>e.state!=='dead'&&e.state!=='hidden').length,
+    s='<b>百</b>'+(hy.w+1)+' / 10'+(hy.curse&&hy.state==='fight'?'<i>'+HY_CURSE[hy.curse].k+'</i>':' ')+' &middot; '+Math.floor(hy.t/60)+':'+String(Math.floor(hy.t%60)).padStart(2,'0')+(hy.state==='fight'?' &middot; '+left+' left':'');
+    if(hyEl._s!==s){hyEl._s=s;hyEl.innerHTML=s;}hyEl.classList.add('on');}
+}
+// 旅の僧 TABI NO SŌ (monk.js): the monk's panel and his tasks. `mFight` = the current boss fight (set while the boss bar
+// shows, cleared in arriveIn and on death): hit (struck at all), chill (Yuki-onna's cold), mik (見切り on the boss).
+let mFight=null,monkOpen=false,monkReq=false;
+const monkEl=document.getElementById('monk'),monkBtn=document.getElementById('tMonk');
+monkBtn?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();monkReq=true;});
+addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)monkReq=true;else if(monkOpen&&e.code==='Escape')showMonk(false);});
+monkEl?.querySelector('.close').addEventListener('click',e=>{e.stopPropagation();showMonk(false);});
+// done before you met him there: credited when you do (monkEarly). Failed in a way this session can't retry (the seal
+// already broken, a fall on the peak, the boss already slain): monkLost, he says so.
+const monkEarly=new Set(),monkLost=new Set();
+function monkTask(z){monkLost.delete(z);if(!monk.st.met.includes(z)){monkEarly.add(z);return;}if(!monk.finish(z))return;
+  sfx.play('chime',{pitch:.9});setTimeout(()=>showArea('<small>旅の僧 &middot; 第'+MONK[z].ch+'</small>The monk\'s task is done<br><small>speak to him again</small>'),5200);} // after the fall / bell cards
+function monkFail(z){if(!monk.st.done.includes(z)&&!monkEarly.has(z))monkLost.add(z);}
+function monkBossDown(B){const f=mFight;mFight=null;if(!f||f.B!==B||pDead>=0)return;const z=f.zone;
+  const ok=z==='shrine'?!f.hit:z==='grove'?f.mik>=3:z==='lake'?!f.chill:z==='raiden'?!ast(z).deaths:null;
+  if(ok===true)monkTask(z);else if(ok===false)monkFail(z);}
+function showMonk(on){if(!monkEl)return;monkOpen=on;monkEl.classList.toggle('open',on);if(!on)return;
+  if(document.pointerLockElement)document.exitPointerLock();
+  const z=zone,M=MONK[z],first=!monk.st.met.includes(z);monk.met(z);if(monkEarly.has(z)){monkEarly.delete(z);monk.finish(z);}
+  const paid=monk.pay(z);if(paid){applyScrolls();sfx.play('gong',{pitch:1.3});}else sfx.play('ui',{pitch:.9});
+  const done=monk.st.done.includes(z),n=monk.beads();
+  monkEl.querySelector('h4').textContent='第'+M.ch+'章 · '+M.title;
+  monkEl.querySelector('.txt').innerHTML='<p>'+M.tale+'</p>'+
+    (paid?'<p class="gift">He presses a bead of his rosary into your hand. 数珠 '+n+' / 7 &middot; your blows +'+Math.round(n*BEAD_DMG*100)+'%</p>':
+     done?'<p class="done">"You did what I asked. The road is lighter for it."</p>':
+     monkLost.has(z)?'<p class="done">"Not this time, traveller. The world will begin again; ask me then." <small>('+M.task+')</small></p>':
+     '<p class="task"><b>'+(first?'His request':'Still he asks')+'</b>'+M.task+'</p>')+
+    '<p class="beads">数珠 '+'●'.repeat(n)+'○'.repeat(7-n)+'</p>';}
+function updateMonk(dt,p){monk.update(dt,zone,p);
+  const near=!!MONK[zone]&&monk.near(zone,p)&&pDead<0&&travelT<0&&!isPaused()&&!intro&&!scrolls.isOpen()&&!(rinEl&&rinEl.classList.contains('open'));
+  if(monkBtn)monkBtn.classList.toggle('on',near);
+  if(near&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='僧 &nbsp;The wandering monk '+(TOUCH?'':'[E]')+
+    (monk.st.done.includes(zone)&&!monk.st.paid.includes(zone)?'<br><small>he is waiting for you</small>':'');}
+  if(monkReq){monkReq=false;if(near)showMonk(true);}}
 let foxReq=false;const foxBtn=document.getElementById('tFox');
 foxBtn?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();foxReq=true;});
 function foxWake(z,delay){if(fox.wake(z,pl.position))setTimeout(()=>{if(zone===z)showArea('<small>狐火</small>Fox-fires gather &mdash; follow them');},delay+3800);}
@@ -2381,9 +2640,10 @@ function foxPray(){
   const n0=fox.count();if(!fox.bless(zone))return;const n=n0+1,s=fox.spot(zone);
   php=PHP;ki=Math.max(ki,KI.max);sfx.play('chime',{pitch:1.25});sfx.play('bell',{pitch:1.6,vol:.4,delay:.15});buzz([20,40,20]);
   sparks.flash(new THREE.Vector3(s.x,groundH(s.x,s.z)+.8,s.z));
-  showArea('<small>狐の加護</small>The fox\'s blessing &middot; '+n+' / 5<br><small>気 gain +'+Math.round(n*KI_PER*100)+'% for good</small>');}
+  showArea('<small>狐の加護</small>The fox\'s blessing &middot; '+n+' / '+Object.keys(FOX_SPOTS).length+'<br><small>気 gain +'+Math.round(n*KI_PER*100)+'% for good</small>');}
 function updateFox(dt,p){
   fox.update(dt,zone,p);
+  {const h=hito.update(dt,zone,p,pDead<0&&travelT<0);if(h)hitoGot(h);}
   const near=pDead<0&&fox.near(zone,p);if(foxBtn)foxBtn.classList.toggle('on',near&&!fox.has(zone));
   if(foxReq){foxReq=false;if(near){if(fox.has(zone))showArea('<small>狐</small>This shrine has already blessed you');
     else if(fox.awake(zone))foxPray();else showArea('<small>狐</small>The fox sleeps &mdash; clear the area first');}}
@@ -2394,18 +2654,19 @@ const TRAIL_RED=[1,.3,.16];let emQ=0;
 const emaki=createEmaki({panel:document.getElementById('emaki'),btn:document.getElementById('emBtn'),
   onNew:(p,n)=>{const now=performance.now(),at=Math.max(now+900,emQ);emQ=at+2600; // several pages at once: one card after another
     setTimeout(()=>showArea('<small>絵巻 &middot; '+n+' / '+PAGES.length+'</small>'+p.g+' &nbsp;'+p.name+'<br><small>a new page is painted (B)</small>'),at-now);sfx.play('chime',{pitch:.9,delay:.9});},
+  extra:()=>'人魂 Hitodama &middot; '+hito.count()+' / '+hito.total()+' souls laid to rest'+(hito.sets()?' &middot; max HP +'+Math.round(hito.sets()*HITO.hp*100)+'%':''),
   onComplete:()=>{setTimeout(()=>showArea('<small>朱の軌跡</small>The scroll is whole<br><small>your blade leaves a vermilion trail</small>'),5200);trailTint();}});
 function trailTint(){if(emaki.complete())trail.material.uniforms.col.value.set(...TRAIL_RED);}
 trailTint();
 addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;
-  if(e.code==='KeyB'&&!e.repeat&&!photo&&!setOpen){emaki.show(!emaki.open);if(emaki.open&&document.pointerLockElement)document.exitPointerLock();}
+  if(e.code==='KeyB'&&!e.repeat&&!photo&&!setOpen&&!endOpen&&!monkOpen){emaki.show(!emaki.open);if(emaki.open&&document.pointerLockElement)document.exitPointerLock();}
   else if(e.code==='Escape'&&emaki.open)emaki.show(false);});
 // AREA RANK (評): each area keeps its own clock (only while you are in it and alive), HP lost and
 // deaths there; when it is cleared a red hanko stamp grades it 秀 / 優 / 良 against `RANK.par` s.
 // Best grade per area in localStorage 'mgRanks'.
-const RANK={par:{plateau:150,shrine:200,grove:200,takidera:260,raiden:240,lake:250},lost:60,delay:2600};
+const RANK={par:{plateau:150,shrine:200,grove:200,takidera:260,raiden:240,lake:250,yomi:220},lost:60,delay:2600};
 const AST={};const ast=z=>AST[z]||(AST[z]={t:0,lost:0,deaths:0,done:false});
-function rankStamp(z,delay=RANK.delay){const s=ast(z);if(s.done)return;s.done=true;foxWake(z,delay);const par=RANK.par[z]||200;
+function rankStamp(z,delay=RANK.delay){const s=ast(z);if(s.done)return;if(z==='plateau')s.deaths?monkFail(z):monkTask(z);s.done=true;foxWake(z,delay);const par=RANK.par[z]||200;
   const g=s.deaths===0&&s.lost<=RANK.lost&&s.t<=par?'秀':s.deaths<=1&&s.t<=par*1.6?'優':'良',word={秀:'Masterful',優:'Excellent',良:'Good'}[g];
   let best={};try{best=JSON.parse(localStorage.getItem('mgRanks'))||{};}catch(e){}
   const ord='良優秀',nb=!best[z]||ord.indexOf(g)>ord.indexOf(best[z]);if(nb){best[z]=g;localStorage.setItem('mgRanks',JSON.stringify(best));}
@@ -2420,42 +2681,76 @@ function eliteSlain(t){const E=t.F.elite;if(pDead<0){const was=ki;ki=Math.min(KI
   setTimeout(()=>showArea('<small>討伐 &nbsp;'+E.k+'</small>'+E.name+' is slain<br><span style="font-size:17px;letter-spacing:.08em">+'+ELITE_REW.ki+' 気 &middot; +'+ELITE_REW.heal+' HP</span>'),700);}
 // phones: a short buzz on the big moments (hurt, 斬, bolts close by, the stamp)
 const buzz=p=>{if(TOUCH&&navigator.vibrate)try{navigator.vibrate(p);}catch(e){}};
-function showArea(html){if(!areaEl)return;sfx.play(/封印解除|月門|雷門/.test(html)?'seal':'card');areaEl.innerHTML=html;areaEl.classList.add('show');clearTimeout(areaTimer);areaTimer=setTimeout(()=>areaEl.classList.remove('show'),3400);}
+function showArea(html){if(!areaEl)return;sfx.play(/封印解除|月門|雷門|氷門|冥門/.test(html)?'seal':'card');areaEl.innerHTML=html;areaEl.classList.add('show');clearTimeout(areaTimer);areaTimer=setTimeout(()=>areaEl.classList.remove('show'),3400);}
 let travelAt=null;function travel(to,at){if(travelT<0){sfx.play('whoosh',{k:2.4,pitch:.6});travelT=0;travelTo=to;travelAt=at||null;}}
-function startPoint(z){return z==='lake'?lake.arrive:z==='lake-ice'?{x:0,z:lake.ice.z+9,face:Math.PI}:z==='raiden-frost'?raiden.frost.out:z==='raiden'?raiden.arrive:z==='raiden-arena'?{x:0,z:RAIDEN.Z+4,face:Math.PI}:z==='takidera-hall'?taki.hall.out:z==='shrine'?shrine.arrive:z==='grove'?grove.arrive:z==='takidera'?taki.arrive:z==='takidera-stage'?{x:0,z:TAKI.Z-14.5,face:Math.PI}:z==='grove-moon'?grove.moon.out:z==='shrine-back'?shrine.back.out:z==='plateau-gate'?{x:0,z:GATE_B.z+2.5,face:0}:{x:0,z:8,face:Math.PI};}
-function arriveIn(to,at=to==='shrine'||to==='grove'||to==='takidera'||to==='raiden'||to==='lake'?to:'plateau-gate',revive=false){
-  zone=to;raiden.zone.visible=to==='raiden';lake.zone.visible=to==='lake';if(world)world.visible=to==='plateau';shrine.zone.visible=to==='shrine';grove.zone.visible=to==='grove';taki.zone.visible=to==='takidera';
-  setNight(to==='takidera');setStorm(to==='raiden');setSnow(to==='lake'); // Taki-dera is the night temple, Raiden-dake a storm, the lake snow
-  taki.bell.reset();bellLeft=0;ougi=null;setLock(null);
+function startPoint(z){return z==='yomi'?yomi.arrive:z==='yomi-arena'?{x:0,z:yomi.arena.z+9,face:Math.PI}:z==='lake-sunk'?lake.sunk.out:z==='lake'?lake.arrive:z==='lake-ice'?{x:0,z:lake.ice.z+9,face:Math.PI}:z==='raiden-frost'?raiden.frost.out:z==='raiden'?raiden.arrive:z==='raiden-arena'?{x:0,z:RAIDEN.Z+4,face:Math.PI}:z==='takidera-hall'?taki.hall.out:z==='shrine'?shrine.arrive:z==='grove'?grove.arrive:z==='takidera'?taki.arrive:z==='takidera-stage'?{x:0,z:TAKI.Z-14.5,face:Math.PI}:z==='grove-moon'?grove.moon.out:z==='shrine-back'?shrine.back.out:z==='plateau-gate'?{x:0,z:GATE_B.z+2.5,face:0}:{x:0,z:8,face:Math.PI};}
+function arriveIn(to,at=to==='shrine'||to==='grove'||to==='takidera'||to==='raiden'||to==='lake'||to==='yomi'?to:'plateau-gate',revive=false){
+  zone=to;raiden.zone.visible=to==='raiden';lake.zone.visible=to==='lake';yomi.zone.visible=to==='yomi';if(world)world.visible=to==='plateau';shrine.zone.visible=to==='shrine';grove.zone.visible=to==='grove';taki.zone.visible=to==='takidera';
+  setNight(to==='takidera');setStorm(to==='raiden');setSnow(to==='lake');setYomi(to==='yomi'); // Taki-dera is the night temple, Raiden-dake a storm, the lake snow
+  taki.bell.reset();bellLeft=0;ougi=null;setLock(null);mirrorUsed=false;gfxA.wait=GFX_AUTO.wait;mFight=null;if(gfxA.pending){applyGfx(gfxA.pending);gfxA.pending=null;}
   if(to==='grove'||to==='takidera')loadTaki(); // the next area's boss streams in while you're in the grove
   const a=startPoint(at);pl.position.set(a.x,groundH(a.x,a.z),a.z);face=a.face;yaw=a.face+Math.PI;
-  slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;yumi&&yumi.reset();chillT=0;
-  enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);archers&&archers.reset();bossFx.reset(); // slain foes stay gone for good
+  slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;yumi&&yumi.reset();chillT=0;
+  enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);yomiFoes&&yomiFoes.reset(revive);archers&&archers.reset();bossFx.reset(); // slain foes stay gone for good
   document.getElementById('msg').style.opacity=0;
 }
 let t=0,last=performance.now(),face=0,shown=false;const jumpVel=new THREE.Vector2();let jumpSp=0;
-// Move by (dx,dz) respecting walkable areas (sliding along edges) and circular blockers.
+// Move by (dx,dz) respecting walkable areas and circular blockers. Never leaves the player
+// wedged: a blocked move slides along the edge (each axis, then the move turned up to ±60°),
+// blockers push out only onto walkable ground (else round the blocker's rim, else not at all),
+// and if the player ever stands off the walkable area (pushed by a foe, a knockback) they are
+// eased back to the nearest walkable spot instead of every move being refused.
+const SLIDE=[.35,-.35,.7,-.7,1.05,-1.05];
+function tryMove(x,z,dx,dz){
+  if(ok(x+dx,z+dz))return[x+dx,z+dz];
+  const l=Math.hypot(dx,dz);if(l<1e-6)return[x,z];
+  // the axis slides (old behaviour), only when that axis carries a real part of the move
+  if(Math.abs(dx)>l*.2&&ok(x+dx,z))return[x+dx,z];
+  if(Math.abs(dz)>l*.2&&ok(x,z+dz))return[x,z+dz];
+  for(const a of SLIDE){const c=Math.cos(a),s=Math.sin(a),k=c; // turned and shortened by cos: the part of the move along it
+    const rx=(dx*c-dz*s)*k,rz=(dx*s+dz*c)*k;if(ok(x+rx,z+rz))return[x+rx,z+rz];}
+  return[x,z];
+}
+function rescue(x,z){ // nearest walkable spot within 2.5 m (null if none)
+  for(let r=.15;r<=2.5;r+=.15)for(let i=0;i<16;i++){const a=i/16*Math.PI*2,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(ok(px,pz))return[px,pz];}
+  return null;
+}
 function step(dx,dz){
-  let nx=pl.position.x+dx,nz=pl.position.z+dz;
-  if(!ok(nx,nz)){if(ok(nx,pl.position.z))nz=pl.position.z;else if(ok(pl.position.x,nz))nx=pl.position.x;else{nx=pl.position.x;nz=pl.position.z;}}
-  for(const o of solids){if(!o.r)continue;const ax=nx-o.x,az=nz-o.z,d=Math.hypot(ax,az),m=o.r+.5;if(d<m&&d>0){nx=o.x+ax/d*m;nz=o.z+az/d*m;}}
+  const x0=pl.position.x,z0=pl.position.z;
+  let nx,nz;
+  if(!ok(x0,z0)){ // off the walkable area: allow the move if it lands on it, else ease toward the nearest spot
+    if(ok(x0+dx,z0+dz)){nx=x0+dx;nz=z0+dz;}
+    else{const p=rescue(x0,z0);if(!p){nx=x0+dx;nz=z0+dz;}else{const ex=p[0]-x0,ez=p[1]-z0,el=Math.hypot(ex,ez),m=Math.min(el,Math.max(.06,Math.hypot(dx,dz)));nx=x0+ex/el*m;nz=z0+ez/el*m;}}
+  }else[nx,nz]=tryMove(x0,z0,dx,dz);
+  // blockers: a few passes so a corner between two of them settles
+  for(let pass=0;pass<3;pass++){let moved=false;
+    for(const o of solids){if(!o.r)continue;const ax=nx-o.x,az=nz-o.z,d=Math.hypot(ax,az),m=o.r+.5;if(d>=m)continue;
+      let a=d>1e-6?Math.atan2(az,ax):Math.atan2(z0-o.z,x0-o.x),done=false;
+      for(const da of[0,.3,-.3,.6,-.6,.9,-.9,1.3,-1.3]){const px=o.x+Math.cos(a+da)*m,pz=o.z+Math.sin(a+da)*m; // out along the rim, the nearest walkable way
+        if(ok(px,pz)){nx=px;nz=pz;done=true;break;}}
+      if(!done)continue; // nowhere walkable round it: stay overlapping rather than be pushed off the edge
+      moved=true;}
+    if(!moved)break;}
   pl.position.x=nx;pl.position.z=nz;
 }
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,frame:n=>frame(n)}; // frame(now): step it by hand in a background tab
+let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
+  gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
-  if(devArea&&makeTakiFoes){const a=devArea;devArea=null;if(a==='grove-moon')arriveIn('grove',a);else if(a==='takidera-stage')arriveIn('takidera',a);else if(a==='raiden-arena')arriveIn('raiden',a);else if(a==='lake-ice')arriveIn('lake',a);else if(AREAS[a]&&a!=='plateau'){arriveIn(a);showArea(AREAS[a]);}}
+  if(devArea&&makeTakiFoes){const a=devArea;devArea=null;if(a==='grove-moon')arriveIn('grove',a);else if(a==='takidera-stage')arriveIn('takidera',a);else if(a==='raiden-arena')arriveIn('raiden',a);else if(a==='lake-ice')arriveIn('lake',a);else if(a==='yomi-arena')arriveIn('yomi',a);else if(AREAS[a]&&a!=='plateau'){arriveIn(a);showArea(AREAS[a]);}}
+  if(tutWant&&makeTakiFoes&&zone==='plateau'&&travelT<0&&pDead<0){tutWant=false;if(!tenaraiDone())tut.start(charCfg.weapon||null);}
   const px0=pl.position.x,pz0=pl.position.z;
   // hit stop: a hit freezes the action for a few frames (real time), which sells the impact
   if(!SET.hitstop)hitStop=0; // 設定: hit stop off
   let dt=rdt;if(hitStop>0){hitStop-=rdt;dt=rdt*.08;}
-  if(photo||setOpen||emaki.open){dt=0;jumpReq=slashReq=bellReq=foxReq=false;skillReq=null;} // 写真: frozen
+  if(photo||setOpen||endOpen||monkOpen||emaki.open){dt=0;jumpReq=slashReq=bellReq=foxReq=hyReq=monkReq=false;skillReq=null;} // 写真: frozen
   if(chillT>0||frostEl&&frostEl._k){chillT=Math.max(0,chillT-dt);const k=Math.min(1,chillT/.6);if(frostEl&&frostEl._k!==k){frostEl._k=k;frostEl.style.opacity=k*SET.flash;}}
   if(slowT>0&&!isPaused()){slowT-=rdt;dt*=SLOW.k+(1-SLOW.k)*Math.max(0,1-slowT/SLOW.ease);} // boss kill slow-mo (bossFinish), eases back at the end
   t+=dt;
-  if(enemies&&mixer&&pDead<0&&travelT<0&&!intro)ast(zone).t+=dt; // not on the select screen / while loading
+  if(enemies&&mixer&&pDead<0&&travelT<0&&!intro&&!tut.active&&!hy)ast(zone).t+=dt; /* 手習い lessons do not count */ // not on the select screen / while loading
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jv.y;
   let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+jv.x;
   const mx=-Math.sin(yaw)*f+Math.cos(yaw)*s,mz=-Math.cos(yaw)*f-Math.sin(yaw)*s;
@@ -2478,8 +2773,8 @@ function frame(now){
       body.rotation.x=R.pitch;body.position.set(Math.sin(face)*f,-R.drop*Math.cos(R.pitch),Math.cos(face)*f);
       if(!pLanded&&pDead>=DEATH_LAND[pDeath.style]){pLanded=true;const d=pDeath.style==='fwd'?.9:-.9;
         combat.splash(pl.position.x+Math.sin(face)*d,pl.position.z+Math.cos(face)*d,1.5,6);shake=Math.max(shake,.12);}}
-    if(pDead>3.6){pDead=-1;php=PHP;bellLeft=0;body.rotation.x=0;body.position.set(0,0,0);pDeath&&pDeath.undo(); // wake at the start of the area you fell in
-      if(zone==='shrine'||zone==='grove'||zone==='takidera'||zone==='raiden'||zone==='lake')arriveIn(zone);else{const a=startPoint('plateau');pl.position.set(a.x,0,a.z);face=a.face;pKnock.set(0,0);enemies&&enemies.reset(false);archers&&archers.reset();}} // the slain stay dead
+    if(pDead>3.6){pDead=-1;php=PHP;bellLeft=0;mirrorUsed=false;body.rotation.x=0;body.position.set(0,0,0);pDeath&&pDeath.undo(); // wake at the start of the area you fell in
+      if(zone==='shrine'||zone==='grove'||zone==='takidera'||zone==='raiden'||zone==='lake'||zone==='yomi')arriveIn(zone);else{const a=startPoint('plateau');pl.position.set(a.x,0,a.z);face=a.face;pKnock.set(0,0);enemies&&enemies.reset(false);archers&&archers.reset();}} // the slain stay dead
   }
   if(travelT>=0){
     const t0=travelT;travelT+=rdt;moving=running=false;jumpReq=slashReq=skillReq=false;
@@ -2510,6 +2805,8 @@ function frame(now){
   // next swing of the 3-hit combo. While slashing you can shuffle, slowly, but not run or jump.
   if(charCfg?.weapon==='shuriken'){ // no sword: a click throws; skill 1 = Shuriken Tornado, no skill 2
     if(slashReq&&skillT<0&&sealT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'tornado':skillReq==='spike'?'clone':skillReq==='kawa'?'kawa':skillReq==='ougi'?'ougi':null;}
+  else if(charCfg?.weapon==='ofuda'){ // the Onmyōji: a click throws a talisman; 1 burst, 2 barrier, 3 cranes
+    if(slashReq&&skillT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'baku':skillReq==='spike'?'kekkai':skillReq==='kawa'?'shiki':skillReq==='ougi'?'ougi':null;}
   else if(charCfg?.weapon==='bow'){ // the archer: a click draws (held = charge); 1 rain, 2 kabura-ya, no 3
     if(slashReq&&skillT<0)drawReq=true;slashReq=false;skillReq=skillReq==='thrust'?'rain':skillReq==='spike'?'kabura':skillReq==='ougi'?'ougi':null;}
   else if(skillReq==='kawa')skillReq=katana?'iai':null; // key 3: Kawarimi for the Shinobi, Iai Counter with a sword
@@ -2576,8 +2873,13 @@ function frame(now){
   SKILLS.kawa.el?.classList.toggle('armed',kawaT>=0);SKILLS.iai.el?.classList.toggle('armed',iaiT>=0);
   animate(moving,dt,running);
   // only the current area's foes act (the others wait at their posts, far off in the mist)
-  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:enemies;if(foes)foes.update(dt);}
+  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:zone==='yomi'?yomiFoes:enemies;if(foes)foes.update(dt);if(zone==='yomi'&&hyakFoes)hyakFoes.update(dt);}
   if(archers)archers.update(dt,zone); // they only act (and show) in their own zone
+  if(tutFoes&&zone==='plateau')tutFoes.update(dt); // 手習い practice shades
+  if(tut.lesson===4&&ki<kiNeed()&&!ougi&&pDead<0)ki=kiNeed(); // 奥義 lesson: the gauge stays full (death empties it)
+  // 見切り/崩 lessons: the practice shade comes at you while you are near its circle (aggro 0 otherwise; leash 14)
+  if(tutFoes&&(tut.lesson===2||tut.lesson===3)&&pDead<0)tutFoes.alarm(e=>e.F0.tutor&&e.state==='idle'&&Math.hypot(e.pos.x-pl.position.x,e.pos.z-pl.position.z)<9,1);
+  tut.update(rdt,pl.position,zone==='plateau'&&pDead<0&&!intro&&!isPaused()&&travelT<0);
   if(clones){clones.record(t);clones.update(dt,face);} // Ninja Clone: his final pose this frame -> history
   if(online){online.update(rdt);duelPump();drawDuel();} // our final pose out, the other players in
   // walking through a gate's portal: island gate B -> shrine, shrine arrival torii -> island
@@ -2591,9 +2893,11 @@ function frame(now){
     else if(zone==='takidera'&&!raiSealed&&pz0>taki.hall.z&&p.z<=taki.hall.z&&Math.abs(p.x-taki.hall.x)<taki.hall.half)travel('raiden');
     else if(zone==='raiden'&&pz0<raiden.gate.z&&p.z>=raiden.gate.z&&Math.abs(p.x)<raiden.gate.half)travel('takidera','takidera-hall');
     else if(zone==='raiden'&&!lakeSealed&&px0>raiden.frost.x&&p.x<=raiden.frost.x+.2&&Math.abs(p.z-raiden.frost.z)<raiden.frost.half)travel('lake');
-    else if(zone==='lake'&&pz0<lake.gate.z&&p.z>=lake.gate.z&&Math.abs(p.x)<lake.gate.half)travel('raiden','raiden-frost');}
+    else if(zone==='lake'&&!yomiSealed&&pz0>lake.sunk.z&&p.z<=lake.sunk.z&&Math.abs(p.x-lake.sunk.x)<lake.sunk.half)travel('yomi');
+    else if(zone==='lake'&&pz0<lake.gate.z&&p.z>=lake.gate.z&&Math.abs(p.x)<lake.gate.half)travel('raiden','raiden-frost');
+    else if(zone==='yomi'&&pz0<yomi.gate.z&&p.z>=yomi.gate.z&&Math.abs(p.x)<yomi.gate.half)travel('lake','lake-sunk');}
   // the Shrine Guardian's health bar while it fights; a quiet moment when it falls
-  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:null,B=foes&&foes.list.find(e=>e.name),on=!!B&&B.state!=='dead'&&B.state!=='hidden'&&(B.state!=='idle'||B.hp<B.max); // stays up while he sinks and rises in a Shadow Split
+  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:zone==='yomi'?yomiFoes:null,B=foes&&foes.list.find(e=>e.name),on=!!B&&B.state!=='dead'&&B.state!=='hidden'&&(B.state!=='idle'||B.hp<B.max); // stays up while he sinks and rises in a Shadow Split
     if(bossEl){bossEl.style.opacity=on?1:0;if(document.body.classList.contains('bossfight')!==on)document.body.classList.toggle('bossfight',on);if(B){bossEl.lastElementChild.firstElementChild.style.width=(B.hp/B.max*100)+'%';
       const ttl=B.F.title||'鬼 &nbsp;ONI OF THE LAST GATE';if(bossEl.dataset.t!==ttl){bossEl.dataset.t=ttl;bossEl.firstChild.textContent=ttl.replace('&nbsp;','\u00a0');}
       const k=B.F0.body||'';if(bossEl.dataset.k!==k)bossEl.dataset.k=k; // per-boss theme (index.html: kage)
@@ -2605,8 +2909,9 @@ function frame(now){
       const pips=n?'●'.repeat(Math.min(n,up))+'○'.repeat(Math.max(0,n-up)):'';
       if(bpipsEl.dataset.v!==pips){bpipsEl.dataset.v=pips;bpipsEl.textContent=pips;bpipsEl.classList.toggle('on',!!pips);}}}
     if(B&&!intro&&B.state==='idle'&&!introSeen.has(B.name)&&pDead<0&&travelT<0&&B.pos.distanceTo(pl.position)<(B.F.aggro||12)+INTRO.near)startIntro(B);
-    if(B){const al=B.state!=='dead';if(bossWas===B.name&&!al){bossFinish(B.F.fall||'<small>静寂</small>The Oni returns to ink');
-      const id=B.F0.body==='turtle'?'turtle':B.F0.body==='kage'?'kage':B.F0.body==='raijin'?'raijin':B.F0.body==='yuki'?'yuki':'oni',x=B.pos.x,z=B.pos.z,zn=zone;setTimeout(()=>scrolls.drop(id,x,z,zn),1600);} // its ink scroll lands where it fell
+    if(on&&pDead<0&&(!mFight||mFight.B!==B))mFight={B,zone,hit:false,chill:false,mik:0}; // 旅の僧: what happened in this boss fight
+    if(B){const al=B.state!=='dead';if(bossWas===B.name&&!al){monkBossDown(B);bossFinish(B.F.fall||'<small>静寂</small>The Oni returns to ink');
+      const id=B.F0.page==='kagebo'?'kagebo':B.F0.body==='turtle'?'turtle':B.F0.body==='kage'?'kage':B.F0.body==='raijin'?'raijin':B.F0.body==='yuki'?'yuki':'oni',x=B.pos.x,z=B.pos.z,zn=zone;if(id)setTimeout(()=>scrolls.drop(id,x,z,zn),1600);} // its ink scroll lands where it fell
     bossWas=al?B.name:false;}}
   updateLock(rdt);
   const p=pl.position,cp=Math.cos(pitch);
@@ -2620,11 +2925,11 @@ function frame(now){
     _iP.set(B.pos.x+Math.sin(a)*r,B.pos.y+INTRO.h*S,B.pos.z+Math.cos(a)*r);_iL.set(B.pos.x,B.pos.y+INTRO.look*S,B.pos.z);
     _iQ.copy(cam.quaternion);cam.position.lerp(_iP,w);cam.lookAt(_iL);cam.quaternion.copy(_iQ.slerp(cam.quaternion,w));}
   if(shake>0){shake=Math.max(0,shake-rdt*.6);cam.position.x+=(Math.random()-.5)*shake*SET.shake;cam.position.y+=(Math.random()-.5)*shake*SET.shake;}
-  combat.update(dt);shuriken.update(dt);scrolls.update(dt,pl.position,zone,pDead<0&&travelT<0);
+  combat.update(dt);shuriken.update(dt);omy&&omy.update(dt,pl.position);scrolls.update(dt,pl.position,zone,pDead<0&&travelT<0);
   sky.position.copy(cam.position);realSky.position.copy(cam.position);realSky.userData.mat.uniforms.t.value=t;wind.value=t;
   sun.position.copy(p).addScaledVector(lightDir,45);sun.target.position.copy(p);
   wt.offset.y-=dt*.9;
-  gatePortal.userData.mat.uniforms.t.value=t;if(zone==='shrine')shrine.update(dt);if(zone==='grove')grove.update(dt);if(zone==='takidera')taki.update(dt);if(zone==='raiden')raiden.update(dt);if(zone==='lake')lake.update(dt);if(snow)updateSnow(rdt);if(storm)updateStorm(rdt);
+  gatePortal.userData.mat.uniforms.t.value=t;if(zone==='shrine')shrine.update(dt);if(zone==='grove')grove.update(dt);if(zone==='takidera')taki.update(dt);if(zone==='raiden')raiden.update(dt);if(zone==='lake')lake.update(dt);if(zone==='yomi')yomi.update(dt);if(snow)updateSnow(rdt);if(storm)updateStorm(rdt);
   bossFx.update(dt);
   {const K=zone==='takidera'&&takiFoes&&takiFoes.list.find(e=>e.name),want=K&&K.p2&&K.state!=='dead'?1:0; // the moon is eaten while the awakened Kage lives
     if(eclipse!==want){eclipse=want>eclipse?Math.min(1,eclipse+rdt/2):Math.max(0,eclipse-rdt/2.5);applyEclipse();}}
@@ -2676,8 +2981,18 @@ function frame(now){
     const nearF=zone==='raiden'&&lakeSealed&&Math.hypot(p.x-raiden.frost.x,p.z-raiden.frost.z)<5;
     if(nearF&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='氷 &nbsp;The frost gate is sealed with ink<br><small>Defeat Raijin</small>';}
     if(lakeFoes&&!lakeDone&&zone==='lake'&&lakeFoes.list.every(e=>e.state==='dead')){lakeDone=true;rankStamp('lake');setTimeout(()=>{if(zone==='lake')showArea('<small>静寂</small>The lake lies still');},2500);
-      setTimeout(()=>{rinBtn&&rinBtn.classList.add('on');if(zone==='lake'&&pDead<0)showRinne(true);},7500);}}
-  updateFox(dt,p);
+      setTimeout(()=>{rinBtn&&rinBtn.classList.add('on');},7500);}
+    if(yomiSealed&&lakeFoes&&lakeFoes.list.some(e=>e.name&&e.state==='dead')){yomiSealed=false;if(zone==='lake')setTimeout(()=>{if(zone==='lake')showArea('<small>冥門</small>The sunken torii opens');},9000);}
+    if(!yomiSealed&&yomiCut<1){yomiCut=Math.min(1,yomiCut+rdt/1.8);if(yomiCut>=1)yomiSeal.visible=false;}
+    yomiSeal.userData.mat.uniforms.t.value=t;yomiSeal.userData.mat.uniforms.cut.value=yomiCut;
+    yomiPortal.visible=!yomiSealed||yomiCut>0;yomiPortal.userData.mat.uniforms.t.value=t;
+    const nearY=zone==='lake'&&yomiSealed&&Math.hypot(p.x-lake.sunk.x,p.z-lake.sunk.z)<5;
+    if(nearY&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='冥 &nbsp;The sunken torii is sealed with ink<br><small>Defeat Yuki-onna</small>';}}
+  {const B=yomiFoes&&yomiFoes.list.find(e=>e.name); // 黄泉: when its shadow falls, the ending scroll
+    if(yomiFoes&&!yomiDone&&zone==='yomi'&&yomiFoes.list.every(e=>e.state==='dead'||e.F0.fake)){yomiDone=true;rankStamp('yomi');}
+    if(B&&B.state==='dead'&&!endShown&&zone==='yomi'){endShown=true; // the ending follows its shadow's fall (shades left standing don't matter)
+      setTimeout(()=>{rinBtn&&rinBtn.classList.add('on');if(zone==='yomi'&&pDead<0&&!isPaused()&&!hy)showEnding(true);else endShown=false;},6500);}}
+  updateFox(dt,p);if(hyakFoes)updateHyakki(dt,p);updateMonk(dt,p);
   // the temple bell: ring it near the tower and every shade still standing (not the boss) comes at once
   {const bl=taki.bell,isShade=e=>!e.F0.fake&&!e.name,near=zone==='takidera'&&pDead<0&&Math.hypot(p.x-bl.x,p.z-bl.z)<3.6;
     const left=takiFoes?takiFoes.list.filter(e=>isShade(e)&&e.state!=='dead').length:0;
@@ -2688,7 +3003,7 @@ function frame(now){
         if(n&&!bellDone)bellLeft=BELL_T;});}
     if(bellLeft>0&&zone==='takidera'&&!isPaused()){bellLeft-=rdt;
       if(bellLeft<=0&&left>0)showArea('<small>鐘</small>The bell falls silent'); // too slow: ring it again to retry
-      if(left===0){bellLeft=0;bellDone=true;setTimeout(()=>{if(zone==='takidera')showArea('<small>静寂</small>Silence of the bell');},1200);}
+      if(left===0){bellLeft=0;bellDone=true;monkTask('takidera');setTimeout(()=>{if(zone==='takidera')showArea('<small>静寂</small>Silence of the bell');},1200);}
       else if(hintEl&&!near){hintEl.style.opacity=1;hintEl.innerHTML='鐘 &nbsp;The bell has woken them<br><small>'+left+' left &mdash; '+Math.ceil(Math.max(0,bellLeft))+' s</small>';}}
     if(near&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML=(bl.busy()?'鐘 &nbsp;The bell is still sounding':'鐘 &nbsp;Ring the bell '+(TOUCH?'':'[E]'))+'<br><small>'+(left?'Every shade in the temple will come &mdash; '+left+' left':'The temple is quiet')+'</small>';}}
   for(const m of mist){const u=m.userData;u.a+=u.sp*dt;m.position.x=Math.cos(u.a)*u.d;m.position.z=u.cz+Math.sin(u.a)*u.d;}

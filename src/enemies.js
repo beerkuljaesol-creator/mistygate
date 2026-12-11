@@ -51,7 +51,7 @@ function inkPoolTexture(){
 // foe is BROKEN (death.js 'kneel' held for `dur` s, no attacks); the next hit is a DEATHBLOW: a shade or
 // elite dies, a boss loses `boss` of its max HP. main.js onDeathblow plays the 斬.
 export const POSTURE={shade:70,elite:110,boss:160,hit:.3,big:.5,regenDelay:2.5,regen:12,dur:2.4,hold:.95,bossCut:.25,after:.5};
-const SCD0={leap:2.5,dash:3.5,jade:3,crescent:2,split:6,drum:2,chain:5}; // boss skill cooldowns at the start of a fight
+const SCD0={leap:2.5,dash:3.5,jade:3,crescent:2,split:6,drum:2,chain:5,echo:3}; // boss skill cooldowns at the start of a fight
 
 function eyeTexture(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -60,7 +60,9 @@ function eyeTexture(){
 }
 
 // 雪 Frost Veil (scroll, main.js): the player's hits build posture faster
-let pstMul=1;export function setPostureMul(k){pstMul=k;}
+let pstMul=1;// 結界 Kekkai (the Onmyōji): a field that slows foes standing in it. fn(x,z) -> time factor (1 = none)
+let slowField=null;export function setSlowField(fn){slowField=fn;}
+export function setPostureMul(k){pstMul=k;}
 export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHat,ok,groundH,solids,player,spawns,bossFx=null,bodies={},decoys=()=>[],onDeathblow=null}){
   // Who a foe goes after: the player or a decoy (the Shinobi's Ninja Clones: {pos, alive(), hurt()}),
   // whichever is nearest, decoys counted DECOY_PULL closer (they draw the attention). Re-picked
@@ -139,12 +141,12 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
       parried(dir,blade){
         if(!this.alive()||this.state==='broken')return;
         this.leanAx.set(dir.z,0,-dir.x).normalize();this.leanV+=6;
-        const busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain';
+        const busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain'||this.state==='echo';
         if(blade&&!busy&&!this.F.tough){this.poise=1.4;this.state='stagger';this.st=0;this.sdur=.55;this.knock.set(dir.x,dir.z).multiplyScalar(2.6/this.S);}
       },
       hurt(amt,p,dir,big,att){
         if(this.state==='broken'){if(att&&att.auto)return;deathblow(this,dir);return;} // 体幹 broken: this blow ends it
-        this.hp=Math.max(0,this.hp-amt);
+        this.hp=Math.max(this.F.tutor?1:0,this.hp-amt); // 手習い: the practice shade only falls to a deathblow
         // provoked: a hit tells it where you are, from any distance (shuriken from afar, or while
         // it was busy with a clone): it locks onto the player for PROVOKE s and comes for you
         if(player.alive()){this.provoked=PROVOKE;this.tg=player;this.tgT=PROVOKE;
@@ -156,7 +158,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         // phase 2: below half health the oni awakens (faster, shorter cooldowns, bigger waves)
         if(this.F.skills&&!this.p2&&this.hp<=this.max*this.F.skills.phase2)awaken(this);
         if(this.splitOn&&++this.realHits>=SPLIT_BREAK)dismissFakes(this); // found the real one: the copies melt
-        const F=this.F,busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain'; // skills have full hyper armour
+        const F=this.F,busy=this.state==='leap'||this.state==='dash'||this.state==='jade'||this.state==='crescent'||this.state==='drum'||this.state==='chain'||this.state==='echo'; // skills have full hyper armour
         const stag=!busy&&(F.tough?big&&this.poise<=0:big||(this.poise<=0&&(this.state!=='attack'||this.at<F.atk.armor)));
         if(stag){
           this.poise=F.tough?3:1.4;this.state='stagger';this.st=0;this.sdur=big?.65:.32;this.knock.set(dir.x,dir.z).multiplyScalar((big?4.5:1.6)/this.S);
@@ -174,7 +176,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     solidMats(e);
     e.F=e.F0;e.p2=false;Object.assign(e.scd,SCD0);endTele(e);if(e.oni){e.oni.mask.emissive.setHex(e.oni.glow0||0);e.oni.charge&&e.oni.charge(0,false);}
     e.splitOn=false;e.realHits=0;e.eyeLag=0;e.second=false;endPools(e);
-    clearBolts(e);e.pul=0;e.huntT=0;e.pst=0;e.pstT=0;e.tvx=e.tvz=0;e.lpx=e.pos.x;e.lpz=e.pos.z;if(e.cpair){bossFx&&bossFx.posts&&bossFx.posts(e.cpair,0);e.cpair=null;}if(e.oni&&e.oni.pulse)e.oni.pulse(0);
+    clearBolts(e);e.pul=0;e.huntT=0;e.pst=0;e.pstT=0;e.tvx=e.tvz=0;e.lpx=e.pos.x;e.lpz=e.pos.z;e.trail=[];if(e.cpair){bossFx&&bossFx.posts&&bossFx.posts(e.cpair,0);e.cpair=null;}if(e.oni&&e.oni.pulse)e.oni.pulse(0);
     if(e.F0.fake){e.state='hidden';e.root.visible=false;e.solid.r=0;} // Shadow Split copies wait unseen
   }
   // ---- Shadow Split (Kage-Shogun): the boss sinks into ink, pools open round the target, and he
@@ -216,7 +218,8 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   function queueBolt(e,x,z,r,delay,dmg,col,fx){e.bolts.push({x,z,r,t:delay,dmg,fx,tele:bossFx?bossFx.circle(x,z,r,delay,col):null});}
   function updateBolts(e,dt){
     for(let i=e.bolts.length-1;i>=0;i--){const b=e.bolts[i];if((b.t-=dt)>0)continue;e.bolts.splice(i,1);b.tele&&b.tele.end();
-      if(b.fx==='ice'){bossFx&&bossFx.ice&&bossFx.ice(b.x,b.z,b.r,e);sfx.play('clang',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:1.6,vol:.7});} // Yuki-onna: ice spears
+      if(b.fx==='ink'){bossFx&&bossFx.inkStep&&bossFx.inkStep(b.x,b.z,b.r);sfx.play('splat',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:.8,vol:.8});} // Kagebōshi: your footsteps
+      else if(b.fx==='ice'){bossFx&&bossFx.ice&&bossFx.ice(b.x,b.z,b.r,e);sfx.play('clang',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:1.6,vol:.7});} // Yuki-onna: ice spears
       else bossFx&&bossFx.bolt&&bossFx.bolt(b.x,b.z,e);
       for(const t of[player,...decoys()]){if(!t.alive())continue;
         if(Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<b.r+.15)t.hurt(Math.round(rnd(b.dmg[0],b.dmg[1])),new THREE.Vector3(t.pos.x,t.pos.y+1.1,t.pos.z),null,e);}}
@@ -247,14 +250,23 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     const K=e.F.skills,canLeap=K.leap&&e.A.leap&&e.scd.leap<=0&&dist>=K.leap.min&&dist<=K.leap.max,canDash=K.dash&&e.scd.dash<=0&&dist>=K.dash.min&&dist<=K.dash.max;
     const canJade=K.jade&&e.scd.jade<=0&&dist<=K.jade.max;
     const canCres=K.crescent&&e.scd.crescent<=0&&dist<=K.crescent.max;
-    const canSplit=K.split&&e.scd.split<=0&&dist<=(K.split.max||9)&&!e.splitOn&&fakes().some(f=>f.state==='hidden');
+    const canSplit=K.split&&e.scd.split<=0&&(!K.split.p2||e.p2)&&dist<=(K.split.max||9)&&!e.splitOn&&fakes().some(f=>f.state==='hidden');
+    let ePts=null; // 影踏み: the footsteps of your last span s, at least `gap` apart (needs a walked path: 3+ steps)
+    if(K.echo&&e.scd.echo<=0&&dist<=K.echo.max&&e.trail&&e.trail.length>8){const E=K.echo,span=e.p2?E.span2:E.span,now=e.life;ePts=[];
+      for(let i=e.trail.length-1;i>=0;i--){const s=e.trail[i];if(now-s.t>span)break;const q=ePts[ePts.length-1];if(!q||Math.hypot(s.x-q.x,s.z-q.z)>=E.gap)ePts.push(s);}
+      ePts.reverse();if(ePts.length>E.n)ePts.splice(0,ePts.length-E.n);if(ePts.length<3)ePts=null;}
+    const canEcho=!!ePts;
     const canDrum=K.drum&&e.scd.drum<=0&&dist<=K.drum.max;let canChain=K.chain&&e.scd.chain<=0&&dist<=K.chain.max,cBest=null;
     if(canChain){const P0=(e.tg||player).pos,ps=K.chain.posts;let bd=Infinity; // only if some lane runs close to the target (else a sure whiff)
       for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const d=segDist(P0.x,P0.z,ps[i][0],ps[i][1],ps[j][0],ps[j][1]);if(d<bd){bd=d;cBest=[i,j];}}
       canChain=bd<K.chain.w*1.5;}
-    if(!canLeap&&!canDash&&!canJade&&!canCres&&!canSplit&&!canDrum&&!canChain)return false;
+    if(!canLeap&&!canDash&&!canJade&&!canCres&&!canSplit&&!canDrum&&!canChain&&!canEcho)return false;
     const P=(e.tg||player).pos,col=e.F.tint;
     if(canSplit){startSplit(e,K.split);bossFx&&bossFx.skill&&bossFx.skill(e,'split');return true;}
+    if(canEcho&&(!(canCres||canDash)||Math.random()<.5)){ // 影踏み Shadow Step: the path you walked lights up, oldest first, and erupts in order
+      const E=K.echo,pts=ePts;
+      pts.forEach((s,i)=>queueBolt(e,s.x,s.z,E.r,E.delay+i*E.step,E.dmg,e.F.tint,'ink'));
+      e.state='echo';e.st=0;e.at=.3;e.eEnd=.6+pts.length*E.step*.5;bossFx&&bossFx.skill&&bossFx.skill(e,'echo');sfx.play('roar',{at:e.pos,pitch:.6,vol:.8});return true;}
     if(canChain&&(!canDrum||Math.random()<.45)){ // Thunder Chain: the two posts whose line runs nearest you
       const C=K.chain,ps=C.posts,[i,j]=cBest,a=ps[i],b=ps[j];e.cpair=cBest;e.state='chain';e.st=0;e.at=0;e.chit=false;
       e.cwind=e.p2?C.wind2:C.wind; // latched: awakening mid-wind-up must not fire before the lane is full
@@ -323,7 +335,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   }
 
   const _q=new THREE.Quaternion(),_pq=new THREE.Quaternion(),_wq=new THREE.Quaternion(),_v=new THREE.Vector3(),_hp=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
-  function update(e,dt){
+  function update(e,dt,rdt=dt){ // rdt: real time (dt is slowed inside a Kekkai)
     const free=e.state==='idle'||e.state==='chase'||e.state==='recover'||e.state==='stagger';
     if(free&&((e.tgT=(e.tgT||0)-dt)<=0||!e.tg||!e.tg.alive())){e.tgT=RETARGET;e.tg=pickTarget(e);}
     const T=e.tg||(e.tg=player); // a decoy gone mid-swing: pAlive is false, the swing just whiffs
@@ -333,16 +345,20 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     const prov=(e.provoked=Math.max(0,(e.provoked||0)-dt))>0&&T===player; // hit by you lately
     if(FOE.skills){for(const k in e.scd)e.scd[k]-=dt;
       if(e.splitOn&&(e.splitT-=dt)<=0)dismissFakes(e); // the copies don't last
-      if(e.bolts.length)updateBolts(e,dt);
+      if(e.bolts.length)updateBolts(e,rdt);
       if(e.oni&&e.oni.pulse&&e.pul>0){e.pul=Math.max(0,e.pul-dt*3.5);e.oni.pulse(e.pul);}
       // the target's velocity (smoothed): Drum Thunder opens its later circles where you're heading
       if(Math.hypot(P.x-e.lpx,P.z-e.lpz)>2.5){e.tvx=e.tvz=0;} // a teleport (Kawarimi, Iai, a retarget) is not a run
-      else if(dt>0){e.tvx+=((P.x-e.lpx)/dt-e.tvx)*Math.min(1,dt*6);e.tvz+=((P.z-e.lpz)/dt-e.tvz)*Math.min(1,dt*6);
+      else if(rdt>0){e.tvx+=((P.x-e.lpx)/rdt-e.tvx)*Math.min(1,rdt*6);e.tvz+=((P.z-e.lpz)/rdt-e.tvz)*Math.min(1,rdt*6);
         const vm=Math.hypot(e.tvx,e.tvz);if(vm>9){e.tvx*=9/vm;e.tvz*=9/vm;}} // capped
       e.lpx=P.x;e.lpz=P.z;
+      // the target's path (Kagebōshi's 影踏み Shadow Step): a sample every .12 s, the last 6 s
+      if(FOE.skills.echo&&e.trTg!==T){e.trTg=T;if(e.trail)e.trail.length=0;} // a new target: its own footsteps only
+      if(FOE.skills.echo&&pAlive&&(e.trT=(e.trT||0)-dt)<=0){e.trT=.12;(e.trail||(e.trail=[])).push({x:P.x,z:P.z,t:e.life||0});if(e.trail.length>50)e.trail.shift();}
+      e.life=(e.life||0)+dt;
       // phase 2 (Raijin): the storm hunts you, a small white circle under your feet every few seconds
       const H=FOE.skills.hunt;
-      if(H&&e.p2&&pAlive&&e.state!=='idle'&&e.state!=='dead'&&e.state!=='broken'&&Math.hypot(P.x-e.pos.x,P.z-e.pos.z)<FOE.leash&&(e.huntT-=dt)<=0){e.huntT=H.every;queueBolt(e,P.x,P.z,H.r,H.delay,H.dmg,H.ice?e.F.tint:[.9,.92,1],H.ice?'ice':null);}}
+      if(H&&e.p2&&pAlive&&e.state!=='idle'&&e.state!=='dead'&&e.state!=='broken'&&Math.hypot(P.x-e.pos.x,P.z-e.pos.z)<FOE.leash&&(e.huntT-=dt)<=0){e.huntT=H.every;queueBolt(e,P.x,P.z,H.r,H.delay,H.dmg,H.ice||H.ink?e.F.tint:[.9,.92,1],H.ice?'ice':H.ink?'ink':null);}}
     let speed=0,want=null,turn=6,sx=0,sz=0,kw=0;
     switch(e.state){
       case 'idle':{
@@ -454,6 +470,12 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         e.root.position.y=groundH(e.pos.x,e.pos.z)-2.4*Math.min(1,e.st/SPLIT_SINK)**2;
         if(e.st<.2&&(e.st*30|0)%2===0)combat.splash(e.pos.x,e.pos.z,1.4,5);
         if(e.st>=SPLIT_SINK)riseSplit(e,FOE.skills.split);
+        break;}
+      case 'echo':{ // 影踏み Shadow Step: it stamps; the queued footsteps do the rest (updateBolts)
+        if(pAlive){want=Math.atan2(dx,dz);turn=3;}
+        e.at=e.st<.3?.3+e.st:.6-.2*Math.min(1,(e.st-.3)/.3);kw=Math.max(0,Math.min(1,e.st/.15,(e.eEnd+.3-e.st)/.3));
+        if(e.st<.25&&(e.st*30|0)%2===0)combat.splash(e.pos.x,e.pos.z,1.6*e.S,6);
+        if(e.st>=e.eEnd+.3){e.state='recover';e.st=0;e.cd=rnd(.8,1.3);e.scd.echo=FOE.skills.echo.cd*(e.p2?.6:1);}
         break;}
       case 'drum':{ // Drum Thunder: he beats the drums on his back; each beat opens a circle round you
         // (the first on you, the later ones where you're heading); each circle's bolt lands `delay` s
@@ -570,13 +592,20 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   return{
     list,FOE,
     spawn(n){for(let i=0;i<n;i++)make(spawns[i%spawns.length]);},
-    update(dt){for(const e of list){if(e.flash>0)e.flash-=dt;update(e,dt);setEyes(e);}if(inkPools.length)updateInk(dt);},
+    update(dt){for(const e of list){if(e.flash>0)e.flash-=dt;const k=slowField&&e.alive()&&!e.tele&&!(e.bolts&&e.bolts.length)?slowField(e.pos.x,e.pos.z):1;e.slowK=k;update(e,dt*k,dt);setEyes(e);}if(inkPools.length)updateInk(dt);},
     // wake them (the Taki-dera bell): every living foe that pred() picks is provoked by the player
     // (comes for you from any range, like being hit) and its eyes flare. Returns how many.
     alarm(pred=()=>true,dur=PROVOKE){let n=0;if(!player.alive())return 0;
       for(const e of list){if(!e.alive()||!pred(e))continue;n++;e.flash=.7;e.provoked=dur;e.tg=player;e.tgT=dur;
         if(e.state==='idle'){e.state='chase';e.st=0;}}
       return n;},
+    // 百鬼夜行: a foe waits unseen (hide) until it is called up out of the ink at x,z (rise), already hunting the player
+    clearInk,
+    hide(e){endTele(e);clearBolts(e);e.state='hidden';e.st=0;e.solid.r=0;e.root.visible=false;},
+    rise(e,x,z){place(e,{x,z});e.state='spawn';e.st=0;e.root.position.y=groundH(x,z)-1.9*e.S;
+      e.provoked=30;e.tg=player;e.tgT=30;e.flash=.7;combat.splash(x,z,1.3*e.S,6);},
+    // 手習い: the practice shades bow out (skip / end of the lessons)
+    dismiss(){for(const e of list)if(e.alive())die(e,_up);},
     // back to their posts, healed. revive: the slain come back too (when the player falls);
     // otherwise (travelling between areas) they stay gone
     reset(revive=true){clearInk();for(const e of list){if(!revive&&e.state==='dead')continue;e.spawn=e.home;place(e,e.spawn);}},

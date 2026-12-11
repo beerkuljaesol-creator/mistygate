@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 export const FOX_SPOTS={ // world x, z, facing (rad, the shrine's front looks this way)
   plateau:{x:-9.5,z:-51,f:1.2}, shrine:{x:-14.5,z:400.5,f:1.5}, grove:{x:-11,z:818,f:1.3},
-  takidera:{x:8.8,z:1254,f:-1.5}, raiden:{x:-4,z:1665,f:.4}, lake:{x:14.5,z:2088,f:-1.2}};
+  takidera:{x:8.8,z:1254,f:-1.5}, raiden:{x:-4,z:1665,f:.4}, lake:{x:14.5,z:2088,f:-1.2}, yomi:{x:-4.2,z:2548,f:1.2}};
 export const KI_PER=.06;
 const LEAD=6,NEAR=8,KEY='mgFox';
 

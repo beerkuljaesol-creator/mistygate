@@ -33,17 +33,20 @@ export const PAGES=[
   {k:'yuki',g:'雪女',name:'Yuki-onna',where:'Hyōketsu-ko, the Frozen Lake',
     lore:'A woman of snow who walks the ice on windless nights. Those she touches move as if through deep drifts.',
     tell:'Pale circles burst into ice spears in the order they opened. Her blows chill you: keep your distance after a hit. In the whiteout, watch your feet.'},
+  {k:'kagebo',g:'影法師',name:'Kagebōshi',where:'Yomi-no-Mon, the Gate of Yomi',
+    lore:'The shadow every traveller leaves behind. At the last gate it stands up and asks for the road back.',
+    tell:'Red circles open along the path you just walked and erupt in order: change course, do not retrace your steps. Awakened, it splits and its shadow hunts your feet.'},
 ];
 export function emakiKey(t){
-  if(!t)return null;if(t.archer)return'archer';const F=t.F0||t.F;if(!F||F.fake)return null;
-  if(F.elite)return F.elite.id;if(F.body&&PAGES.some(p=>p.k===F.body))return F.body;if(F.oni)return'oni';
+  if(!t)return null;if(t.archer)return'archer';const F=t.F0||t.F;if(!F||F.fake||F.tutor||F.kata)return null; /* 手習い practice shades */
+  if(F.page)return F.page;if(F.elite)return F.elite.id;if(F.body&&PAGES.some(p=>p.k===F.body))return F.body;if(F.oni)return'oni';
   return F.name?null:'shade';}
 
-export function createEmaki({panel,btn,onNew,onComplete}){
+export function createEmaki({panel,btn,onNew,onComplete,extra}){
   let book={};try{book=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(book));}catch(e){}};
   // the reward (朱の軌跡) is kept once earned: a scroll finished before a page was added (the lake's Yuki-onna) stays whole
-  if(!book._whole&&PAGES.filter(p=>p.k!=='yuki').every(p=>book[p.k])){book._whole=true;save();}
+  if(!book._whole&&PAGES.filter(p=>p.k!=='yuki'&&p.k!=='kagebo').every(p=>book[p.k])){book._whole=true;save();}
   const seen=()=>PAGES.filter(p=>book[p.k]).length;
   function render(){
     const n=seen();
@@ -51,6 +54,7 @@ export function createEmaki({panel,btn,onNew,onComplete}){
     for(const p of PAGES){const k=book[p.k];
       h+=k?`<div class="pg"><div class="eg">${p.g}</div><b>${p.name}</b><i>${p.where}</i><p>${p.lore}</p><p class="tl">見 ${p.tell}</p><span>斬 ${k}</span></div>`
           :`<div class="pg lock"><div class="eg">？</div><b>未見</b><i>Unseen</i><p>Slay it to paint this page.</p></div>`;}
+    if(extra)h+=`</div><div class="erx">${extra()}`;
     h+=`</div><div class="erw">${n===PAGES.length?'朱の軌跡 &mdash; the scroll is whole: your blade leaves a vermilion trail':'Paint every page: 朱の軌跡, a vermilion blade trail'}</div>
       <div class="sbtns"><button data-a="close">Close (B / Esc)</button></div></div>`;
     panel.innerHTML=h;}

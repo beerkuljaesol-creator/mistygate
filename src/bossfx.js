@@ -91,6 +91,9 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     colors:{ink:0x1d3a52,wash:0xbfe6ff,seam:0xffffff}});
   function ice(x,z,r,e){flash(x,z,r*1.1,.45,0xbfe8ff);
     iceSpikes.ring(x,z,{hit:true},{waves:2,first:r*.35,gap:r*.45,speed:24,h:[1,1.7],r:[.13,.2]});onIce&&onIce(x,z,e);}
+  // 影踏み Shadow Step (Kagebōshi): your own footsteps erupt as black ink spikes (the regular ink pool, visual only:
+  // the queued strike does the damage)
+  function inkStep(x,z,r){spikes.ring(x,z,{hit:true},{waves:2,first:r*.3,gap:r*.4,speed:20,h:[1.1,1.8],r:[.14,.22]});}
   const flashGeo=new THREE.RingGeometry(.82,1,48).rotateX(-Math.PI/2),flashes=[];
   function flash(x,z,r,dur=.55,col=0x6dffa0){
     let f=flashes.find(o=>!o.on);
@@ -144,7 +147,7 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     if(e.F0&&e.F0.body==='raijin')bolt(x,z,e); // Raijin comes down from the clouds on a bolt
     onSlam&&onSlam(x,z,e);
   }
-  return{circle,line,cone,crescent,slam,jade,bolt,chain,ice,posts(pair,k){onPosts&&onPosts(pair,k);},
+  return{circle,line,cone,crescent,slam,jade,bolt,chain,ice,inkStep,posts(pair,k){onPosts&&onPosts(pair,k);},
     awaken(e){onAwaken&&onAwaken(e);},
     update(dt){
       for(const d of decals){if(!d.on)continue;d.t+=dt;
