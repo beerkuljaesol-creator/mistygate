@@ -68,9 +68,9 @@ export function createYumi({scene,noInk,combat,groundH,solids,size=64}){
     shoot:launch,
     // the bow from the two hands: grip L, the bow's back (+Z) along `aim` (or forward), +Y up; string
     // through R while drawn (k > 0), nocked arrow from R to the grip
-    pose(L,R,aim,k,visible=true){
+    pose(L,R,aim,k,up=null,visible=true){ // up: the bow's own up (the fist's axis); without it, upright
       bow.visible=string.visible=visible;if(!visible){nock.visible=false;return;}
-      _u.copy(_up).addScaledVector(aim,-aim.dot(_up));if(_u.lengthSq()<1e-4)_u.set(0,0,1);_u.normalize();
+      _u.copy(up||_up).addScaledVector(aim,-aim.dot(up||_up));if(_u.lengthSq()<1e-4)_u.set(0,0,1);_u.normalize();
       _x.crossVectors(_u,aim);_m.makeBasis(_x,_u,aim);bow.quaternion.setFromRotationMatrix(_m);bow.position.copy(L);bow.updateMatrixWorld(true);
       const P=sGeo.attributes.position;
       _v.set(0,BOW.top,-BOW.bend);bow.localToWorld(_v);P.setXYZ(0,_v.x,_v.y,_v.z);

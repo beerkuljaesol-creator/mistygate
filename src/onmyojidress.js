@@ -1,3 +1,5 @@
+// Whole looks made in Blender and bound to a character's own skeleton (dressModel): the Onmyoji (陰陽師) and the
+// Yumitori (弓取り, at the end of this file).
 // 陰陽師: the Onmyoji's whole look, after the user's picture. The model is public/models/OnmyojiRobe.glb, built by
 // blender/make_onmyoji.py over the rest skeleton of Onmyoji.fbx (head, tate-eboshi, white kariginu with red lining and
 // laced cords, purple hakama, shoes, hands, a paper charm). dressOnmyoji() hides the FBX's own mesh and binds the glb's to
@@ -39,7 +41,8 @@ function basis(P,i,out){ // frame of particle i from its neighbours in the sheet
   return out.makeBasis(_u,_d,_n).setPosition(P.p[i]);
 }
 
-function makeCloth(patches,bone,S){
+function makeCloth(patches,bone,S,o={}){
+  const thigh=o.thigh||CLOTH.thigh,shin=o.shin||CLOTH.shin; // how far a hanging sheet keeps from the legs' bones
   let last=0,acc=0,seen=-1;
   const links=P=>{const L=[],{rows,cols}=P,add=(a,b,k)=>L.push([a,b,P.p[a].distanceTo(P.p[b]),k]);
     for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const i=r*cols+c;
@@ -66,7 +69,7 @@ function makeCloth(patches,bone,S){
   const lA={},lB={};
   function skirt(P,p){const sg=P.name==='fr'?1:-1;_v.subVectors(p,C.hips);const h=_v.dot(C.up),x=_v.dot(_r),f=_v.dot(_f);
     legAt(C.legH[0],h,lA);legAt(C.legH[1],h,lB);const t=Math.max(0,Math.min(1,(x-lB.x)/Math.max(.02,lA.x-lB.x)));
-    const R=(CLOTH.thigh+(CLOTH.shin-CLOTH.thigh)*Math.max(0,Math.min(1,-h/(.5*S))))*S,lim=(lB.f+(lA.f-lB.f)*t)*sg+R;
+    const R=(thigh+(shin-thigh)*Math.max(0,Math.min(1,-h/(.5*S))))*S,lim=(lB.f+(lA.f-lB.f)*t)*sg+R;
     if(f*sg<lim)p.addScaledVector(_f,(lim-f*sg)*sg);if(p.y<C.floor)p.y=C.floor;}
   function collide(P,p){
     if(!P.sleeve)return skirt(P,p);
@@ -103,7 +106,8 @@ function makeCloth(patches,bone,S){
   }};
 }
 
-export function dressOnmyoji(obj,glb){
+// look = {mat(k) -> a material for the glb's material <prefix>_k, noShadow(k), cloth: {thigh, shin}}
+export function dressModel(obj,glb,look){
   let sm=null;obj.traverse(o=>{if(!sm&&o.isSkinnedMesh)sm=o;});if(!sm||!glb)return null;
   obj.updateMatrixWorld(true);glb.updateMatrixWorld(true);
   const key=n=>n.replace(/^mixamorig:?/,''),bones={};obj.traverse(o=>{if(o.isBone&&!bones[key(o.name)])bones[key(o.name)]=o;});
@@ -125,23 +129,44 @@ export function dressOnmyoji(obj,glb){
     for(let c=0;c<P.cols;c++){const b=bones[key(P.cell['0_'+c].parent.name)]||bones.Hips;P.pin.push({bone:b,inv:new THREE.Matrix4().copy(b.matrixWorld).invert()});}
     P.p.forEach((p,i)=>{const q=P.pin[i%P.cols];P.home.push(p.clone().applyMatrix4(obj.parent.matrixWorld).applyMatrix4(q.inv));});
     P.pin.forEach((q,c)=>q.local=P.home[c]);}
-  const cloth=makeCloth(Object.values(patches),n=>bones[n],S);
+  const cloth=makeCloth(Object.values(patches),n=>bones[n],S,look.cloth);
   for(const P of cloth.patches)P.p.forEach((p,i)=>{const j=new THREE.Object3D();j.matrixAutoUpdate=false;P.joint.push(j);
     const rest=basis(P,i,new THREE.Matrix4());jointOf.set(P.cell[Math.floor(i/P.cols)+'_'+i%P.cols],[j,rest.clone().invert()]);j.matrixWorld.copy(rest);});
   const list=[],inv=[];
   for(const b of src[0].skeleton.bones){const J=jointOf.get(b);
     if(J){list.push(J[0]);inv.push(J[1]);}
     else{const o=bones[key(b.name)]||bones.Hips;list.push(o);inv.push(new THREE.Matrix4().multiplyMatrices(pInv,o.matrixWorld).invert());}}
-  const skel=new ClothSkeleton(list,inv,cloth),face=faceTex||(faceTex=new THREE.TextureLoader().load('textures/onmyoji/face.png'));face.flipY=false;face.anisotropy=4;
+  const skel=new ClothSkeleton(list,inv,cloth);
   const mats=[],out=[],I=new THREE.Matrix4();
-  for(const m of src){const k=m.material.name.replace(/^om_/,''),[hex,rough,env]=MAT[k]||MAT.white;
-    const mt=new THREE.MeshStandardMaterial({color:col(hex),roughness:rough,envMapIntensity:env,side:THREE.DoubleSide,skinning:true});
-    mt.name='onmyoji_'+k;if(k==='face')mt.map=face;mats.push(mt);
+  for(const m of src){const k=m.material.name.replace(/^[a-z]+_/,''),mt=look.mat(k);mats.push(mt);
     const g=m.geometry.clone();_m.multiplyMatrices(toP,m.matrixWorld);
     g.setAttribute('position',g.attributes.position.clone());g.attributes.position.applyMatrix4(_m);
-    const o=new THREE.SkinnedMesh(g,mt);o.name='onmyoji_'+k;o.frustumCulled=false;o.userData.noShadow=k==='shade'||k==='line'; // the robe's inner layer: its outer one casts already
+    const o=new THREE.SkinnedMesh(g,mt);o.name=mt.name;o.frustumCulled=false;o.userData.noShadow=!!look.noShadow&&look.noShadow(k);
     o.castShadow=!o.userData.noShadow;o.receiveShadow=true;
     obj.add(o);o.updateMatrixWorld(true);o.bind(skel,I);out.push(o);}
   sm.visible=false; // the FBX body stays as the skeleton's owner only
   return{meshes:out,mats,cloth,skel};
 }
+
+const ONMYOJI={noShadow:k=>k==='shade'||k==='line', // the robe's inner layer: its outer one casts already
+  mat(k){const[hex,rough,env]=MAT[k]||MAT.white,mt=new THREE.MeshStandardMaterial({color:col(hex),roughness:rough,envMapIntensity:env,side:THREE.DoubleSide,skinning:true});
+    mt.name='onmyoji_'+k;
+    if(k==='face'){if(!faceTex){faceTex=new THREE.TextureLoader().load('textures/onmyoji/face.png');faceTex.flipY=false;faceTex.anisotropy=4;}mt.map=faceTex;}
+    return mt;}};
+export const dressOnmyoji=(obj,glb)=>dressModel(obj,glb,ONMYOJI);
+
+// 弓取り: the Yumitori after the user's picture (skull-faced hooded ninja: red scarf, grey gi with black flame hems,
+// gold armour, back case). public/models/Yumitori.glb, modelled AND painted by blender/make_yumitori.py over Ch24's
+// skeleton: one atlas (textures/yumitori/color|normal|orm.jpg; orm = occlusion (already in the colour), roughness,
+// metalness), one mesh + the glowing eyes. Cloth: the belt's two tails (ta, tb), kept behind his legs.
+let yuTex=null;
+const yuLoad=n=>{const t=new THREE.TextureLoader().load('textures/yumitori/'+n+'.jpg');t.flipY=false;t.anisotropy=4;return t;};
+const YUMITORI={cloth:{thigh:.125,shin:.085},mat(k){
+  if(k==='eye'){const e=new THREE.MeshStandardMaterial({color:0x200202,emissive:0xff0a04,emissiveIntensity:1.5,roughness:.4,skinning:true});e.name='yumitori_eye';return e;}
+  if(!yuTex)yuTex={c:yuLoad('color'),n:yuLoad('normal'),o:yuLoad('orm')};
+  // no tangents in the glb: three derives them from the uvs, whose v runs down the image (like GLTFLoader, flip y)
+  const m=new THREE.MeshStandardMaterial({map:yuTex.c,normalMap:yuTex.n,normalScale:new THREE.Vector2(1,-1),roughnessMap:yuTex.o,metalnessMap:yuTex.o,roughness:1,metalness:.75,
+    envMapIntensity:1.1,side:THREE.DoubleSide,skinning:true});m.color.setScalar(1.3); // the painted colours are sRGB: lifted to sit with the other characters' half-linear ones
+  m.name='yumitori_body';return m;}};
+export const dressYumitori=(obj,glb)=>dressModel(obj,glb,YUMITORI);
+export const DRESS={onmyoji:dressOnmyoji,archer:dressYumitori}; // CHARS.*.dress

@@ -10,7 +10,7 @@
 // textContent and cut to 16 characters.
 import * as THREE from 'three';
 
-export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.5,onmyoji:.54}};
+export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.38,onmyoji:.54}};
 // 決闘 duels: both players press G near each other (DUEL.ask m) -> countdown -> a fight on a separate duel HP
 // (DUEL.hp; the real HP is untouched). Hits are decided by the ATTACKER (its blade/arrows/stars hit the
 // opponent's avatar, which is a combat target while the duel is on) and listed in its presence `d.hits`;

@@ -36,7 +36,7 @@ import { createEmaki, PAGES } from './emaki.js';
 import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
 import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
-import { dressOnmyoji, clothFrame } from './onmyojidress.js';
+import { DRESS, clothFrame } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
 // Hosted as a Claude artifact, .fbx/.glb can't be served or shared (the share review only takes
@@ -470,9 +470,9 @@ const CHARS={
   // the head level, so drop `posture` with it.
   shinobi:{file:'models/Ch24.fbx',hat:false,weapon:'shuriken',walk:'animations/Shinobi_Walking.fbx',twirl:'animations/Butterfly_Twirl.fbx',passive:{dodge:.3},
     posture:{Neck:5,Head:9}},  // his head is sculpted chin-up: level it
-  // 弓取り Yumitori (the archer): Ch24 again under a straw kasa, cloth tinted (`tint`), a yumi (yumi.js), no sword
-  archer:{file:'models/Ch24.fbx',hat:true,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25},tint:0xd2b98c,
-    posture:{Neck:5,Head:9}},
+  // 弓取り Yumitori (the archer): Ch24's skeleton and clips under his own body (Yumitori.glb, onmyojidress.js: a skull-faced
+  // hooded ninja after the user's picture), a yumi (yumi.js), no sword. His head is modelled level: no `posture`
+  archer:{file:'models/Ch24.fbx',body:'models/Yumitori.glb',dress:'archer',hat:false,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25}},
   // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
   // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
   onmyoji:{file:'models/Onmyoji.fbx',body:'models/OnmyojiRobe.glb',hat:false,dress:'onmyoji',stand:true,weapon:'ofuda',passive:{dodge:.2}},
@@ -483,6 +483,7 @@ function fitHeight(obj){
   let bx=new THREE.Box3().setFromObject(obj);obj.scale.multiplyScalar(1.85/(bx.max.y-bx.min.y));obj.updateMatrixWorld(true);
   bx=new THREE.Box3().setFromObject(obj);obj.position.y-=bx.min.y;obj.updateMatrixWorld(true);
 }
+const blankMgr=new THREE.LoadingManager();blankMgr.setURLModifier(u=>/\.(png|jpe?g|tga|tif)$/i.test(u.split('?')[0])?'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=':u); // FBX textures -> 1 px
 async function loadPlayer(who='wanderer'){
   const C=CHARS[who]||CHARS.wanderer;charCfg=C;
   if(C.weapon==='shuriken'){
@@ -519,9 +520,9 @@ async function loadPlayer(who='wanderer'){
     return /\.(png|jpe?g|tga)$/i.test(name)?'textures/'+name:u;
   });
   const loader=new FBXLoader(mgr);
-  const blankTex=new THREE.LoadingManager();blankTex.setURLModifier(u=>/\.(png|jpe?g|tga|tif)$/i.test(u.split('?')[0])?'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=':u);
+  const blankTex=blankMgr;
   const [obj,walk,run,rjump,sjump,thrust,jatk,foeObj,samObj,turObj,ownWalk,bodyGlb,headGlb,twirl,idleFbx,bowFbx]=await Promise.all([
-    loader.loadAsync(C.file),
+    (C.dress?new FBXLoader(blankTex):loader).loadAsync(C.file), // a dressed character's own mesh is never drawn: skip its textures (13 MB for Ch24)
     loader.loadAsync('animations/Walking.fbx'),
     loader.loadAsync('animations/Fast_Run.fbx'),
     loader.loadAsync('animations/Running_Jump.fbx'),
@@ -545,7 +546,7 @@ async function loadPlayer(who='wanderer'){
   body.add(obj);fitHeight(obj);
   if(bodyGlb&&!C.dress)dressShinobi(obj,bodyGlb.scene); // before the mixer/retarget maps: it edits the rest skeleton
   if(C.dress)obj.traverse(o=>{if(o.isBone&&/RightHand(Index|Middle|Ring|Pinky|Thumb)/.test(o.name))o.userData.rest0=o.quaternion.clone();}); // for updateToin's fingers
-  if(C.dress==='onmyoji'&&bodyGlb)dressOnmyoji(obj,bodyGlb.scene); // his whole look, skinned onto this skeleton (onmyojidress.js), rest pose
+  if(C.dress&&bodyGlb)DRESS[C.dress](obj,bodyGlb.scene); // his whole look, skinned onto this skeleton (onmyojidress.js), rest pose
   const foeBase=foeObj||obj;if(foeObj)fitHeight(foeObj);
 
   obj.traverse(o=>{
@@ -717,11 +718,11 @@ async function loadPlayer(who='wanderer'){
   if(hand&&!C.weapon)addKatana(hand); // the Shinobi fights with shuriken only, the archer with a bow
   // PBR pass (src/realism.js charify): Ch24's glossiness map as roughness, cloth weave on the
   // wanderer's kosode/hakama, skin a little sheen; shiny Phong parts (blade) turn metal
-  const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
+  const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
   charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
-  if(C.tint){const tc=new THREE.Color(C.tint);obj.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.color&&/Ch24/.test(m.name)&&m.color.multiply(tc));});}
-  if(C.weapon==='bow')yumi=createYumi({scene,noInk,combat,groundH,solids});
+  if(C.weapon==='bow'){yumi=createYumi({scene,noInk,combat,groundH,solids});
+    makeGrip();{const L=fistOf(body,'Left'),R=fistOf(body,'Right');if(L&&R)bowFist={L,R};}} // both fists closed: round the yumi, on the string
   if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});
     const cc=obj.animations.find(a=>a.name==='mixamo.com')||obj.animations[0]; // her cast: her own clip, not retargeted
     if(!cc)console.warn('Onmyoji.fbx has no clip: skill 1 is off');
@@ -743,21 +744,20 @@ const avatarMgr=new THREE.LoadingManager();
 avatarMgr.setURLModifier(u=>{const n=u.split(/[\\/]/).pop().split('?')[0];return /\.(png|jpe?g|tga)$/i.test(n)?'textures/'+n:u;});
 async function makeAvatar(who){
   const C=CHARS[who]||CHARS.wanderer;
-  const [obj,headGlb,robeGlb]=await Promise.all([new FBXLoader(avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null,C.dress?new GLTFLoader().loadAsync(C.body).catch(e=>{console.warn(C.body,e);return null;}):null]);
+  const [obj,headGlb,robeGlb]=await Promise.all([new FBXLoader(C.dress?blankMgr:avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null,C.dress?new GLTFLoader().loadAsync(C.body).catch(e=>{console.warn(C.body,e);return null;}):null]);
   new THREE.Group().add(obj);fitHeight(obj); // a parent like the player's body (dressWanderer works in parent space)
-  if(robeGlb)dressOnmyoji(obj,robeGlb.scene);
+  if(robeGlb)DRESS[C.dress](obj,robeGlb.scene);
   obj.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=!o.userData.noShadow;o.frustumCulled=false;
     (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.shininess!==undefined){m.shininess=8;m.specular.setScalar(.12);}inkGrade(m,.5);});}});
   if(headGlb){const w=dressWanderer(obj,headGlb.scene);w.mats.forEach(m=>inkGrade(m,.5));}
   if(!C.weapon){let hand=null;obj.traverse(o=>{if(!hand&&o.isBone&&/RightHand$/.test(o.name))hand=o;});
     if(hand){obj.updateMatrixWorld(true);const k=attachKatana(hand);k.userData.isKatana=true;}}
-  // the archer: kasa, tinted cloth and a yumi in the left hand (static: the draw is not sent)
+  // the archer: a yumi in the left fist (static: the draw is not sent)
   if(C.hat){let hd=null;obj.traverse(o=>{if(!hd&&o.isBone&&/Head$/.test(o.name))hd=o;});if(hd){obj.updateMatrixWorld(true);addHat(hd);}}
-  if(C.tint){const tc=new THREE.Color(C.tint);obj.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.color&&/Ch24/.test(m.name)&&m.color.multiply(tc));});}
   if(C.weapon==='bow'){let lh=null;obj.traverse(o=>{if(!lh&&o.isBone&&/LeftHand$/.test(o.name))lh=o;});
-    if(lh){obj.updateMatrixWorld(true);const pv=new THREE.Group(),s=new THREE.Vector3(),q=new THREE.Quaternion();lh.getWorldScale(s);lh.getWorldQuaternion(q);
-      pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());pv.add(new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));lh.add(pv);}}
-  const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
+    if(lh){obj.updateMatrixWorld(true);const pv=new THREE.Group(),s=new THREE.Vector3(),q=new THREE.Quaternion();const G=fistOf(obj,'Left');lh.getWorldScale(s);lh.getWorldQuaternion(q);
+      pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());if(G){pv.quaternion.copy(G.q);pv.position.copy(G.p);}pv.add(new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));lh.add(pv);}}
+  const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
   charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   return obj;
@@ -1435,6 +1435,18 @@ function fitGrip(k){
 // thumb: [x,y,z] per joint (y/z mirrored for the left hand); spread: knuckle fan about Z per finger
 // thumb: solved (joint limits, no hyperextension) so it wraps over the tsuka and its tip rests on
 // the outside of the index's middle joint; Mixamo thumb joints 2/3 flex about local Z
+// The yumi's grip: where a closed fist holds a pole, in the hand bone's own space. p = the middle of the finger rings,
+// a = along the pole (pinky -> index), f = square to it, toward the knuckles (an aimed bow points that way). Rest pose.
+function fistOf(root,side){
+  const b={},D=Math.PI/180,e=new THREE.Euler(),keep=[];root.traverse(o=>{const m=o.isBone&&/(Right|Left)Hand((?:Index|Middle|Ring|Pinky)\d)?$/.exec(o.name);if(m&&m[1]===side&&!b[m[2]||'hand'])b[m[2]||'hand']=o;});
+  const F=['Index','Middle','Ring','Pinky'];if(!b.hand||F.some(f=>!b[f+4]))return null;
+  for(const f of F)for(let j=1;j<=3;j++){const o=b[f+j];keep.push([o,o.quaternion.clone()]);if(o.userData.rest)o.quaternion.copy(o.userData.rest);
+    o.quaternion.multiply(new THREE.Quaternion().setFromEuler(e.set(GRIP.sign[side]*GRIP.fingers[j-1]*D,0,0)));}
+  root.updateMatrixWorld(true);
+  const R=F.map(f=>{const c=new THREE.Vector3(),v=new THREE.Vector3();for(let j=1;j<=4;j++)c.add(b.hand.worldToLocal(b[f+j].getWorldPosition(v)));return c.multiplyScalar(.25);});
+  for(const[o,q]of keep)o.quaternion.copy(q);root.updateMatrixWorld(true);
+  const p=R.reduce((s,r)=>s.add(r),new THREE.Vector3()).multiplyScalar(.25),a=R[0].clone().sub(R[3]).normalize(),f=new THREE.Vector3(0,1,0);f.addScaledVector(a,-f.dot(a)).normalize();
+  return{p,a,f,q:new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(a,f),a,f))};} // q: the bow in the hand
 const GRIP={fingers:[62,88,58],spread:[3,1,-1,-3],thumb:[[10,11,-14],[0,0,41],[0,0,72]],sign:{Right:1,Left:1}};
 let gripBones=[];
 function makeGrip(){ // first call in the rest pose (it keeps each bone's rest rotation)
@@ -1445,7 +1457,7 @@ function makeGrip(){ // first call in the rest pose (it keeps each bone's rest r
     ['Index','Middle','Ring','Pinky'].forEach((f,fi)=>{for(let j=1;j<=3;j++)add(find(side+'Hand'+f+j),sg*GRIP.fingers[j-1],0,j===1?GRIP.spread[fi]*m:0);});
     for(let j=1;j<=3;j++){const a=GRIP.thumb[j-1];add(find(side+'HandThumb'+j),sg*a[0],a[1]*m,a[2]*m);}}
 }
-function gripHands(){if(!katana)return;for(const [b,q] of gripBones)b.quaternion.copy(q);}
+function gripHands(){if(!katana&&!bowFist)return;for(const [b,q] of gripBones)b.quaternion.copy(q);}
 function attachKatana(bone){
   const k=makeKatana();
   bone.updateMatrixWorld(true);
@@ -1588,6 +1600,7 @@ function animate(moving,dt,run){
   if(rollT>=0&&pRoll){pRoll.pose(rollT,body.rotation.y);
     const g=pRoll.ground(rollT);if(g>0){const fy=pRoll.footY()-pl.position.y+.045;/* toe bones stand at -.045 */if(fy>0){body.position.y-=fy*g;body.updateMatrixWorld(true);}}}
   if(pDead>=0&&pDeath)pDeath.pose(pDead,face);
+  poseYumi();
   updateTrail(dt);
   // Damage: sweep the blade against the dummies while an attack's active window is open.
   if(katana){
@@ -1922,12 +1935,14 @@ function updateSeal(dt){
 // the target spot, one attack per RAIN.wave s. Skill 2 鏑矢 Kabura-ya (`SKILLS.kabura`): a quick whistling red
 // arrow; where it hits, a shriek: every foe within KABURA.r takes posture and is caught out (parried()).
 // Ougi 天弓 (startOugi bow branch): one red arrow from the sky to each foe within OUGI.bowR, OUGI.bowGap apart.
-const BOWC={min:.32,full:1.05,slow:.5,rec:.28,dmg:[11,15],fullDmg:[30,38],range:30,
+const _bqi=new THREE.Quaternion(),_bAt=new THREE.Vector3();
+const BOWC={tip:.35,min:.32,full:1.05,slow:.5,rec:.28,dmg:[11,15],fullDmg:[30,38],range:30,
   L:[.12,1.42,.6],Lup:[.1,1.85,.42],R0:[.06,1.4,.5],R1:[-.08,1.56,.02],poleL:[.7,-.6,-.1],poleR:[-.9,.2,-.6]};
 const ARAIN={cd:10,up:.35,fall:.75,dur:1.3,n:30,r:3.4,wave:.26,dmg:[8,11],h:14},
   KABURA={cd:7,draw:.42,dmg:[22,28],r:6,pst:30};
 let yumi=null,bowT=-1,bowRec=0,bowW=0,bowK=0,bowFull=false,atkHeld=false,drawReq=false,bowTgt=null,bowUp=0;
-let arain=null,kabura=null;
+let arain=null,kabura=null,bowFist=null; // bowFist: {L,R} fistOf() both hands
+const _bU=new THREE.Vector3(),_bF=new THREE.Vector3(),_bC=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bQ2=new THREE.Quaternion(),_bM=new THREE.Matrix4(),_bUP=new THREE.Vector3(0,1,0);
 const _bL=new THREE.Vector3(),_bR=new THREE.Vector3(),_bA=new THREE.Vector3(),_bT=new THREE.Vector3();
 addEventListener('mousedown',e=>{if(e.button===0)atkHeld=true;});
 addEventListener('mouseup',e=>{if(e.button===0)atkHeld=false;});
@@ -1972,17 +1987,30 @@ function poseBow(dt){
   if(bowW>.01&&uArm&&lArm&&pDead<0){
     for(const b of[uArm,fArm,rHand,lArm,lFore,lHand])slashSaved.push([b,b.quaternion.clone()]);
     torsoFrame();
+    // the fist round the grip: its pole axis up, its knuckles toward the aim
+    let hq=null;if(bowFist){lHand.getWorldPosition(_bL);bowAim(_bL,_bA);_bU.copy(_bUP).addScaledVector(_bA,-_bA.y);if(_bU.lengthSq()<1e-3)_bU.set(-Math.sin(face),0,-Math.cos(face));_bU.normalize();
+      hq=_bQ.setFromRotationMatrix(_bM.makeBasis(_bC.crossVectors(_bU,_bA),_bU,_bA)).multiply(_bqi.copy(bowFist.L.q).invert());}
     // left (bow) arm: out toward the aim; right: from the nock to the cheek
     _T.fromArray(BOWC.L).lerp(_bT.fromArray(BOWC.Lup),bowUp);toTorso(_T);lHand.getWorldPosition(_H);_T.lerp(_H,1-bowW);
     lArm.getWorldPosition(_S);lFore.getWorldPosition(_E);_P.set(...BOWC.poleL).applyQuaternion(_tq).add(_S).lerp(_E,1-bowW);
-    ik2(lArm,lFore,lHand,_T,_P,ARM.L,null,bowW);
+    if(hq)hq=_bQ.copy(lHand.getWorldQuaternion(_bQ2).slerp(hq,bowW)); // ik2 sets the hand's turn at full strength: eased in here
+    ik2(lArm,lFore,lHand,_T,_P,ARM.L,hq,bowW);
     _T.fromArray(BOWC.R0).lerp(_bT.fromArray(BOWC.R1),bowK);if(bowUp>0)_T.y+=.25*bowUp;toTorso(_T);rHand.getWorldPosition(_H);_T.lerp(_H,1-bowW);
     uArm.getWorldPosition(_S);fArm.getWorldPosition(_E);_P.set(...BOWC.poleR).applyQuaternion(_tq).add(_S).lerp(_E,1-bowW);
-    ik2(uArm,fArm,rHand,_T,_P,ARM.R,null,bowW);}
+    ik2(uArm,fArm,rHand,_T,_P,ARM.R,null,bowW);}}
+// the bow itself, from the hands as they end up (after the roll's and the death's poses, before rendering)
+function poseYumi(){
+  if(!yumi)return;body.updateMatrixWorld(true);
   lHand.getWorldPosition(_bL);rHand.getWorldPosition(_bR);
-  if(bowW>.3){bowDir(_bL,_bA);if(bowUp>.5)_bA.set(Math.sin(face)*.35,1,Math.cos(face)*.35).normalize();}
-  else _bA.set(Math.sin(face),0,Math.cos(face));
-  yumi.pose(_bL,_bR,_bA,bowW>.3?bowK:0);}
+  bowAim(_bL,_bA);let up=null;
+  if(bowFist){ // in the fist: carried along it (tipped up a little), swinging upright and onto the aim as he draws
+    const L=bowFist.L;_bL.copy(L.p).applyMatrix4(lHand.matrixWorld);_bR.copy(bowFist.R.p).applyMatrix4(rHand.matrixWorld);lHand.getWorldQuaternion(_bQ);
+    _bU.copy(L.a).applyQuaternion(_bQ);_bU.y+=BOWC.tip;_bU.normalize();_bF.copy(L.f).applyQuaternion(_bQ);
+    _bU.lerp(_bUP,bowW).normalize();_bA.lerp(_bF,1-bowW);if(_bA.lengthSq()<1e-3)_bA.copy(_bF);_bA.addScaledVector(_bU,-_bA.dot(_bU)*(1-bowW)).normalize();up=_bU;}
+  yumi.pose(_bL,_bR,_bA,bowW>.3?bowK:0,up);}
+function bowAim(from,out){ // straight ahead at rest, onto the target as he draws, skyward for the rain (bowUp); blended, so the wrist never jumps
+  out.set(Math.sin(face),0,Math.cos(face));if(bowW>.01){_bAt.copy(out);bowDir(from,out);out.lerp(_bAt,1-bowW).normalize();}
+  if(bowUp>.001)out.lerp(_bAt.set(Math.sin(face)*.35,1,Math.cos(face)*.35).normalize(),bowUp).normalize();return out;}
 // 矢の雨 Rain of Arrows
 SKILLS.rain={instant:true,cd:ARAIN.cd,el:null,cdLeft:0,
   start(){bowT=-1;const t=lockT&&lockT.alive()?lockT:bowRange();
