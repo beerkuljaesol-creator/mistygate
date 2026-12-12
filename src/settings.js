@@ -2,7 +2,7 @@
 // flashes, hit stop), audio.js gets the volumes via sfx.setVolumes, bossfx's telegraph shader gets `pattern`.
 // Open: the #setBtn 設 button or F10 (the game pauses while it is open).
 const KEY='mgSettings';
-export const DEFAULTS={gfx:'auto',sens:1,invY:false,master:1,music:1,sfx:1,amb:1,shake:1,flash:1,hitstop:true,pattern:false};
+export const DEFAULTS={gfx:'auto',sens:1,invY:false,master:1,music:1,sfx:1,amb:1,shake:1,flash:1,hitstop:true,pattern:false,cine:true};
 export const SET={...DEFAULTS};
 try{Object.assign(SET,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
 for(const k in SET)if(!(k in DEFAULTS))delete SET[k];
@@ -26,6 +26,7 @@ const ROWS=[
   ['shake','Camera shake',0,1.5],
   ['flash','Flashes (lightning, hits)',0,1],
   ['hitstop','Hit stop (freeze on impact)'],
+  ['cine','Cutscenes (bosses, new areas)'],
   ['pattern','Striped attack warnings (colour-blind aid)'],
 ];
 export function buildSettings(el,onClose){

@@ -63,7 +63,7 @@ export function createYumi({scene,noInk,combat,groundH,solids,size=64}){
       orient(a.m,a.v);a.m.position.copy(a.p).addScaledVector(_d.copy(a.v).normalize(),-.86); // p = the head
       orient(a.s,a.v);a.s.position.copy(a.p).addScaledVector(_d,-.6*a.s.scale.y);
     }}
-  return{
+  return{parts:[bow,string,nock],
     bow,string,nock,
     shoot:launch,
     // the bow from the two hands: grip L, the bow's back (+Z) along `aim` (or forward), +Y up; string

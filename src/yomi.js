@@ -94,7 +94,7 @@ export function createYomi({inkify,inkTex,real}){
   // dash; phase 2 (鏡 the mirror) it splits into copies of itself, the footsteps run longer and it hunts you.
   const kagebo={name:'Kagebōshi',page:'kagebo',title:'影法師 &nbsp;KAGEBŌSHI',
     awake:'<small>鏡</small>Your shadow learns your ways',fall:'<small>黄泉</small>The shadow returns to you',
-    hp:720,scale:1.15,r:.45,h:[.2,2.2],solidR:.4,tough:true,aggro:13,leash:32,reach:2.3,walk:2.3,run:5.2,
+    hp:720,scale:1.15,eyeFwd:.145,r:.45,h:[.2,2.2],solidR:.4,tough:true,aggro:13,leash:32,reach:2.3,walk:2.3,run:5.2,
     color:0x09090b,aura:0x000000,eye:0xf4efe2,arcCol:0xb8291c,tint:[.78,.16,.1],atk:{dmg:[14,19],rate:1.15},
     skills:{phase2:.5,
       echo:{cd:6.5,max:20,span:3,span2:5,gap:1.4,n:8,r:1.5,delay:1.15,step:.2,dmg:[14,19]},

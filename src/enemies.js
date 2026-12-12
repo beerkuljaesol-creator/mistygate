@@ -395,7 +395,8 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
       case 'idle':{
         if(pAlive&&(prov||dist<FOE.aggro&&Math.abs(P.y-e.pos.y)<3)){e.state='chase';e.st=0;break;}
         const hx=e.spawn.x-e.pos.x,hz=e.spawn.z-e.pos.z;
-        if(Math.hypot(hx,hz)>1){want=Math.atan2(hx,hz);speed=FOE.walk;}
+        if(e.cine){kw=e.cine.kw;e.at=e.cine.at;} // a cutscene shows the boss off (src/cutscene.js)
+        else if(Math.hypot(hx,hz)>1){want=Math.atan2(hx,hz);speed=FOE.walk;}
         break;}
       case 'chase':
         if(!pAlive||(dist>FOE.leash&&!prov)){e.state='idle';e.st=0;break;}
@@ -618,7 +619,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   // ---- co-op: the leader's side ----
   function snapshot(){
     const now=performance.now();
-    return{f:list.map((e,i)=>e.state==='dead'||e.state==='hidden'?null:[i,STATES.indexOf(e.state),r2(e.pos.x),r2(e.pos.y),r2(e.pos.z),r2(wrap(e.face)),r2(e.st),r2(e.at),Math.ceil(e.hp),Math.round(e.pst),r2(e._sp||0),r2(e._kw),r2(e._kl),(e.p2?1:0)|(e.splitOn?2:0),e.pools?e.pools.length:0]).filter(Boolean),
+    return{f:list.map((e,i)=>e.state==='dead'||e.state==='hidden'?null:[i,STATES.indexOf(e.state),r2(e.pos.x),r2(e.pos.y),r2(e.pos.z),r2(wrap(e.face)),r2(e.st),r2(e.at),Math.ceil(e.hp),Math.round(e.pst),r2(e._sp||0),r2(e.cine?0:e._kw),r2(e._kl),(e.p2?1:0)|(e.splitOn?2:0),e.pools?e.pools.length:0]).filter(Boolean),
       l:[...live.values()].slice(-40).map(r=>[r.id,r.kind,r.a.map(v=>typeof v==='number'?r2(v):v),r2((now-r.t)/1000),r.m?r.m.map(v=>typeof v==='number'?r2(v):v):0]),p:postsNow||0};}
   // ---- co-op: the follower's side ----
   const ghosts=new Map();let ghostPosts=null;
@@ -683,7 +684,8 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     if(e.oni&&e.oni.charge){const J=e.F.skills&&e.F.skills.jade,c=e.state==='jade'&&J?Math.min(1,e.st/(J.wind*(e.p2?.8:1))):0;if(c||e._chg){e._chg=c;e.oni.charge(c,e.p2);}}
     if(e.oni&&e.oni.pulse&&e.pul>0){e.pul=Math.max(0,e.pul-dt*3.5);e.oni.pulse(e.pul);}
     if((e.state==='dash'&&e.net.vx**2+e.net.vz**2>16||(e.state==='split'||e.state==='echo')&&e.st<.2)&&(e.st*30|0)%2===0)combat.splash(e.pos.x,e.pos.z,1.1,4);
-    animateFoe(e,dt,n.sp,n.kw,n.kl);}
+    const cn=e.state==='idle'&&e.cine;if(cn)e.at=cn.at; // our own cutscene's flourish
+    animateFoe(e,dt,n.sp,cn?cn.kw:n.kw,n.kl);}
   // start following (our own telegraphs end) / take the lead from where the bodies stand now
   function setFollow(on){if(api.follow===on)return;api.follow=on;
     for(const e of list){e.net=null;if(e.state==='dead')continue;stopOwn(e);

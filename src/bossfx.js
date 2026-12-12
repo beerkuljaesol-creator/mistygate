@@ -148,7 +148,7 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     onSlam&&onSlam(x,z,e);
   }
   return{circle,line,cone,crescent,slam,jade,bolt,chain,ice,inkStep,posts(pair,k){onPosts&&onPosts(pair,k);},
-    awaken(e){onAwaken&&onAwaken(e);},
+    awaken(e){onAwaken&&onAwaken(e);},flash,
     update(dt){
       for(const d of decals){if(!d.on)continue;d.t+=dt;
         d.mat.uniforms.p.value=Math.min(1,d.t/Math.max(.05,d.dur));

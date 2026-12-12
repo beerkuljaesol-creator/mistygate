@@ -117,7 +117,7 @@ export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,o
   return{net,pack,update,gifted:z=>!!gifted[z],
     // a friend is here and still standing: no reset when we fall
     busy(){const s=zones[cur]&&zones[cur]();return !!s&&(s.follow||s.held);},
-    get leads(){return leads;},get mates(){return mates;},get leader(){return leader;},get term(){return term;},
+    get shared(){return mates.length>0;},get leads(){return leads;},get mates(){return mates;},get leader(){return leader;},get term(){return term;},
     // friends' Kekkai fields slow the foes we lead
     slowAt(x,z){let k=1;if(leads)for(const P of mates){const f=P.co.x.kf;if(Array.isArray(f)&&Math.hypot(x-num(f[0],1e9),z-num(f[1],1e9))<kekkai.r)k=kekkai.slow;}return k;},
     // the shadow archers stay each player's own shooters, but share their wounds and deaths
