@@ -10,7 +10,7 @@
 // textContent and cut to 16 characters.
 import * as THREE from 'three';
 
-export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.5,onmyoji:.36}};
+export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.32,archer:.5,onmyoji:.54}};
 // 決闘 duels: both players press G near each other (DUEL.ask m) -> countdown -> a fight on a separate duel HP
 // (DUEL.hp; the real HP is untouched). Hits are decided by the ATTACKER (its blade/arrows/stars hit the
 // opponent's avatar, which is a combat target while the duel is on) and listed in its presence `d.hits`;
@@ -86,9 +86,11 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
       P.state=s;P.seen=performance.now();}
     for(const [id,P] of peers)if(!live.has(id))drop(P);
     setStatus();}
-  function drop(P){if(P.root)scene.remove(P.root);if(P.tag)P.tag.remove();peers.delete(P.id);}
+  // take an avatar out and free its GPU memory (a geometry still used elsewhere is simply uploaded again)
+  function unroot(P){if(!P.root)return;scene.remove(P.root);P.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.skeleton&&o.skeleton.boneTexture){o.skeleton.boneTexture.dispose();o.skeleton.boneTexture=null;}});P.root=null;}
+  function drop(P){unroot(P);if(P.tag)P.tag.remove();peers.delete(P.id);}
   function build(P,who){
-    P.who=who;P.loading=true;if(P.root){scene.remove(P.root);P.root=null;}
+    P.who=who;P.loading=true;unroot(P);
     makeAvatar(who).then(obj=>{
       if(!peers.has(P.id)||P.who!==who)return;
       const root=new THREE.Group(),bod=new THREE.Group();bod.rotation.order='YXZ';root.add(bod);bod.add(obj);scene.add(root);

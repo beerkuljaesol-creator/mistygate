@@ -36,7 +36,7 @@ import { createEmaki, PAGES } from './emaki.js';
 import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
 import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
-import { dressOnmyoji } from './onmyojidress.js';
+import { dressOnmyoji, clothFrame } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
 // Hosted as a Claude artifact, .fbx/.glb can't be served or shared (the share review only takes
@@ -475,7 +475,7 @@ const CHARS={
     posture:{Neck:5,Head:9}},
   // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
   // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
-  onmyoji:{file:'models/Onmyoji.fbx',hat:false,dress:'onmyoji',weapon:'ofuda',passive:{dodge:.2}},
+  onmyoji:{file:'models/Onmyoji.fbx',body:'models/OnmyojiRobe.glb',hat:false,dress:'onmyoji',stand:true,weapon:'ofuda',passive:{dodge:.2}},
 };
 // Scale a loaded character to ~1.85 m and stand it on the ground.
 function fitHeight(obj){
@@ -543,13 +543,14 @@ async function loadPlayer(who='wanderer'){
 
   // Scale to ~1.85m tall and stand on the ground.
   body.add(obj);fitHeight(obj);
-  if(bodyGlb)dressShinobi(obj,bodyGlb.scene); // before the mixer/retarget maps: it edits the rest skeleton
-  if(C.dress==='onmyoji')dressOnmyoji(obj); // eboshi + kariginu + hakama over the Space Pirate (onmyojidress.js), rest pose
+  if(bodyGlb&&!C.dress)dressShinobi(obj,bodyGlb.scene); // before the mixer/retarget maps: it edits the rest skeleton
+  if(C.dress)obj.traverse(o=>{if(o.isBone&&/RightHand(Index|Middle|Ring|Pinky|Thumb)/.test(o.name))o.userData.rest0=o.quaternion.clone();}); // for updateToin's fingers
+  if(C.dress==='onmyoji'&&bodyGlb)dressOnmyoji(obj,bodyGlb.scene); // his whole look, skinned onto this skeleton (onmyojidress.js), rest pose
   const foeBase=foeObj||obj;if(foeObj)fitHeight(foeObj);
 
   obj.traverse(o=>{
     if(o.isMesh){
-      o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+      o.receiveShadow=true;o.castShadow=!o.userData.noShadow;o.frustumCulled=false;
       (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.shininess!==undefined){m.shininess=8;m.specular.setScalar(.12);}});
     }
   });
@@ -579,7 +580,8 @@ async function loadPlayer(who='wanderer'){
     hipsOf0(dst).position.y/hipsOf0(idleFbx).position.y,posture));
   realIdle=!!eIdle;
   const idleClip=eIdle?fromErika(eIdle,foeBase,null):makeIdle(walkClip);
-  const playerIdle=eIdle?fromErika(eIdle,obj,C.posture):own(makeIdle(walkClip));
+  if(C.stand)realIdle=false; // the Onmyoji stands upright, feet together (updateToin poses his hands), not in the archer's wide idle
+  const playerIdle=eIdle&&!C.stand?fromErika(eIdle,obj,C.posture):own(makeIdle(walkClip));
   act=mixer.clipAction(own(walkClip));walkOff=0;
   // A walk made on this character itself (the Shinobi's): no retargeting, only the dropped tracks
   // and posture (retargetClip with an identity map), made in-place. walkOff shifts its cycle so
@@ -716,7 +718,7 @@ async function loadPlayer(who='wanderer'){
   // PBR pass (src/realism.js charify): Ch24's glossiness map as roughness, cloth weave on the
   // wanderer's kosode/hakama, skin a little sheen; shiny Phong parts (blade) turn metal
   const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
-  charify(obj,{rough:.6},m=>/^(wanderer(Shirt|Pants)|onmyoji(Robe|Hakama))$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
+  charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   if(C.tint){const tc=new THREE.Color(C.tint);obj.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.color&&/Ch24/.test(m.name)&&m.color.multiply(tc));});}
   if(C.weapon==='bow')yumi=createYumi({scene,noInk,combat,groundH,solids});
@@ -741,10 +743,10 @@ const avatarMgr=new THREE.LoadingManager();
 avatarMgr.setURLModifier(u=>{const n=u.split(/[\\/]/).pop().split('?')[0];return /\.(png|jpe?g|tga)$/i.test(n)?'textures/'+n:u;});
 async function makeAvatar(who){
   const C=CHARS[who]||CHARS.wanderer;
-  const [obj,headGlb]=await Promise.all([new FBXLoader(avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null]);
+  const [obj,headGlb,robeGlb]=await Promise.all([new FBXLoader(avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null,C.dress?new GLTFLoader().loadAsync(C.body).catch(e=>{console.warn(C.body,e);return null;}):null]);
   new THREE.Group().add(obj);fitHeight(obj); // a parent like the player's body (dressWanderer works in parent space)
-  if(C.dress==='onmyoji')dressOnmyoji(obj);
-  obj.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+  if(robeGlb)dressOnmyoji(obj,robeGlb.scene);
+  obj.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=!o.userData.noShadow;o.frustumCulled=false;
     (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.shininess!==undefined){m.shininess=8;m.specular.setScalar(.12);}inkGrade(m,.5);});}});
   if(headGlb){const w=dressWanderer(obj,headGlb.scene);w.mats.forEach(m=>inkGrade(m,.5));}
   if(!C.weapon){let hand=null;obj.traverse(o=>{if(!hand&&o.isBone&&/RightHand$/.test(o.name))hand=o;});
@@ -756,7 +758,7 @@ async function makeAvatar(who){
     if(lh){obj.updateMatrixWorld(true);const pv=new THREE.Group(),s=new THREE.Vector3(),q=new THREE.Quaternion();lh.getWorldScale(s);lh.getWorldQuaternion(q);
       pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());pv.add(new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));lh.add(pv);}}
   const gloss=new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
-  charify(obj,{rough:.6},m=>/^(wanderer(Shirt|Pants)|onmyoji(Robe|Hakama))$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
+  charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   return obj;
 }
@@ -1576,7 +1578,7 @@ function animate(moving,dt,run){
   if(head)head.quaternion.multiply(_q.setFromAxisAngle(_Y,lkA));
   if(!torsoRest&&chest&&mv<.01&&!jump&&slashT<0&&skillT<0)captureTorsoRest();
   parryBody();updateCarry(kw,jw);skillWrist(kw);updateIai();
-  updateThrow(dt);updateSeal(dt);poseBow(dt);
+  updateToin(dt);updateThrow(dt);updateSeal(dt);poseBow(dt);
   if(skillT>=0&&skill===SKILLS.baku&&!skill.done&&skillT*skill.rate>=skill.rel&&pDead<0){skill.done=true;bakuRelease();}
   if(skillT>=0&&skill===SKILLS.tornado&&pDead<0)updateTornado(dt);
   else inkTornado.update(dt,null,0);
@@ -2034,6 +2036,38 @@ const kawa=createKawarimi({scene,noInk,groundH:(x,z)=>groundH(x,z)});
 // setSlowField). 3 式神 Shikigami: paper cranes dart at the foes nearest them. Ougi 五芒星: Seimei's star under her,
 // every foe inside struck hard and its posture loaded.
 let omy=null;
+// 刀印 Toin: how he stands (the user's picture): right hand before the chin, index and middle finger up, the others
+// folded; the left hand held off his side with a charm. Standing still only; walking, casting, throwing let it go.
+// Body frame (metres, +x his left); finger = curl in degrees per joint (local X), 4th = sideways at the knuckle, thumb as GRIP.thumb.
+const TOIN={R:[-.10,1.365,.25],poleR:[-.95,-.55,.05],L:[.40,1.02,.17],poleL:[.8,-.1,-.6],up:[.10,1,-.10],side:[.62,0,-.78],
+  finger:{Index:[3,2,0,6],Middle:[3,3,0,-5],Ring:[78,95,55],Pinky:[82,95,55]},thumb:[[18,-10,38],[0,0,30],[0,0,40]],in:5,out:12};
+let toinW=0,toinB=null;
+const _toA=new THREE.Vector3(),_toB=new THREE.Vector3(),_toC=new THREE.Vector3(),_toQ=new THREE.Quaternion(),_toQ2=new THREE.Quaternion(),_toM=new THREE.Matrix4(),_toM2=new THREE.Matrix4();
+function toinSetup(){ // the hand's own axes (fingers, pinky to index) and the folded fingers, from the rest pose
+  const F={},D=Math.PI/180,e=new THREE.Euler();rHand.traverse(b=>{const m=/RightHand(\w+?)(\d)$/.exec(b.name);if(m)F[m[1]+m[2]]=b;});
+  if(!F.Index1||!F.Middle1||!F.Pinky1||!F.Index1.userData.rest0)return toinB={f:[]};
+  _toA.copy(F.Middle1.position).normalize();_toB.copy(F.Index1.position).sub(F.Pinky1.position);
+  const q=new THREE.Quaternion().setFromRotationMatrix(frame3(new THREE.Matrix4(),_toA,_toB,_toB)).invert(),f=[];
+  for(const n in TOIN.finger){const S=TOIN.finger[n];for(let j=0;j<3;j++){const b=F[n+(j+1)];if(b)f.push([b,b.userData.rest0.clone().multiply(new THREE.Quaternion().setFromEuler(e.set(S[j]*D,0,j?0:(S[3]||0)*D)))]);}};
+  TOIN.thumb.forEach((a,j)=>{const b=F['Thumb'+(j+1)];if(b)f.push([b,b.userData.rest0.clone().multiply(new THREE.Quaternion().setFromEuler(e.set(a[0]*D,a[1]*D,a[2]*D)))]);});
+  return toinB={q,f};}
+function updateToin(dt){
+  if(!omy||!uArm||!lArm||!rHand)return;
+  const want=mv<.25&&!jump&&skillT<0&&throwT<0&&rollT<0&&pDead<0&&!ougi?1:0;
+  toinW+=(want-toinW)*Math.min(1,dt*(want?TOIN.in:TOIN.out));if(toinW<.01)return;
+  const B=toinB||toinSetup(),w=toinW;if(!B.q)return;
+  for(const b of[uArm,fArm,rHand,lArm,lFore,lHand])slashSaved.push([b,b.quaternion.clone()]);
+  torsoFrame();
+  _T.fromArray(TOIN.R);_T.y+=Math.sin(t*1.7)*.006;toTorso(_T);rHand.getWorldPosition(_H);_T.lerp(_H,1-w);
+  uArm.getWorldPosition(_S);fArm.getWorldPosition(_E);_P.set(...TOIN.poleR).applyQuaternion(_tq).add(_S).lerp(_E,1-w);
+  _toA.fromArray(TOIN.up).normalize().applyQuaternion(_tq);_toB.fromArray(TOIN.side).applyQuaternion(_tq);
+  _toQ.setFromRotationMatrix(frame3(_toM,_toA,_toB,_toB)).multiply(B.q);rHand.getWorldQuaternion(_toQ2).slerp(_toQ,w);_toQ.copy(_toQ2);
+  ik2(uArm,fArm,rHand,_T,_P,ARM.R,_toQ,w);
+  for(const[b,q]of B.f){slashSaved.push([b,b.quaternion.clone()]);b.quaternion.slerp(q,w);}
+  _T.fromArray(TOIN.L);toTorso(_T);lHand.getWorldPosition(_H);_T.lerp(_H,1-w);
+  lArm.getWorldPosition(_S);lFore.getWorldPosition(_E);_P.set(...TOIN.poleL).applyQuaternion(_tq).add(_S).lerp(_E,1-w);
+  ik2(lArm,lFore,lHand,_T,_P,ARM.L,null,w);
+  rHand.updateWorldMatrix(false,true);}
 const OMY={burst:[18,24],fan:5,fanSpread:.17,kekkaiAt:12,starR:9,starHit:.75,starPst:60};
 SKILLS.baku={rate:1.15,to:1.9,in:.12,out:.35,cd:6,rel:.88, /* measured: the right hand thrusts out .46 -> .88 */el:null,cdLeft:0,action:null,done:false,
   start(){this.done=false;const tg=throwTarget(18);if(tg&&!shiftLock)face=Math.atan2(tg.pos.x-pl.position.x,tg.pos.z-pl.position.z);}};
@@ -2370,7 +2404,7 @@ let inkOn=false;inkUniforms.uInkOn.value=0;
 addEventListener('keydown',e=>{if(e.code==='KeyO')inkOn=!inkOn;
   if(e.code==='KeyP'){yomiForced=false;/* the player's choice wins over the Yomi default */inkUniforms.uInkOn.value=inkUniforms.uInkOn.value?0:1;setLook(!!inkUniforms.uInkOn.value);}}); // P: ink textures + paper + painted sky
 const paper=paperPass();
-function render(){
+function render(){clothFrame.n++;
   prepMaterials(scene); // new materials: sRGB colour maps, unlit ones skip tone mapping (src/realism.js)
   if(inkOn){
     const vis=noInk.map(o=>o.visible);noInk.forEach(o=>o.visible=false);
@@ -2782,7 +2816,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
