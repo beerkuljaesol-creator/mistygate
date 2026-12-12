@@ -1,8 +1,8 @@
 // Online play: everyone who has the game open sees the others as live avatars.
 // Transport: the Claude artifact `room` capability (presence = each player's latest state, sent
 // ~10 times a second); without it (local dev server) a BroadcastChannel between tabs of the same
-// browser stands in, so two tabs on localhost play together; a friends room (src/rooms.js, WebRTC) takes over while joined. Nothing about enemies is shared:
-// each player fights their own copy of the world; other players' stars are drawn but harmless.
+// browser stands in, so two tabs on localhost play together; a friends room (src/rooms.js, WebRTC) takes over while joined. In a friends room the foes are shared too (`x`, src/coop.js);
+// over the other transports each player fights their own copy of the world. Other players' stars are drawn but harmless.
 // Presence packet (all absolute, so a dropped one costs nothing):
 //   {v, who, name, zone, p:[x,y,z], b:[bx,by,bz,pitch,yaw], h:[hips x,y,z], q:'base64 int8 quats',
 //    n:boneCount, k:[katana px,py,pz,qx,qy,qz,qw]|0, s:[[id,px,py,pz,dx,dy,dz,speed],...]}
@@ -101,13 +101,13 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
   // our own state out, ~ONLINE.rate a second
   function send(dt){
     if(!tr)return;sendT-=dt;if(sendT>0)return;sendT=1/ONLINE.rate;
-    const L=local();if(!L)return;
+    const L=local(true);if(!L)return;
     const n=L.bones.length,u=new Int8Array(n*4);
     for(let i=0;i<n;i++){const q=L.bones[i].quaternion,o=i*4;u[o]=Math.round(q.x*127);u[o+1]=Math.round(q.y*127);u[o+2]=Math.round(q.z*127);u[o+3]=Math.round(q.w*127);}
     const k=L.katana?[...L.katana.position.toArray(),...L.katana.quaternion.toArray()].map(r3):0;
     tr.presence({v:1,who:L.who,name:L.name,zone:L.zone,p:L.pos.toArray().map(r3),
       b:[r3(L.body.position.x),r3(L.body.position.y),r3(L.body.position.z),r3(L.body.rotation.x),r3(L.body.rotation.y)],
-      h:L.hips?L.hips.position.toArray().map(r3):0,q:b64(new Uint8Array(u.buffer)),n,k,s:shots.slice(),d:D.st?{to:D.to,st:D.st,hp:Math.max(0,Math.round(D.hp)),hits:D.hits.slice()}:0,t:++seq});
+      h:L.hips?L.hips.position.toArray().map(r3):0,q:b64(new Uint8Array(u.buffer)),n,k,s:shots.slice(),x:L.x||0,d:D.st?{to:D.to,st:D.st,hp:Math.max(0,Math.round(D.hp)),hits:D.hits.slice()}:0,t:++seq});
   }
   // a star we threw: listed in the next few packets so the others draw it too
   function shot(p,d,speed){shots.push([shotId++,...p.toArray().map(r3),...d.toArray().map(r3),r3(speed)]);if(shots.length>ONLINE.maxShots)shots.shift();}

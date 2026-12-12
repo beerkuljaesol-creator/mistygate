@@ -13,6 +13,7 @@ import { createArchers, bowGeometry } from './archers.js';
 import { createRoll, ROLL } from './roll.js';
 import { createClones, CLONE } from './clones.js';
 import { createOnline, DUEL } from './online.js';
+import { createCoop } from './coop.js';
 import { createRooms } from './rooms.js';
 import { createShrine, makePortal, makeSeal, SHRINE } from './shrine.js';
 import { createGrove, GROVE } from './grove.js';
@@ -34,7 +35,7 @@ import { createHitodama, HITO } from './hitodama.js';
 import { createEmaki, PAGES } from './emaki.js';
 import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
-import { createOnmyoji, CRANE } from './onmyoji.js';
+import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
 import { dressOnmyoji } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
@@ -645,39 +646,40 @@ async function loadPlayer(who='wanderer'){
   JUMPS.run.action=jact;JUMPS.stand.action=JUMPS.walk.action=sact;
   pDeath=createDeath(obj);pRoll=createRoll(obj);
   const decoys=()=>clones?clones.targets():[]; // the Shinobi's Ninja Clones draw the foes too
+  // 共闘: friends in a room share these foes (coop.js); every area's set gets its own `net`
   // Enemies clone this model, so create them before the hat/katana go on its bones.
   enemies=createEnemies({scene,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:FOE_SPAWNS});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('plateau'),spawns:FOE_SPAWNS});
   enemies.spawn(FOE_SPAWNS.length); // 3 shades + the elite (Hayate)
   shrineFoes=createEnemies({scene:shrine.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:shrine.spawns,bossFx,bodies:{samurai:samObj}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('shrine'),spawns:shrine.spawns,bossFx,bodies:{samurai:samObj}});
   shrineFoes.spawn(shrine.spawns.length);
   groveFoes=createEnemies({scene:grove.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:grove.spawns,bossFx,bodies:{turtle:turObj}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('grove'),spawns:grove.spawns,bossFx,bodies:{turtle:turObj}});
   groveFoes.spawn(grove.spawns.length);
   // Taki-dera's foes wait for the Kage-Shogun's body (5 MB glb): loaded only once the player reaches
   // the grove (or Taki-dera itself), see loadTaki()
   makeTakiFoes=kageGlb=>{takiFoes=createEnemies({scene:taki.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:taki.spawns,bossFx,bodies:{kage:kageGlb&&kageGlb.scene}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('takidera'),spawns:taki.spawns,bossFx,bodies:{kage:kageGlb&&kageGlb.scene}});
     takiFoes.spawn(taki.spawns.length);};
   // Raiden-dake: four shades and Raijin (code armour, raijin.js; leap = the Oni's Jump_Attack)
   raiFoes=createEnemies({scene:raiden.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:raiden.spawns,bossFx,bodies:{}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('raiden'),spawns:raiden.spawns,bossFx,bodies:{}});
   raiFoes.spawn(raiden.spawns.length);
   // the Frozen Lake: shades and Yuki-onna (the shade's own body in white, yuki.js)
   lakeFoes=createEnemies({scene:lake.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:lake.spawns,bossFx,bodies:{}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('lake'),spawns:lake.spawns,bossFx,bodies:{}});
   lakeFoes.spawn(lake.spawns.length);
   // 黄泉: three shades and Kagebōshi (+ its copies, hidden until a split)
   yomiFoes=createEnemies({scene:yomi.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,spawns:yomi.spawns,bossFx,bodies:{}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('yomi'),spawns:yomi.spawns,bossFx,bodies:{}});
   yomiFoes.spawn(yomi.spawns.length);
   // 百鬼夜行: a pool of eight shades and the three elites, unseen until a wave calls them up (HYAKKI)
   const hsp=[...Array(8)].map((_,i)=>({x:i-4,z:yomi.arena.z})).concat(['swift','iron','ink'].map((el,i)=>({x:i-1,z:yomi.arena.z-2,elite:el})));
@@ -718,7 +720,7 @@ async function loadPlayer(who='wanderer'){
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   if(C.tint){const tc=new THREE.Color(C.tint);obj.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.color&&/Ch24/.test(m.name)&&m.color.multiply(tc));});}
   if(C.weapon==='bow')yumi=createYumi({scene,noInk,combat,groundH,solids});
-  if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});setSlowField(omy.slowAt);
+  if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});
     const cc=obj.animations.find(a=>a.name==='mixamo.com')||obj.animations[0]; // her cast: her own clip, not retargeted
     if(!cc)console.warn('Onmyoji.fbx has no clip: skill 1 is off');
     if(cc){const a=mixer.clipAction(makeInPlace(retargetClip(cc.clone(),retargetMap(obj,obj),1,C.posture)));a.setEffectiveWeight(0);a.play();SKILLS.baku.action=a;}}
@@ -726,11 +728,12 @@ async function loadPlayer(who='wanderer'){
   if(C.weapon==='shuriken')clones=createClones({scene,model:obj,body,ok,groundH,combat});
   // shadow archers (src/archers.js): Erika Archer's own body + clips (no retarget), on high ground
   if(bowFbx)archers=createArchers({scene,noInk,combat,src:bowFbx,idle:eIdle,addHat,groundH,ok,solids,player:playerAPI,decoys,onDeathblow,spawns:ARCHER_SPAWNS,charMaterial,createDeath,DEATH_LAND});
+  if(archers)coop.archers(archers);
   // online play (src/online.js): our pose goes out, the other players come in as avatars
   myWho=who;myBones=[];obj.traverse(o=>{if(o.isBone)myBones.push(o);});
   online=createOnline({scene,cam,makeAvatar,shuriken,labels:document.getElementById('ptags'),statusEl:document.getElementById('net'),combat,onDuel,rooms,
     onDuelHit:(amt,big,dir,src)=>{if(duelQ.length<16)duelQ.push([amt,big,dir,src]);}, // applied one by one as i-frames allow (duelPump), so a pause or a burst doesn't swallow them
-    local:()=>({who:myWho,name:myName(),zone,pos:pl.position,body,hips,bones:myBones,katana})});}
+    local:out=>({who:myWho,name:myName(),zone,pos:pl.position,body,hips,bones:myBones,katana,x:out?coop.pack():0})});}
 // Another player's character: loaded and dressed exactly like our own (same file -> same bone
 // order, so their pose packets map bone for bone), katana flagged for online.js.
 let online=null,myWho='wanderer',myBones=[];
@@ -1753,9 +1756,20 @@ let skillT=-1,slashAtt=null,skillAtts=[],hitStop=0,shake=0;
 const combat=createCombat({scene,noInk,cam,groundH,solids,
   onHit:(d,amt,big)=>{if(d.F0&&(d.F0.tutor||d.F0.kata))tut.ev('hit');if(d.enemy&&!d.duel&&!(d.F0&&d.F0.fake))kiAdd(big?KI.big:KI.hit);hitStop=Math.max(hitStop,big?.09:.045);sfx.play('hit',{big,at:d.pos,vol:.9});shake=Math.max(shake,big?.12:.05);
     if(!thunderBusy&&d.enemy&&scrolls.has('raijin')&&++thunderN>=SCROLL_FX.thunderEvery&&t-thunderCd>.3){thunderN=0;thunderCd=t;thunderStrike(d);}},
-  onKill:(t)=>{if(t&&t.F0&&t.F0.fake)return; // Shadow Split copies pay nothing
+  onKill:onSlain}); // 亀 Jade Shell
+// a foe falls to us (combat), or to a friend in the same area (coop.js)
+function onSlain(t){if(t&&t.F0&&t.F0.fake)return; // Shadow Split copies pay nothing
     emaki.kill(t);
-    kiAdd(KI.kill);if(cursed('hunger')&&pDead<0&&php<PHP){const a=Math.min(8,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}if(t&&t.F&&t.F.elite&&!(hy&&hy.foes.includes(t)))eliteSlain(t); /* 百鬼夜行 elites pay no bounty */if(scrolls.has('turtle')&&pDead<0&&php<PHP){const a=Math.min(SCROLL_FX.heal,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}}}); // 亀 Jade Shell
+    kiAdd(KI.kill);if(cursed('hunger')&&pDead<0&&php<PHP){const a=Math.min(8,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}if(t&&t.F&&t.F.elite&&!(hy&&hy.foes.includes(t)))eliteSlain(t); /* 百鬼夜行 elites pay no bounty */if(scrolls.has('turtle')&&pDead<0&&php<PHP){const a=Math.min(SCROLL_FX.heal,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}}
+setSlowField((x,z)=>Math.min(omy?omy.slowAt(x,z):1,coop.slowAt(x,z))); // 結界 Kekkai: our own, or a friend's
+// 共闘 co-op (coop.js): friends in a room fight the same foes
+const coop=createCoop({cycle:RINNE.cycle,online:()=>online,kekkai:KEKKAI,
+  zones:{plateau:()=>enemies,shrine:()=>shrineFoes,grove:()=>groveFoes,takidera:()=>takiFoes,raiden:()=>raiFoes,lake:()=>lakeFoes,yomi:()=>yomiFoes},
+  me:()=>({zone,alive:pDead<0&&travelT<0&&!intro,away:isPaused(),kf:omy?omy.fieldAt:0}),
+  onHurt:(amt,dir,src)=>{if(!isPaused()&&travelT<0)playerAPI.hurt(amt,pl.position.clone().setY(pl.position.y+1.15),dir,src);},
+  onSlain,onDeathblow:(e,k,d)=>onDeathblow(e,k,d),
+  onGift:(e,z)=>{const id=scrollOf(e);if(id)scrolls.drop(id,e.pos.x,e.pos.z,z);}, // a boss slain while we were elsewhere: its scroll waits there
+  onTogether:()=>showArea('<small>共闘</small>You fight side by side')});
 // Ink scrolls (scrolls.js): bosses drop them, two can be equipped; I or the 巻 button opens the panel
 // 旅の僧: the wandering monk (monk.js); created before applyScrolls first runs (his 数珠 beads add damage)
 const monk=createMonks({scene,noInk,groundH:(x,z)=>groundH(x,z)});for(const z in MONK_SPOTS)solids.push({x:MONK_SPOTS[z].x,z:MONK_SPOTS[z].z,r:.55});
@@ -2419,6 +2433,7 @@ const _iP=new THREE.Vector3(),_iL=new THREE.Vector3(),_iQ=new THREE.Quaternion()
 function startIntro(B){sfx.play('gong');sfx.play('drum',{delay:.5});sfx.play('drum',{delay:.9});intro={B,t:0,a0:Math.atan2(pl.position.x-B.pos.x,pl.position.z-B.pos.z)};introSeen.add(B.name);
   document.body.classList.add('cine');const [k,e]=(B.F.title||'鬼 &nbsp;ONI OF THE LAST GATE').split('&nbsp;');
   setTimeout(()=>showArea('<small>'+k.trim()+'</small>'+(e||B.name).trim()),350);}
+const scrollOf=B=>B.F0.page==='kagebo'?'kagebo':['turtle','kage','raijin','yuki'].includes(B.F0.body)?B.F0.body:'oni';
 function bossFinish(card){sfx.play('zan');buzz([30,40,90]);slowT=SLOW.dur;shake=Math.max(shake,.25);hitStop=Math.max(hitStop,.12);
   zanGlyph('斬');
   setTimeout(()=>showArea(card),SLOW.card*1000);}
@@ -2696,7 +2711,7 @@ addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;
 // Best grade per area in localStorage 'mgRanks'.
 const RANK={par:{plateau:150,shrine:200,grove:200,takidera:260,raiden:240,lake:250,yomi:220},lost:60,delay:2600};
 const AST={};const ast=z=>AST[z]||(AST[z]={t:0,lost:0,deaths:0,done:false});
-function rankStamp(z,delay=RANK.delay){const s=ast(z);if(s.done)return;if(z==='plateau')s.deaths?monkFail(z):monkTask(z);s.done=true;foxWake(z,delay);const par=RANK.par[z]||200;
+function rankStamp(z,delay=RANK.delay){const s=ast(z);if(s.done)return;const gift=coop.gifted(z);if(z==='plateau'&&!gift)s.deaths?monkFail(z):monkTask(z);s.done=true;foxWake(z,delay);if(gift)return; /* friends cleared (part of) it without us: no grade */const par=RANK.par[z]||200;
   const g=s.deaths===0&&s.lost<=RANK.lost&&s.t<=par?'秀':s.deaths<=1&&s.t<=par*1.6?'優':'良',word={秀:'Masterful',優:'Excellent',良:'Good'}[g];
   let best={};try{best=JSON.parse(localStorage.getItem('mgRanks'))||{};}catch(e){}
   const ord='良優秀',nb=!best[z]||ord.indexOf(g)>ord.indexOf(best[z]);if(nb){best[z]=g;localStorage.setItem('mgRanks',JSON.stringify(best));}
@@ -2715,13 +2730,14 @@ function showArea(html){if(!areaEl)return;sfx.play(/封印解除|月門|雷門|�
 let travelAt=null;function travel(to,at){if(travelT<0){sfx.play('whoosh',{k:2.4,pitch:.6});travelT=0;travelTo=to;travelAt=at||null;}}
 function startPoint(z){return z==='yomi'?yomi.arrive:z==='yomi-arena'?{x:0,z:yomi.arena.z+9,face:Math.PI}:z==='lake-sunk'?lake.sunk.out:z==='lake'?lake.arrive:z==='lake-ice'?{x:0,z:lake.ice.z+9,face:Math.PI}:z==='raiden-frost'?raiden.frost.out:z==='raiden'?raiden.arrive:z==='raiden-arena'?{x:0,z:RAIDEN.Z+4,face:Math.PI}:z==='takidera-hall'?taki.hall.out:z==='shrine'?shrine.arrive:z==='grove'?grove.arrive:z==='takidera'?taki.arrive:z==='takidera-stage'?{x:0,z:TAKI.Z-14.5,face:Math.PI}:z==='grove-moon'?grove.moon.out:z==='shrine-back'?shrine.back.out:z==='plateau-gate'?{x:0,z:GATE_B.z+2.5,face:0}:{x:0,z:8,face:Math.PI};}
 function arriveIn(to,at=to==='shrine'||to==='grove'||to==='takidera'||to==='raiden'||to==='lake'||to==='yomi'?to:'plateau-gate',revive=false){
+  const stay=to===zone&&coop.busy(); // co-op: a friend fights on here, leave the foes and their telegraphs alone
   zone=to;raiden.zone.visible=to==='raiden';lake.zone.visible=to==='lake';yomi.zone.visible=to==='yomi';if(world)world.visible=to==='plateau';shrine.zone.visible=to==='shrine';grove.zone.visible=to==='grove';taki.zone.visible=to==='takidera';
   setNight(to==='takidera');setStorm(to==='raiden');setSnow(to==='lake');setYomi(to==='yomi'); // Taki-dera is the night temple, Raiden-dake a storm, the lake snow
   taki.bell.reset();bellLeft=0;ougi=null;setLock(null);mirrorUsed=false;gfxA.wait=GFX_AUTO.wait;mFight=null;if(gfxA.pending){applyGfx(gfxA.pending);gfxA.pending=null;}
   if(to==='grove'||to==='takidera')loadTaki(); // the next area's boss streams in while you're in the grove
   const a=startPoint(at);pl.position.set(a.x,groundH(a.x,a.z),a.z);face=a.face;yaw=a.face+Math.PI;
   slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;yumi&&yumi.reset();chillT=0;
-  enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);yomiFoes&&yomiFoes.reset(revive);archers&&archers.reset();bossFx.reset(); // slain foes stay gone for good
+  enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);yomiFoes&&yomiFoes.reset(revive);if(!stay){archers&&archers.reset();bossFx.reset();} // slain foes stay gone for good
   document.getElementById('msg').style.opacity=0;
 }
 let t=0,last=performance.now(),face=0,shown=false;const jumpVel=new THREE.Vector2();let jumpSp=0;
@@ -2766,7 +2782,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
@@ -2903,7 +2919,7 @@ function frame(now){
   SKILLS.kawa.el?.classList.toggle('armed',kawaT>=0);SKILLS.iai.el?.classList.toggle('armed',iaiT>=0);
   animate(moving,dt,running);
   // only the current area's foes act (the others wait at their posts, far off in the mist)
-  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:zone==='yomi'?yomiFoes:enemies;if(foes)foes.update(dt);if(zone==='yomi'&&hyakFoes)hyakFoes.update(dt);}
+  {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:zone==='yomi'?yomiFoes:enemies;if(mixer&&online)coop.update(rdt);if(foes)foes.update(foes.follow&&isPaused()?rdt:dt);if(zone==='yomi'&&hyakFoes)hyakFoes.update(dt);}
   if(archers)archers.update(dt,zone); // they only act (and show) in their own zone
   if(tutFoes&&zone==='plateau')tutFoes.update(dt); // 手習い practice shades
   if(tut.lesson===4&&ki<kiNeed()&&!ougi&&pDead<0)ki=kiNeed(); // 奥義 lesson: the gauge stays full (death empties it)
@@ -2941,7 +2957,7 @@ function frame(now){
     if(B&&!intro&&B.state==='idle'&&!introSeen.has(B.name)&&pDead<0&&travelT<0&&B.pos.distanceTo(pl.position)<(B.F.aggro||12)+INTRO.near)startIntro(B);
     if(on&&pDead<0&&(!mFight||mFight.B!==B))mFight={B,zone,hit:false,chill:false,mik:0}; // 旅の僧: what happened in this boss fight
     if(B){const al=B.state!=='dead';if(bossWas===B.name&&!al){monkBossDown(B);bossFinish(B.F.fall||'<small>静寂</small>The Oni returns to ink');
-      const id=B.F0.page==='kagebo'?'kagebo':B.F0.body==='turtle'?'turtle':B.F0.body==='kage'?'kage':B.F0.body==='raijin'?'raijin':B.F0.body==='yuki'?'yuki':'oni',x=B.pos.x,z=B.pos.z,zn=zone;if(id)setTimeout(()=>scrolls.drop(id,x,z,zn),1600);} // its ink scroll lands where it fell
+      const id=scrollOf(B),x=B.pos.x,z=B.pos.z,zn=zone;if(id)setTimeout(()=>scrolls.drop(id,x,z,zn),1600);} // its ink scroll lands where it fell
     bossWas=al?B.name:false;}}
   updateLock(rdt);
   const p=pl.position,cp=Math.cos(pitch);
@@ -2967,7 +2983,7 @@ function frame(now){
     if(whiteout!==want)whiteout=want>whiteout?Math.min(1,whiteout+rdt/2.5):Math.max(0,whiteout-rdt/3);}
   // the ink seal on gate B: holds while plateau shades live, burns away when the last falls
   {const left=enemies?enemies.list.filter(e=>e.state!=='dead').length:1;
-    if(gateSealed&&enemies&&left===0){gateSealed=false;showArea('<small>封印解除</small>The ink seal breaks');rankStamp('plateau');shake=Math.max(shake,.2);}
+    if(gateSealed&&enemies&&left===0){gateSealed=false;if(zone==='plateau'){showArea('<small>封印解除</small>The ink seal breaks');shake=Math.max(shake,.2);}rankStamp('plateau');}
     if(!gateSealed&&sealCut<1){sealCut=Math.min(1,sealCut+rdt/1.8);if(sealCut>=1)gateSeal.visible=false;}
     gateSeal.userData.mat.uniforms.t.value=t;gateSeal.userData.mat.uniforms.cut.value=sealCut;
     gatePortal.visible=!gateSealed||sealCut>0; // the swirl shows through as the seal burns

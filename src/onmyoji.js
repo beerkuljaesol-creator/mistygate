@@ -80,6 +80,7 @@ export function createOnmyoji({scene,noInk,combat,groundH,solids}){
     detonate(cb){let n=0;for(const s of pool){if(s.state!=='stuck')continue;const t=s.tgt;burst(s.m.position,1);
       if(t&&t.alive()){n++;cb(t,s.m.position.clone());}off(s);}return n;},
     kekkai(x,z){field={x,z,t:0};const y=groundH(x,z)+.06;disc.position.set(x,y,z);disc.visible=true;posts.forEach(m=>m.visible=true);},
+    get fieldAt(){return field&&field.t<KEKKAI.life?[field.x,field.z]:0;},
     slowAt:(x,z)=>field&&field.t<KEKKAI.life&&Math.hypot(x-field.x,z-field.z)<KEKKAI.r?KEKKAI.slow:1,
     cranes(p,face,pk){pick=pk;cranes.forEach((c,i)=>{c.t=0;c.tgt=null;c.dive=.4+i*.3;c.g.visible=true;
       c.g.position.set(p.x+Math.sin(face+i-1)*.6,p.y+1.5,p.z+Math.cos(face+i-1)*.6);c.v.set(Math.sin(face+(i-1)*.6),.4,Math.cos(face+(i-1)*.6)).multiplyScalar(CRANE.speed*.6);});},
