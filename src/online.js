@@ -1,7 +1,7 @@
 // Online play: everyone who has the game open sees the others as live avatars.
 // Transport: the Claude artifact `room` capability (presence = each player's latest state, sent
 // ~10 times a second); without it (local dev server) a BroadcastChannel between tabs of the same
-// browser stands in, so two tabs on localhost play together. Nothing about enemies is shared:
+// browser stands in, so two tabs on localhost play together; a friends room (src/rooms.js, WebRTC) takes over while joined. Nothing about enemies is shared:
 // each player fights their own copy of the world; other players' stars are drawn but harmless.
 // Presence packet (all absolute, so a dropped one costs nothing):
 //   {v, who, name, zone, p:[x,y,z], b:[bx,by,bz,pitch,yaw], h:[hips x,y,z], q:'base64 int8 quats',
@@ -53,7 +53,7 @@ async function openRoom(){
 
 // makeAvatar(who) -> Promise<Object3D> (the character, like the player's own, with a katana or not);
 // local() -> this player's state; shuriken = the pool (visual stars); labels = HTML container
-export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusEl,combat=null,onDuel=null,onDuelHit=null}){
+export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusEl,combat=null,onDuel=null,onDuelHit=null,rooms=null}){
   let myId='';
   const D={st:'',to:'',hp:DUEL.hp,t:0,n:0,hits:[],asked:new Set()};
   const duelReset=()=>{D.st='';D.drew=false;D.to='';D.hp=DUEL.hp;D.t=0;D.hits.length=0;};
@@ -70,15 +70,22 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
   const NO_HIT={hit:{has:()=>true,add(){}},dmg:[0,0]}; // other players' stars never hit our foes
   const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_d=new THREE.Vector3();
   let count=1;
-  function setStatus(){if(!statusEl)return;statusEl.textContent=!tr?'Offline':(tr.kind==='local'?'Local test':'Online')+' · '+count+(count===1?' player':' players');
-    statusEl.classList.toggle('on',!!tr);}
-  openRoom().then(t=>{tr=t;setStatus();if(!tr)return;tr.onPeers(list=>{
+  function setStatus(){if(!statusEl)return;const away=tr&&tr.kind==='p2p'&&rooms.state!=='on';
+    statusEl.textContent=away?'Joining '+rooms.code+'…':!tr?(rooms&&rooms.ok?'Play with friends':'Offline'):(tr.kind==='local'?'Local test':tr.kind==='p2p'?'Room '+rooms.code:'Online')+' · '+count+(count===1?' player':' players');
+    statusEl.classList.toggle('on',!!tr&&!away);}
+  // the friends room (src/rooms.js) takes over from the base transport while one is joined
+  let base=null;
+  function use(t){if(tr===t){setStatus();return;}if(tr&&tr.close)tr.close();for(const P of [...peers.values()])drop(P);if(D.st)duelReset();myId='';count=1;tr=t;setStatus();if(t)t.onPeers(list=>tr===t&&onList(list));}
+  const pick=()=>use(rooms&&rooms.state!=='off'?rooms.transport:base);
+  openRoom().then(t=>{base=t;pick();});
+  if(rooms){rooms.onChange(pick);pick();}
+  function onList(list){
     const live=new Set();count=1;
     for(const p of list){if(p.you&&p.id)myId=p.id;if(p.you||!p.id)continue;const s=p.state;if(!s||s.v!==1)continue;live.add(p.id);count++;
       let P=peers.get(p.id);if(!P){P={id:p.id,lastShot:0,state:null};peers.set(p.id,P);}
       P.state=s;P.seen=performance.now();}
     for(const [id,P] of peers)if(!live.has(id))drop(P);
-    setStatus();});});
+    setStatus();}
   function drop(P){if(P.root)scene.remove(P.root);if(P.tag)P.tag.remove();peers.delete(P.id);}
   function build(P,who){
     P.who=who;P.loading=true;if(P.root){scene.remove(P.root);P.root=null;}
@@ -117,7 +124,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
       if(P.tag){P.tag.textContent=String(s.name||'Player').slice(0,16);P.tag.style.display=here?'':'none';}
       if(!here)continue;
       // stars they threw (visual only)
-      if(Array.isArray(s.s))for(const a of s.s){if(!Array.isArray(a)||a.length<8)continue;const id=num(a[0]);if(id<=P.lastShot)continue;
+      if(Array.isArray(s.s))for(const a of s.s.slice(-ONLINE.maxShots)){if(!Array.isArray(a)||a.length<8)continue;const id=num(a[0]);if(id<=P.lastShot)continue;
         if(P.primed)shuriken.throw(_v.set(num(a[1]),num(a[2]),num(a[3])).clone(),_d.set(num(a[4]),num(a[5]),num(a[6])).normalize().clone(),NO_HIT,Math.min(40,Math.max(5,num(a[7],26))));
         P.lastShot=Math.max(P.lastShot,id);}
       P.primed=true; // the first packet only marks stars already in flight as seen

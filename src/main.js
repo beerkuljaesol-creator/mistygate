@@ -13,6 +13,7 @@ import { createArchers, bowGeometry } from './archers.js';
 import { createRoll, ROLL } from './roll.js';
 import { createClones, CLONE } from './clones.js';
 import { createOnline, DUEL } from './online.js';
+import { createRooms } from './rooms.js';
 import { createShrine, makePortal, makeSeal, SHRINE } from './shrine.js';
 import { createGrove, GROVE } from './grove.js';
 import { createTakidera, TAKI } from './takidera.js';
@@ -727,7 +728,7 @@ async function loadPlayer(who='wanderer'){
   if(bowFbx)archers=createArchers({scene,noInk,combat,src:bowFbx,idle:eIdle,addHat,groundH,ok,solids,player:playerAPI,decoys,onDeathblow,spawns:ARCHER_SPAWNS,charMaterial,createDeath,DEATH_LAND});
   // online play (src/online.js): our pose goes out, the other players come in as avatars
   myWho=who;myBones=[];obj.traverse(o=>{if(o.isBone)myBones.push(o);});
-  online=createOnline({scene,cam,makeAvatar,shuriken,labels:document.getElementById('ptags'),statusEl:document.getElementById('net'),combat,onDuel,
+  online=createOnline({scene,cam,makeAvatar,shuriken,labels:document.getElementById('ptags'),statusEl:document.getElementById('net'),combat,onDuel,rooms,
     onDuelHit:(amt,big,dir,src)=>{if(duelQ.length<16)duelQ.push([amt,big,dir,src]);}, // applied one by one as i-frames allow (duelPump), so a pause or a burst doesn't swallow them
     local:()=>({who:myWho,name:myName(),zone,pos:pl.position,body,hips,bones:myBones,katana})});}
 // Another player's character: loaded and dressed exactly like our own (same file -> same bone
@@ -1470,8 +1471,9 @@ function chooseCharacter(){
   el.classList.add('show');
   return new Promise(res=>{
     const pick=k=>{i=k;mark();const who=cards[i].dataset.char;ls.set('mgChar',who);
-      removeEventListener('keydown',key,true);el.classList.remove('show');el.classList.add('gone');res(who);};
+      removeEventListener('keydown',key,true);{const r=document.getElementById('room');if(r){r.classList.add('float');document.body.appendChild(r);}}el.classList.remove('show');el.classList.add('gone');res(who);};
     const key=e=>{
+      if(e.target&&e.target.closest&&e.target.closest('#room'))return; // the friends room panel has its own keys
       if(e.target&&e.target.tagName==='INPUT'&&e.code!=='Enter')return; // typing a name
       if(e.code==='ArrowLeft'||e.code==='KeyA'){i=(i+cards.length-1)%cards.length;mark();}
       else if(e.code==='ArrowRight'||e.code==='KeyD'){i=(i+1)%cards.length;mark();}
@@ -1482,6 +1484,34 @@ function chooseCharacter(){
     cards.forEach((c,k)=>{c.addEventListener('mouseenter',()=>{i=k;mark();});c.addEventListener('click',e=>{e.stopPropagation();pick(k);});});
   });
 }
+// Play with friends (src/rooms.js): one #room panel, on the select screen first, then under the #net pill.
+const rooms=createRooms();
+{const el=document.getElementById('room'),$=q=>el.querySelector(q),net=document.getElementById('net');
+  if(!rooms.ok)el.remove();
+  else{
+    net.classList.add('btn');
+    const MSG={broker:'Cannot reach the meeting server, trying again…',nohost:'No one is in that room yet. Waiting for the host…',lost:'Lost the host, reconnecting…',blocked:'Your networks block a direct connection. Try the same Wi-Fi or another network.',full:'That room is full.'};
+    const draw=()=>{const s=rooms.state,off=s==='off';el.dataset.s=s;$('.out').hidden=!off;$('.in').hidden=off;
+      $('.code').textContent=rooms.code;$('.say').textContent=MSG[rooms.msg]||(off?'':s==='joining'?(rooms.role==='host'?'Opening the room…':'Joining…'):rooms.role==='host'?'Send the link or the code to your friends. Keep this page open.':'You are in.');};
+    rooms.onChange(draw);
+    const join=()=>{if(!rooms.join($('input').value))$('.say').textContent='The code has 5 letters.';};
+    $('.make').addEventListener('click',()=>rooms.host());$('.join').addEventListener('click',join);$('.leave').addEventListener('click',()=>rooms.leave());
+    $('.copy').addEventListener('click',async()=>{const b=$('.copy');try{await navigator.clipboard.writeText(rooms.link);b.textContent='Copied';}catch{prompt('Invite link',rooms.link);}setTimeout(()=>b.textContent='Copy invite link',1600);});
+    for(const ev of ['keydown','keyup'])el.addEventListener(ev,e=>{if(e.code==='Escape')el.classList.remove('open');if(ev==='keydown'&&e.code==='Enter'&&e.target.tagName==='INPUT')join();e.stopPropagation();});
+    for(const ev of ['pointerdown','mousedown'])for(const x of [el,net])x.addEventListener(ev,e=>e.stopPropagation());
+    net.addEventListener('click',()=>{el.classList.toggle('open');roomList(true);if(document.exitPointerLock)document.exitPointerLock();});
+    rooms.resume();draw();}}
+// who is here and where; "Go" = travel to a friend's area (their seals are not ours, so this is the way to meet)
+let roomT=0,roomSig='';
+function roomList(now){const el=document.getElementById('room');if(!el||!online||!el.classList.contains('open'))return;
+  if(!now&&performance.now()-roomT<500)return;roomT=performance.now();
+  const ps=[...online.peers.values()].filter(P=>P.state).map(P=>[String(P.state.name||'Player').slice(0,16),Object.prototype.hasOwnProperty.call(AREAS,P.state.zone)?P.state.zone:'']);
+  const sig=JSON.stringify([zone,ps]);if(sig===roomSig)return;roomSig=sig;
+  const ul=el.querySelector('.who');ul.textContent='';
+  for(const [n,z] of ps){const li=document.createElement('div'),s=document.createElement('span');s.textContent=n+' · '+(z===zone?'here':z?AREAS[z].replace(/<small>.*?<\/small>/,''):'…');li.appendChild(s);
+    if(z&&z!==zone){const b=document.createElement('button');b.textContent='Go';b.addEventListener('click',()=>goTo(z));li.appendChild(b);}ul.appendChild(li);}}
+function goTo(z){if(!mixer||pDead>=0||travelT>=0||intro||hy||isPaused()||online&&online.duel.st||document.body.classList.contains('bossfight'))return;
+  document.getElementById('room').classList.remove('open');travel(z,z==='plateau'?'plateau-start':z);}
 // "Change character" (the ⇄ button): back to the select screen
 document.getElementById('swap')?.addEventListener('click',e=>{e.stopPropagation();location.reload();});
 {const ld=document.getElementById('loading');
@@ -2881,7 +2911,7 @@ function frame(now){
   if(tutFoes&&(tut.lesson===2||tut.lesson===3)&&pDead<0)tutFoes.alarm(e=>e.F0.tutor&&e.state==='idle'&&Math.hypot(e.pos.x-pl.position.x,e.pos.z-pl.position.z)<9,1);
   tut.update(rdt,pl.position,zone==='plateau'&&pDead<0&&!intro&&!isPaused()&&travelT<0);
   if(clones){clones.record(t);clones.update(dt,face);} // Ninja Clone: his final pose this frame -> history
-  if(online){online.update(rdt);duelPump();drawDuel();} // our final pose out, the other players in
+  if(online){online.update(rdt);roomList();duelPump();drawDuel();} // our final pose out, the other players in
   // walking through a gate's portal: island gate B -> shrine, shrine arrival torii -> island
   if(travelT<0&&pDead<0){const p=pl.position;
     if(zone==='plateau'&&!gateSealed&&pz0>GATE_B.z&&p.z<=GATE_B.z&&Math.abs(p.x)<GATE_B.half)travel('shrine');

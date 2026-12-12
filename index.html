@@ -182,6 +182,20 @@ body.cine #hud,body.cine .sk,body.cine #php{opacity:0;transition:opacity .3s}
 #net{position:fixed;right:calc(178px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:5px 12px;border-radius:14px;
   background:#140e0a99;color:#b9ab93;font:13px Georgia,serif;pointer-events:none}
 #net.on::before{content:'';display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#6fcf7a;box-shadow:0 0 6px #6fcf7a}
+#net.btn{pointer-events:auto;cursor:pointer}#net.btn:hover{color:#f2e8d4}
+/* friends room panel (src/rooms.js): on the select screen, then a popover under #net */
+#room{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 20px;border-radius:10px;border:1px solid #f2e8d433;background:#140e0acc;color:#cdbfa6;font:14px Georgia,serif}
+#room b{font-weight:normal;color:#e8c27a;letter-spacing:.06em}
+#room .out,#room .in,#room .who div{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}#room [hidden]{display:none}
+#room button{padding:7px 14px;border-radius:8px;border:1px solid #e8c27a88;background:#2a201a;color:#f2e8d4;font:14px Georgia,serif;cursor:pointer}
+#room button:hover{border-color:#e8c27a}
+#room input{width:92px;padding:7px 10px;border-radius:8px;border:1px solid #f2e8d455;background:#140e0a;color:#f2e8d4;font:16px Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+#room input::placeholder{color:#b9ab9388}
+#room .code{color:#f2e8d4;font-size:22px;letter-spacing:.18em;user-select:all}
+#room .say{font-size:13px;color:#b9ab93}#room .say:empty,#room .who:empty{display:none}
+#room .who{width:100%}#room .who div{justify-content:space-between;padding:3px 0}
+#room.float{display:none;position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(120px + env(safe-area-inset-top,0px));z-index:6;max-width:min(340px,86vw)}
+#room.float.open{display:flex}body.photo #room{display:none!important}
 #ptags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 .ptag{position:absolute;left:0;top:0;padding:2px 9px;border-radius:10px;background:#140e0aaa;color:#f2e8d4;font:13px Georgia,serif;white-space:nowrap}
 /* touch screens (main.js adds body.touch): stick where the left thumb lands, attack/jump
@@ -364,6 +378,10 @@ body.bossfight #hyakki{top:96px}
       <small>A spirit-binder who fights with paper. Click to throw talismans that seek their mark and stick. 1 Bakuhatsu (every stuck talisman bursts), 2 Kekkai (a barrier that slows foes), 3 Shikigami (paper cranes that strike). <i>Passive: dodges 20% of enemy attacks.</i></small></button>
   </div>
   <label>Your name <input id="pname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="shown to other players"></label>
+  <div id="room"><b>友 Play with friends</b>
+    <div class="out"><button class="make">Create a room</button><span>or</span><input maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="join">Join</button></div>
+    <div class="in" hidden>Room <span class="code"></span><button class="copy">Copy invite link</button><button class="leave">Leave</button></div>
+    <div class="who"></div><div class="say" role="status"></div></div>
   <p>Click a character · or ← → and Enter</p>
 </div>
 <div id="loading">Loading…</div>
