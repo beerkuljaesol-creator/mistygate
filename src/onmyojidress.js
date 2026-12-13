@@ -14,7 +14,7 @@ import * as THREE from 'three';
 const MAT={white:[0xe6e9f6,.82,.55],shade:[0xb4bbd6,.9,.4],red:[0xd6342c,.75,.5],hakama:[0x7f6192,.85,.3],fold:[0x6a4f76,.9,.25],
   line:[0x3a3548,.9,.3],hat:[0x1d1d21,.34,.9],emblem:[0x0c0c0e,.28,1],shoe:[0x121214,.3,.9],skin:[0xffe0cc,.62,.35],
   face:[0xfff0e2,.62,.35],hair:[0x171c30,.38,.9],gold:[0xe3b04b,.45,.7],paper:[0xdfeaea,.7,.5]};
-export const CLOTH={g:9.8,damp:.965,iter:7,step:1/60,shear:.10,bend:.10,carry:.82,back:1.6,out:.5, // back/out: where a sleeve drifts when its arm hangs straight down; carry: share of his own movement the cloth gets for free (else it bunches up at a run)
+export const CLOTH={g:9.8,damp:.965,iter:7,step:1/60,shear:.10,bend:.10,carry:.82,wind:7,back:1.6,out:.5, // back/out: where a sleeve drifts when its arm hangs straight down; carry: share of his own movement the cloth gets for free (else it bunches up at a run)
   trunk:[.172,.118],thigh:.116,shin:.132,reset:1.2}; // trunk half width/depth and leg radii in model metres (before fitHeight)
 
 // halfway to linear, like charMaterial's colours (full conversion came out too dark and blue under this lighting)
@@ -50,7 +50,7 @@ function makeCloth(patches,bone,S,o={}){
       if(r+1<rows&&c+1<cols){add(i,i+cols+1,CLOTH.shear);add(i+1,i+cols,CLOTH.shear);}
       if(r+2<rows)add(i,i+2*cols,CLOTH.bend);if(c+2<cols&&r)add(i,i+2,CLOTH.bend);}
     return L;};
-  for(const P of patches){P.links=links(P);P.old=P.p.map(v=>v.clone());P.n=P.p.map(()=>new THREE.Vector3());P.sleeve=P.name.startsWith('sl');P.side=P.name==='slL'?1:-1;}
+  for(const P of patches){P.links=links(P);P.old=P.p.map(v=>v.clone());P.n=P.p.map(()=>new THREE.Vector3());P.sleeve=P.name.startsWith('sl');P.side=P.name==='slL'?1:-1;P.free=P.name==='rb';}
   const w=(n,o)=>o.setFromMatrixPosition(bone(n).matrixWorld);
   const prev=new THREE.Vector3(),move=new THREE.Vector3();
   const C={hips:new THREE.Vector3(),neck:new THREE.Vector3(),legs:[0,1].map(()=>[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),legH:[0,1].map(()=>[{},{},{}]),up:new THREE.Vector3(),len:1,floor:-1e9};
@@ -72,6 +72,8 @@ function makeCloth(patches,bone,S,o={}){
     const R=(thigh+(shin-thigh)*Math.max(0,Math.min(1,-h/(.5*S))))*S,lim=(lB.f+(lA.f-lB.f)*t)*sg+R;
     if(f*sg<lim)p.addScaledVector(_f,(lim-f*sg)*sg);if(p.y<C.floor)p.y=C.floor;}
   function collide(P,p){
+    if(P.free){ // a ribbon on the hat: only kept behind his back and off the ground
+      _v.subVectors(p,C.hips);const f=_v.dot(_f),lim=-.20*S;if(f>lim)p.addScaledVector(_f,lim-f);if(p.y<C.floor)p.y=C.floor;return;}
     if(!P.sleeve)return skirt(P,p);
     const g=1.12;
     _v.subVectors(p,C.hips);const h=_v.dot(C.up);
@@ -87,6 +89,7 @@ function makeCloth(patches,bone,S,o={}){
     for(let i=P.cols;i<n;i++){const p=P.p[i],o=P.old[i],x=p.x,y=p.y,z=p.z;
       p.x+=(x-o.x)*CLOTH.damp;p.y+=(y-o.y)*CLOTH.damp-CLOTH.g*g;p.z+=(z-o.z)*CLOTH.damp;o.set(x,y,z);
       if(P.sleeve)p.addScaledVector(_f,-CLOTH.back*g).addScaledVector(_r,CLOTH.out*P.side*g);
+      if(P.free)p.addScaledVector(_f,-CLOTH.wind*(.55+.45*gust)*g).addScaledVector(_r,2.2*Math.sin(t*2.6+i*.5)*g);
       p.addScaledVector(_f,-(.5*gust*Math.sin(t*2.1+i*.7))*g);}
     for(let k=0;k<CLOTH.iter;k++){
       for(const[a,b,L,s]of P.links){const A=P.p[a],Z=P.p[b];_v.subVectors(Z,A);const d=_v.length();if(d<1e-6)continue;
@@ -169,4 +172,19 @@ const YUMITORI={cloth:{thigh:.125,shin:.085},mat(k){
     envMapIntensity:1.1,side:THREE.DoubleSide,skinning:true});m.color.setScalar(1.3); // the painted colours are sRGB: lifted to sit with the other characters' half-linear ones
   m.name='yumitori_body';return m;}};
 export const dressYumitori=(obj,glb)=>dressModel(obj,glb,YUMITORI);
-export const DRESS={onmyoji:dressOnmyoji,skull:dressYumitori}; // CHARS.*.dress
+// The Yumitori's samurai-archer look (the user's character sheet): public/models/SamuraiArcher.glb, modelled and painted by
+// blender/make_samurai_archer.py over Ch24's skeleton. Cloth: the apron (fr) and the hat's ribbon (rb, streams behind him).
+// The glb also holds his recurve bow and arrow (static meshes SA_Bow / SA_Arrow): samuraiGear() for yumi.js.
+let saTex=null;
+const saMat=skinning=>{
+  if(!saTex){const l=n=>{const t=new THREE.TextureLoader().load('textures/samurai_archer/'+n+'.jpg');t.flipY=false;t.anisotropy=4;return t;};saTex={c:l('color'),n:l('normal'),o:l('orm')};}
+  const m=new THREE.MeshStandardMaterial({map:saTex.c,normalMap:saTex.n,normalScale:new THREE.Vector2(1,-1),roughnessMap:saTex.o,metalnessMap:saTex.o,roughness:1,metalness:.75,
+    envMapIntensity:1.1,side:THREE.DoubleSide,skinning});m.color.setScalar(1.3);m.name='samurai_body';return m;};
+const SAMURAI={cloth:{thigh:.165,shin:.16},mat(k){
+  if(k==='eye'){const e=new THREE.MeshStandardMaterial({color:0x200202,emissive:0xff0a04,emissiveIntensity:1.8,roughness:.4,skinning:true});e.name='samurai_eye';return e;}
+  return saMat(true);}};
+export const dressSamuraiArcher=(obj,glb)=>dressModel(obj,glb,SAMURAI);
+export function samuraiGear(glb){ // string nocks at +top / bot along the bow, `bend` behind the grip
+  const g={};glb.traverse(o=>{if(o.isMesh&&/^SA_(Bow|Arrow)/.test(o.name))g[o.name.slice(3).toLowerCase()]=o.geometry;});
+  return g.bow&&g.arrow?{...g,mat:saMat(false),top:.76,bot:-.646,bend:.160}:null;}
+export const DRESS={onmyoji:dressOnmyoji,skull:dressYumitori,samurai:dressSamuraiArcher}; // CHARS.*.dress

@@ -37,7 +37,7 @@ import { createEmaki, PAGES } from './emaki.js';
 import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
 import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
-import { DRESS, clothFrame } from './onmyojidress.js';
+import { DRESS, samuraiGear, clothFrame } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
 // Hosted as a Claude artifact, .fbx/.glb can't be served or shared (the share review only takes
@@ -469,9 +469,9 @@ const CHARS={
   // His look = the skull-faced hooded ninja (Yumitori.glb, onmyojidress.js, after the user's picture): the user had the
   // Shinobi's and the archer's bodies swapped. Its head is modelled level: no `posture`.
   shinobi:{file:'models/Ch24.fbx',body:'models/Yumitori.glb',dress:'skull',hat:false,weapon:'shuriken',walk:'animations/Shinobi_Walking.fbx',twirl:'animations/Butterfly_Twirl.fbx',passive:{dodge:.3}},
-  // 弓取り Yumitori (the archer): Ch24 as it is, the night-blue hooded ninja (the Shinobi's old body), a yumi (yumi.js),
-  // no sword. posture: that head is sculpted chin-up, level it
-  archer:{file:'models/Ch24.fbx',hat:false,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25},posture:{Neck:5,Head:9}},
+  // 弓取り Yumitori (the archer): Ch24's skeleton and clips under the samurai archer of the user's
+  // character sheet (SamuraiArcher.glb, onmyojidress.js), his own recurve bow and arrows (yumi.js), no sword
+  archer:{file:'models/Ch24.fbx',body:'models/SamuraiArcher.glb',dress:'samurai',hat:false,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25}},
   // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
   // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
   onmyoji:{file:'models/Onmyoji.fbx',body:'models/OnmyojiRobe.glb',hat:false,dress:'onmyoji',stand:true,weapon:'ofuda',passive:{dodge:.2}},
@@ -720,7 +720,7 @@ async function loadPlayer(who='wanderer'){
   const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
   charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
-  if(C.weapon==='bow'){yumi=createYumi({scene,noInk,combat,groundH,solids});
+  if(C.weapon==='bow'){yumi=createYumi({scene,noInk,combat,groundH,solids,gear:C.dress==='samurai'&&bodyGlb?samuraiGear(bodyGlb.scene):null});
     makeGrip();{const L=fistOf(body,'Left'),R=fistOf(body,'Right');if(L&&R)bowFist={L,R};}} // both fists closed: round the yumi, on the string
   if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});
     const cc=obj.animations.find(a=>a.name==='mixamo.com')||obj.animations[0]; // her cast: her own clip, not retargeted
@@ -755,7 +755,7 @@ async function makeAvatar(who){
   if(C.hat){let hd=null;obj.traverse(o=>{if(!hd&&o.isBone&&/Head$/.test(o.name))hd=o;});if(hd){obj.updateMatrixWorld(true);addHat(hd);}}
   if(C.weapon==='bow'){let lh=null;obj.traverse(o=>{if(!lh&&o.isBone&&/LeftHand$/.test(o.name))lh=o;});
     if(lh){obj.updateMatrixWorld(true);const pv=new THREE.Group(),s=new THREE.Vector3(),q=new THREE.Quaternion();const G=fistOf(obj,'Left');lh.getWorldScale(s);lh.getWorldQuaternion(q);
-      pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());if(G){pv.quaternion.copy(G.q);pv.position.copy(G.p);}pv.add(new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));lh.add(pv);}}
+      pv.scale.set(1/s.x,1/s.y,1/s.z);pv.quaternion.copy(q.invert());if(G){pv.quaternion.copy(G.q);pv.position.copy(G.p);}{const g=C.dress==='samurai'&&robeGlb?samuraiGear(robeGlb.scene):null;pv.add(g?new THREE.Mesh(g.bow,g.mat):new THREE.Mesh(bowGeometry(),new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35})));}lh.add(pv);}}
   const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
   charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);

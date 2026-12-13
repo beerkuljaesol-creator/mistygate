@@ -10,16 +10,18 @@ export const GRAV=2.2;const SPEED=44,LIFE=1.8,STICK=2.5;
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_d=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0),_Y=new THREE.Vector3(0,1,0),
   _x=new THREE.Vector3(),_u=new THREE.Vector3(),_m=new THREE.Matrix4(),_v=new THREE.Vector3(),_w=new THREE.Vector3();
 
-export function createYumi({scene,noInk,combat,groundH,solids,size=64}){
+export function createYumi({scene,noInk,combat,groundH,solids,size=64,gear=null}){ // gear: {bow,arrow (geometries), mat, top, bot, bend} = his own bow (samuraiGear), else the plain yumi
+  const D=gear||BOW;
   const lacquer=new THREE.MeshStandardMaterial({color:0x2a1410,roughness:.35,metalness:.1}),
     gripMat=new THREE.MeshStandardMaterial({color:0xd9cdb0,roughness:.9}),
-    arrowMat=new THREE.MeshStandardMaterial({color:0xcbb68e,roughness:.7,side:THREE.DoubleSide}),
-    redMat=new THREE.MeshStandardMaterial({color:0xc8362a,roughness:.6,side:THREE.DoubleSide});
-  const bow=new THREE.Group(),limb=new THREE.Mesh(bowGeometry(),lacquer),grip=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.13,8),gripMat);
-  limb.castShadow=true;bow.add(limb,grip);bow.visible=false;scene.add(bow);
+    arrowMat=gear?gear.mat:new THREE.MeshStandardMaterial({color:0xcbb68e,roughness:.7,side:THREE.DoubleSide}),
+    redMat=gear?gear.mat.clone():new THREE.MeshStandardMaterial({color:0xc8362a,roughness:.6,side:THREE.DoubleSide});
+  if(gear)redMat.color.set(0xff6a50);
+  const bow=new THREE.Group(),limb=new THREE.Mesh(gear?gear.bow:bowGeometry(),gear?gear.mat:lacquer),grip=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.13,8),gripMat);
+  grip.visible=!gear;limb.castShadow=true;bow.add(limb,grip);bow.visible=false;scene.add(bow);
   const sGeo=new THREE.BufferGeometry();sGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
   const string=new THREE.Line(sGeo,new THREE.LineBasicMaterial({color:0xe8dcc4}));string.frustumCulled=false;string.visible=false;scene.add(string);noInk.push(string);
-  const aGeo=arrowGeometry();
+  const aGeo=gear?gear.arrow:arrowGeometry();
   const nock=new THREE.Mesh(aGeo,arrowMat);nock.visible=false;scene.add(nock);
   // a faint white streak behind each flying arrow (FX: no ink outlines)
   const fx=new THREE.Group();scene.add(fx);noInk.push(fx);
@@ -73,8 +75,8 @@ export function createYumi({scene,noInk,combat,groundH,solids,size=64}){
       _u.copy(up||_up).addScaledVector(aim,-aim.dot(up||_up));if(_u.lengthSq()<1e-4)_u.set(0,0,1);_u.normalize();
       _x.crossVectors(_u,aim);_m.makeBasis(_x,_u,aim);bow.quaternion.setFromRotationMatrix(_m);bow.position.copy(L);bow.updateMatrixWorld(true);
       const P=sGeo.attributes.position;
-      _v.set(0,BOW.top,-BOW.bend);bow.localToWorld(_v);P.setXYZ(0,_v.x,_v.y,_v.z);
-      _w.set(0,BOW.bot,-BOW.bend);bow.localToWorld(_w);P.setXYZ(2,_w.x,_w.y,_w.z);
+      _v.set(0,D.top,-D.bend);bow.localToWorld(_v);P.setXYZ(0,_v.x,_v.y,_v.z);
+      _w.set(0,D.bot,-D.bend);bow.localToWorld(_w);P.setXYZ(2,_w.x,_w.y,_w.z);
       const mx=(_v.x+_w.x)/2,my=(_v.y+_w.y)/2,mz=(_v.z+_w.z)/2;
       P.setXYZ(1,mx+(R.x-mx)*k,my+(R.y-my)*k,mz+(R.z-mz)*k);P.needsUpdate=true;
       nock.visible=k>.05;if(nock.visible){_d.set(mx+(R.x-mx)*k,my+(R.y-my)*k,mz+(R.z-mz)*k);nock.position.copy(_d);
