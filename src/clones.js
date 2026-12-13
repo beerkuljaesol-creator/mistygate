@@ -18,6 +18,14 @@ export function createClones({scene,model,body,ok,groundH,combat}){
   const src=[];model.traverse(o=>{if(o.isBone)src.push(o);});
   const NB=src.length,hipsI=src.findIndex(b=>/Hips$/.test(b.name));
   const clones=[];
+  // A dressed body's cloth joints (onmyojidress.js) are not in the scene graph, so SkeletonUtils leaves holes for them:
+  // each clone wears the player's own live cloth, moved from his hips to the clone's.
+  const skels=[];model.traverse(o=>{if(o.isSkinnedMesh)skels.push(o.skeleton);});const _rel=new THREE.Matrix4();
+  function wearCloth(obj,hips){let k=0;obj.traverse(o=>{if(!o.isSkinnedMesh)return;const S=skels[k++],own=o.skeleton,miss=[];
+    S.bones.forEach((b,i)=>{if(!own.bones[i]){own.bones[i]=new THREE.Object3D();miss.push([own.bones[i],b]);}});
+    if(!miss.length)return;const up=own.update;
+    own.update=function(){_rel.copy(src[hipsI].matrixWorld).invert().premultiply(hips.matrixWorld);
+      for(const[j,b]of miss)j.matrixWorld.multiplyMatrices(_rel,b.matrixWorld);up.call(this);};});}
   for(let i=0;i<CLONE.count;i++){
     const obj=(SU.clone||SU.SkeletonUtils.clone)(model),bones=[],mats=[]; // r128 exports SkeletonUtils.clone
     obj.traverse(o=>{
@@ -33,6 +41,7 @@ export function createClones({scene,model,body,ok,groundH,combat}){
         o.material=Array.isArray(o.material)?o.material.map(conv):conv(o.material);
         o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false;}
     });
+    wearCloth(obj,bones[hipsI]);
     const root=new THREE.Group(),bod=new THREE.Group();bod.rotation.order='YXZ';
     root.add(bod);bod.add(obj);root.visible=false;scene.add(root);
     const find=re=>bones.find(b=>re.test(b.name));

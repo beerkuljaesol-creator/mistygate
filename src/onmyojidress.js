@@ -155,7 +155,7 @@ const ONMYOJI={noShadow:k=>k==='shade'||k==='line', // the robe's inner layer: i
     return mt;}};
 export const dressOnmyoji=(obj,glb)=>dressModel(obj,glb,ONMYOJI);
 
-// 弓取り: the Yumitori after the user's picture (skull-faced hooded ninja: red scarf, grey gi with black flame hems,
+// The skull-faced ninja (files named Yumitori: first made for the archer, worn by the Shinobi since the user swapped them), after the user's picture (red scarf, grey gi with black flame hems,
 // gold armour, back case). public/models/Yumitori.glb, modelled AND painted by blender/make_yumitori.py over Ch24's
 // skeleton: one atlas (textures/yumitori/color|normal|orm.jpg; orm = occlusion (already in the colour), roughness,
 // metalness), one mesh + the glowing eyes. Cloth: the belt's two tails (ta, tb), kept behind his legs.
@@ -169,4 +169,4 @@ const YUMITORI={cloth:{thigh:.125,shin:.085},mat(k){
     envMapIntensity:1.1,side:THREE.DoubleSide,skinning:true});m.color.setScalar(1.3); // the painted colours are sRGB: lifted to sit with the other characters' half-linear ones
   m.name='yumitori_body';return m;}};
 export const dressYumitori=(obj,glb)=>dressModel(obj,glb,YUMITORI);
-export const DRESS={onmyoji:dressOnmyoji,archer:dressYumitori}; // CHARS.*.dress
+export const DRESS={onmyoji:dressOnmyoji,skull:dressYumitori}; // CHARS.*.dress

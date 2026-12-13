@@ -466,14 +466,12 @@ const CHARS={
   wanderer:{file:'models/Ch24.fbx',hat:false,head:'models/WandererHead.glb',walk:'animations/Shinobi_Walking.fbx',passive:{parry:.3}},
   // Mixamo Ch24, hooded ninja. weapon 'shuriken': no katana and no skills, a click throws
   // walk: his own Mixamo walk, made on Ch24 itself (not retargeted; see nativeClip in loadPlayer)
-  // His own hooded-ninja look (the user asked for it back). Optional `body`: a static model skinned onto
-  // Ch24's skeleton instead (shinobi.js; 'models/ShinobiSamurai.glb' = the armoured samurai), which binds
-  // the head level, so drop `posture` with it.
-  shinobi:{file:'models/Ch24.fbx',hat:false,weapon:'shuriken',walk:'animations/Shinobi_Walking.fbx',twirl:'animations/Butterfly_Twirl.fbx',passive:{dodge:.3},
-    posture:{Neck:5,Head:9}},  // his head is sculpted chin-up: level it
-  // 弓取り Yumitori (the archer): Ch24's skeleton and clips under his own body (Yumitori.glb, onmyojidress.js: a skull-faced
-  // hooded ninja after the user's picture), a yumi (yumi.js), no sword. His head is modelled level: no `posture`
-  archer:{file:'models/Ch24.fbx',body:'models/Yumitori.glb',dress:'archer',hat:false,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25}},
+  // His look = the skull-faced hooded ninja (Yumitori.glb, onmyojidress.js, after the user's picture): the user had the
+  // Shinobi's and the archer's bodies swapped. Its head is modelled level: no `posture`.
+  shinobi:{file:'models/Ch24.fbx',body:'models/Yumitori.glb',dress:'skull',hat:false,weapon:'shuriken',walk:'animations/Shinobi_Walking.fbx',twirl:'animations/Butterfly_Twirl.fbx',passive:{dodge:.3}},
+  // 弓取り Yumitori (the archer): Ch24 as it is, the night-blue hooded ninja (the Shinobi's old body), a yumi (yumi.js),
+  // no sword. posture: that head is sculpted chin-up, level it
+  archer:{file:'models/Ch24.fbx',hat:false,weapon:'bow',walk:'animations/Shinobi_Walking.fbx',passive:{dodge:.25},posture:{Neck:5,Head:9}},
   // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
   // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
   onmyoji:{file:'models/Onmyoji.fbx',body:'models/OnmyojiRobe.glb',hat:false,dress:'onmyoji',stand:true,weapon:'ofuda',passive:{dodge:.2}},
