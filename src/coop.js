@@ -4,7 +4,7 @@
 // fixed host: whoever is in the area first leads; if they leave, pause, freeze (no packet for `stale` s) or
 // drop out, the next one takes over from the bodies as they stand. Two leaders at once (two worlds that just
 // met, a hiccup): the higher `term` keeps it, then the longer reign, then the lower id.
-//   x = {cy (輪廻 cycle), z (area), al (alive), aw (paused), kf (Kekkai field), L: {t:term, a:seconds led, ...snapshot}|0,
+//   x = {cy (輪廻 cycle), z (area), al (alive), aw (paused), kf (Kekkai field), kp (Kage-nui pins), L: {t:term, a:seconds led, ...snapshot}|0,
 //        k: {area: bit mask of the slain, arc: archers}, q: [[n, type, area, ...], ...]}
 // q = messages, repeated for `keep` s because the channel drops packets; each receiver takes every n once.
 //   to the leader: h hit, p parried, a posture, b bell      from the leader: H blow on a player, x effect, s sound, d deathblow
@@ -17,7 +17,7 @@ import * as THREE from 'three';
 export const COOP={stale:1.5,vacant:.4,keep:.7,maxQ:60,bossHp:.5,maxHit:400,maxBlow:150};
 const num=(x,d=0)=>Number.isFinite(x)?x:d;
 
-// zones: {area: ()=>its createEnemies set or null}; me(): {zone, alive, away, kf:[x,z]|0}
+// zones: {area: ()=>its createEnemies set or null}; me(): {zone, alive, away, kf:[x,z]|0, kp:[[x,z,share]]|0}
 export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,onSlain,onDeathblow,onGift,onTogether}){
   let cur='',leads=false,term=1,since=0,vacant=0,clash=0,mates=[],proxies=[],leader=null,alone=true,n=Date.now(),arc=null,remoteHit=false,met=false;
   const q=[],slain={},gifted={},_d=new THREE.Vector3();
@@ -37,7 +37,7 @@ export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,o
     const set=zones[cur]&&zones[cur](),k={};
     for(const z in zones){const s=zones[z]();const m=(slain[z]||0)|(s?s.deadMask():0);if(m)k[z]=m;}
     if(arc){const m=(slain.arc||0)|arcMask();if(m)k.arc=m;}
-    return{cy:cycle,z:M.zone,al:M.alive?1:0,aw:M.away?1:0,kf:M.kf||0,k,q:q.slice(),
+    return{cy:cycle,z:M.zone,al:M.alive?1:0,aw:M.away?1:0,kf:M.kf||0,kp:M.kp||0,k,q:q.slice(),
       L:leads&&set&&cur===M.zone?{t:term,a:Math.round((now-since)/100)/10,...(mates.length?set.snapshot():{})}:0};}
   const arcMask=()=>arc.list.reduce((m,a,i)=>a.alive()?m:m|1<<i,0);
   const claim=P=>P.co.x.L&&typeof P.co.x.L==='object'&&P.co.x.z===cur?P.co.x.L:null;
@@ -119,7 +119,8 @@ export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,o
     busy(){const s=zones[cur]&&zones[cur]();return !!s&&(s.follow||s.held);},
     get shared(){return mates.length>0;},get leads(){return leads;},get mates(){return mates;},get leader(){return leader;},get term(){return term;},
     // friends' Kekkai fields slow the foes we lead
-    slowAt(x,z){let k=1;if(leads)for(const P of mates){const f=P.co.x.kf;if(Array.isArray(f)&&Math.hypot(x-num(f[0],1e9),z-num(f[1],1e9))<kekkai.r)k=kekkai.slow;}return k;},
+    slowAt(x,z){let k=1;if(leads)for(const P of mates){const f=P.co.x.kf;if(Array.isArray(f)&&Math.hypot(x-num(f[0],1e9),z-num(f[1],1e9))<kekkai.r)k=Math.min(k,kekkai.slow);
+      if(Array.isArray(P.co.x.kp))for(const q of P.co.x.kp.slice(0,6))if(Array.isArray(q)&&Math.hypot(x-num(q[0],1e9),z-num(q[1],1e9))<.7)k=Math.min(k,Math.max(.1,Math.min(1,num(q[2],1))));}return k;},
     // the shadow archers stay each player's own shooters, but share their wounds and deaths
     archers(a){arc=a;a.list.forEach((o,i)=>{const own=o.hurt;o.hurt=function(amt,p,dir,big,att){const was=this.alive();own.call(this,amt,p,dir,big,att);
       if(!remoteHit&&was&&this.zone===cur)send('r',cur,i,Math.round(amt),big?1:0,Math.round(dir.x*100)/100,Math.round(dir.z*100)/100);};});}};

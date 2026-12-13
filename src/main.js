@@ -37,6 +37,7 @@ import { createEmaki, PAGES } from './emaki.js';
 import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
 import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
+import { createKageNui } from './kagenui.js';
 import { DRESS, samuraiGear, clothFrame } from './onmyojidress.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
@@ -495,13 +496,14 @@ async function loadPlayer(who='wanderer'){
     if(b3){b3.title='Kawarimi (3)';b3.innerHTML='替<b>3</b><small>Kawarimi</small>';}
     const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click throw shuriken (click fast to keep throwing) · 1 Shuriken Tornado · 2 Ninja Clone · 3 Kawarimi');
     const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='手<small>Throw</small>';}
-  if(C.weapon==='bow'){ // 1 Rain of Arrows, 2 Kabura-ya, no skill 3
+  if(C.weapon==='bow'){ // 1 Rain of Arrows, 2 Kabura-ya, 3 Kage-nui
     const b1=document.getElementById('sk1');SKILLS.thrust.el=null;SKILLS.rain.el=b1;
     if(b1){b1.title='Rain of Arrows (1)';b1.innerHTML='雨<b>1</b><small>Rain of Arrows</small>';}
     const b2=document.getElementById('sk2');SKILLS.spike.el=null;SKILLS.kabura.el=b2;
     if(b2){b2.title='Kabura-ya, whistling arrow (2)';b2.innerHTML='鏑<b>2</b><small>Kabura-ya</small>';}
-    const b3=document.getElementById('sk3');SKILLS.iai.el=null;if(b3)b3.style.display='none';
-    const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'hold click to draw, release to loose (full draw pierces) · 1 Rain of Arrows · 2 Kabura-ya');
+    const b3=document.getElementById('sk3');SKILLS.iai.el=null;SKILLS.nui.el=b3;
+    if(b3){b3.title='Kage-nui, shadow stitch: leap back and pin their shadows (3)';b3.innerHTML='縫<b>3</b><small>Kage-nui</small>';}
+    const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'hold click to draw, release to loose (full draw pierces) · 1 Rain of Arrows · 2 Kabura-ya · 3 Kage-nui');
     const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='射<small>Shoot</small>';}
   if(C.weapon==='ofuda'){ // 1 Bakuhatsu, 2 Kekkai, 3 Shikigami
     const b1=document.getElementById('sk1');SKILLS.thrust.el=null;SKILLS.baku.el=b1;
@@ -720,7 +722,7 @@ async function loadPlayer(who='wanderer'){
   const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
   charify(obj,{rough:.6},m=>/^wanderer(Shirt|Pants)$/.test(m.name)?{rough:.88,envI:.5,detailN:['cloth',36,.55]}
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
-  if(C.weapon==='bow'){yumi=createYumi({scene,noInk,combat,groundH,solids,gear:C.dress==='samurai'&&bodyGlb?samuraiGear(bodyGlb.scene):null});
+  if(C.weapon==='bow'){yumi=createYumi({scene,noInk,combat,groundH,solids,gear:C.dress==='samurai'&&bodyGlb?samuraiGear(bodyGlb.scene):null});nuiFx=createKageNui({scene,noInk,groundH,arrow:yumi.nock.geometry,mat:yumi.nock.material});
     makeGrip();{const L=fistOf(body,'Left'),R=fistOf(body,'Right');if(L&&R)bowFist={L,R};}} // both fists closed: round the yumi, on the string
   if(C.weapon==='ofuda'){omy=createOnmyoji({scene,noInk,combat,groundH,solids});
     const cc=obj.animations.find(a=>a.name==='mixamo.com')||obj.animations[0]; // her cast: her own clip, not retargeted
@@ -1589,7 +1591,7 @@ function animate(moving,dt,run){
   if(head)head.quaternion.multiply(_q.setFromAxisAngle(_Y,lkA));
   if(!torsoRest&&chest&&mv<.01&&!jump&&slashT<0&&skillT<0)captureTorsoRest();
   parryBody();updateCarry(kw,jw);skillWrist(kw);updateIai();
-  updateToin(dt);updateThrow(dt);updateSeal(dt);poseBow(dt);
+  updateToin(dt);updateThrow(dt);updateSeal(dt);poseNui();poseBow(dt);
   if(skillT>=0&&skill===SKILLS.baku&&!skill.done&&skillT*skill.rate>=skill.rel&&pDead<0){skill.done=true;bakuRelease();}
   if(skillT>=0&&skill===SKILLS.tornado&&pDead<0)updateTornado(dt);
   else inkTornado.update(dt,null,0);
@@ -1775,11 +1777,11 @@ const combat=createCombat({scene,noInk,cam,groundH,solids,
 function onSlain(t){if(t&&t.F0&&t.F0.fake)return; // Shadow Split copies pay nothing
     emaki.kill(t);
     kiAdd(KI.kill);if(cursed('hunger')&&pDead<0&&php<PHP){const a=Math.min(8,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}if(t&&t.F&&t.F.elite&&!(hy&&hy.foes.includes(t)))eliteSlain(t); /* 百鬼夜行 elites pay no bounty */if(scrolls.has('turtle')&&pDead<0&&php<PHP){const a=Math.min(SCROLL_FX.heal,PHP-php);php+=a;combat.number(pl.position.clone().setY(pl.position.y+2.1),'+'+Math.round(a),'heal');}}
-setSlowField((x,z)=>Math.min(omy?omy.slowAt(x,z):1,coop.slowAt(x,z))); // 結界 Kekkai: our own, or a friend's
+setSlowField((x,z,e)=>Math.min(omy?omy.slowAt(x,z):1,nuiFx?nuiFx.slowAt(x,z,e):1,coop.slowAt(x,z))); // 結界 Kekkai, 影縫い pins: our own, or a friend's
 // 共闘 co-op (coop.js): friends in a room fight the same foes
 const coop=createCoop({cycle:RINNE.cycle,online:()=>online,kekkai:KEKKAI,
   zones:{plateau:()=>enemies,shrine:()=>shrineFoes,grove:()=>groveFoes,takidera:()=>takiFoes,raiden:()=>raiFoes,lake:()=>lakeFoes,yomi:()=>yomiFoes},
-  me:()=>({zone,alive:pDead<0&&travelT<0&&!intro,away:isPaused(),kf:omy?omy.fieldAt:0}),
+  me:()=>({zone,alive:pDead<0&&travelT<0&&!intro,away:isPaused(),kf:omy?omy.fieldAt:0,kp:nuiFx?nuiFx.list():0}),
   onHurt:(amt,dir,src)=>{if(!isPaused()&&travelT<0)playerAPI.hurt(amt,pl.position.clone().setY(pl.position.y+1.15),dir,src);},
   onSlain,onDeathblow:(e,k,d)=>onDeathblow(e,k,d),
   onGift:(e,z)=>{const id=scrollOf(e);if(id)scrolls.drop(id,e.pos.x,e.pos.z,z);}, // a boss slain while we were elsewhere: its scroll waits there
@@ -1933,13 +1935,18 @@ function updateSeal(dt){
 // Skill 1 矢の雨 Rain of Arrows (`SKILLS.rain`): an arrow shot skyward, then RAIN.n arrows fall in a gold circle on
 // the target spot, one attack per RAIN.wave s. Skill 2 鏑矢 Kabura-ya (`SKILLS.kabura`): a quick whistling red
 // arrow; where it hits, a shriek: every foe within KABURA.r takes posture and is caught out (parried()).
+// Skill 3 影縫い Kage-nui (`SKILLS.nui`): he leaps back NUI.dist m (safe in the air) and at the top looses up to three
+// arrows at once, at his mark and the foes nearest it; a foe hit has its shadow stitched to the ground (kagenui.js):
+// NUI.pin = [seconds, share of time it keeps] for a shade / an elite / a boss (a blow already telegraphed still lands).
 // Ougi 天弓 (startOugi bow branch): one red arrow from the sky to each foe within OUGI.bowR, OUGI.bowGap apart.
 const _bqi=new THREE.Quaternion(),_bAt=new THREE.Vector3();
 const BOWC={tip:.35,min:.32,full:1.05,slow:.5,rec:.28,dmg:[11,15],fullDmg:[30,38],range:30,
   L:[.12,1.42,.6],Lup:[.1,1.85,.42],R0:[.06,1.4,.5],R1:[-.08,1.56,.02],poleL:[.7,-.6,-.1],poleR:[-.9,.2,-.6]};
 const ARAIN={cd:10,up:.35,fall:.75,dur:1.3,n:30,r:3.4,wave:.26,dmg:[8,11],h:14},
-  KABURA={cd:7,draw:.42,dmg:[22,28],r:6,pst:30};
+  KABURA={cd:7,draw:.42,dmg:[22,28],r:6,pst:30},
+  NUI={cd:9,dur:.62,rel:.30,dist:4.6,h:1.05,inv:.6,dmg:[16,21],n:3,range:20,near:8,cone:1.0,fan:.2,pin:{shade:[3.2,.1],elite:[2.6,.25],boss:[2.2,.5]}};
 let yumi=null,bowT=-1,bowRec=0,bowW=0,bowK=0,bowFull=false,atkHeld=false,drawReq=false,bowTgt=null,bowUp=0;
+let nui=null,nuiFx=null;const _nA=new THREE.Vector3(),_nP=new THREE.Vector3(),_nT=new THREE.Vector3(); // nui: {t,dir,shot,tg}
 let arain=null,kabura=null,bowFist=null; // bowFist: {L,R} fistOf() both hands
 const _bU=new THREE.Vector3(),_bF=new THREE.Vector3(),_bC=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bQ2=new THREE.Quaternion(),_bM=new THREE.Matrix4(),_bUP=new THREE.Vector3(0,1,0);
 const _bL=new THREE.Vector3(),_bR=new THREE.Vector3(),_bA=new THREE.Vector3(),_bT=new THREE.Vector3();
@@ -1963,8 +1970,8 @@ function loose(){
   bowT=-1;bowRec=BOWC.rec;bowFull=false;}
 // logic (frame()): draw / charge / loose, facing
 function updateBow(dt){
-  if(!yumi)return;yumi.update(dt);if(dt<=0)return; // paused (photo / settings / emaki): no draw, no loose, no turning
-  if(drawReq&&bowT<0&&bowRec<=0&&!(arain&&!arain.shot)&&!kabura&&pDead<0&&rollT<0){bowT=0;bowFull=false;sfx.play('creak',{vol:.6});}
+  if(!yumi)return;yumi.update(dt);nuiFx.update(dt);if(dt<=0)return; // paused (photo / settings / emaki): no draw, no loose, no turning
+  if(drawReq&&bowT<0&&bowRec<=0&&!(arain&&!arain.shot)&&!kabura&&!nui&&pDead<0&&rollT<0){bowT=0;bowFull=false;sfx.play('creak',{vol:.6});}
   drawReq=false;
   if(bowRec>0)bowRec-=dt;
   if(bowT>=0){
@@ -1978,9 +1985,9 @@ function bowRange(){return throwTarget(BOWC.range);}
 // pose (animate(), after the mixer): IK both arms, then the bow from the hands
 function poseBow(dt){
   if(!yumi)return;
-  const drawing=bowT>=0||(arain&&arain.t<ARAIN.up+.15)||(kabura&&kabura.t<KABURA.draw+.1);
+  const drawing=bowT>=0||(arain&&arain.t<ARAIN.up+.15)||(kabura&&kabura.t<KABURA.draw+.1)||(nui&&nui.t<NUI.rel+.12);
   bowW+=((drawing?1:0)-bowW)*Math.min(1,dt*(drawing?14:7));
-  const want=bowT>=0?Math.min(1,bowT/.3):arain?Math.min(1,arain.t/ARAIN.up):kabura?Math.min(1,kabura.t/KABURA.draw):0;
+  const want=bowT>=0?Math.min(1,bowT/.3):arain?Math.min(1,arain.t/ARAIN.up):kabura?Math.min(1,kabura.t/KABURA.draw):nui&&!nui.shot?Math.min(1,nui.t/(NUI.rel*.8)):0;
   bowK+=(want-bowK)*Math.min(1,dt*(want>bowK?18:30));
   bowUp+=((arain&&arain.t<ARAIN.up+.15?1:0)-bowUp)*Math.min(1,dt*10);
   if(bowW>.01&&uArm&&lArm&&pDead<0){
@@ -2038,6 +2045,49 @@ function updateKabura(dt){
   if(kabura.t>=KABURA.draw){kabura=null;if(pDead>=0)return;bowOrigin(_bR);bowDir(_bR,_bA);
     sfx.play('twang',{pitch:.8});sfx.play('charge',{pitch:2.4,vol:.7,dur:.6}); // the whistle
     yumi.shoot(_bR.clone().addScaledVector(_bA,.3),_bA,combat.attack(KABURA.dmg,true),{speed:38,red:true,scale:1.2,onHit:kaburaShriek});}}
+// 影縫い Kage-nui
+SKILLS.nui={instant:true,cd:NUI.cd,el:null,cdLeft:0,
+  start(){bowT=-1;bowFull=false;const P=pl.position;bowTgt=nuiMark();
+    if(bowTgt&&!shiftLock)face=Math.atan2(bowTgt.pos.x-P.x,bowTgt.pos.z-P.z);
+    nui={t:0,x:-Math.sin(face),z:-Math.cos(face),shot:false,s:0};pInv=Math.max(pInv,NUI.inv);pKnock.set(0,0);
+    sfx.play('jump');combat.splash(P.x,P.z,.9,3);}};
+// away from the nearest threat, also one behind him (under shift lock: the crosshair's way)
+function nuiMark(){
+  if(shiftLock||lockT&&lockT.alive())return bowRange();let b=null,bd=NUI.near;
+  for(const t of combat.targets){if(!t.enemy||!t.alive()||Math.abs(t.pos.y-pl.position.y)>2.5)continue;const d=Math.hypot(t.pos.x-pl.position.x,t.pos.z-pl.position.z);if(d<bd){bd=d;b=t;}}
+  return b||bowRange();}
+function endNui(){if(!nui)return;nui=null;body.rotation.x=0;body.position.set(0,0,0);}
+// each frame after the body is turned: the leap back (eased), its arc, the shot at the top
+function updateNui(dt){
+  nui.t+=dt;const u=Math.min(1,nui.t/NUI.dur),s=1-(1-u)*(1-u);
+  step(nui.x*NUI.dist*(s-nui.s),nui.z*NUI.dist*(s-nui.s));nui.s=s;
+  body.position.y=NUI.h*4*u*(1-u);body.rotation.x=-.22*Math.sin(Math.PI*u);
+  if(!nui.shot&&nui.t>=NUI.rel){nui.shot=true;nuiShoot();}
+  if(u>=1){endNui();sfx.play('step');combat.splash(pl.position.x,pl.position.z,.8,3);}}
+function nuiShoot(){
+  bowOrigin(_bR);bowDir(_bR,_bA);const base=Math.atan2(_bA.x,_bA.z),att=combat.attack(NUI.dmg,true),P=pl.position,m=bowTgt&&bowTgt.alive()?bowTgt:null;
+  const L=m?[m]:[];
+  L.push(...combat.targets.filter(t=>t.enemy&&t!==m&&t.alive()&&Math.hypot(t.pos.x-P.x,t.pos.z-P.z)<NUI.range&&Math.abs(wrapA(Math.atan2(t.pos.x-P.x,t.pos.z-P.z)-base))<NUI.cone)
+    .sort((a,b)=>a.pos.distanceToSquared(m?m.pos:P)-b.pos.distanceToSquared(m?m.pos:P)).slice(0,NUI.n-L.length));
+  for(let i=0;i<NUI.n;i++){const t=L[i];
+    if(t){_nA.copy(t.pos);_nA.y+=t.h[0]+(t.h[1]-t.h[0])*.55;_nA.sub(_bR).normalize();}
+    else{const a=base+(m?[0,1,-1][i]:i-1)*NUI.fan;_nA.set(Math.sin(a),_bA.y,Math.cos(a)).normalize();} // nobody left for it: a fan
+    yumi.shoot(_nP.copy(_bR).addScaledVector(_nA,.3),_nA,att,{speed:52,grav:0,red:true,onHit:nuiPin});}
+  sfx.play('twang',{pitch:1.25});sfx.play('twang',{pitch:.95,delay:.04});shake=Math.max(shake,.07);}
+function nuiPin(t){
+  if(!t||!t.F||!t.alive()||t.duel)return; // the ground, a shadow archer, another player: only an arrow
+  const K=t.name?'boss':t.F.elite?'elite':'shade';nuiFx.pin(t,...NUI.pin[K]);
+  _nT.copy(t.pos);_nT.y+=t.h[1]+.25;combat.number(_nT,'影縫','parry');sfx.play('seal',{at:t.pos,vol:.6,pitch:1.5});}
+// his legs in the air: one knee drawn up, the other trailing (animate(), with the bow's pose)
+function poseNui(){
+  if(!nui||!hips||!LEGS.R.up||pDead>=0)return;const w=Math.sin(Math.PI*Math.min(1,nui.t/NUI.dur));if(w<=.01)return;
+  body.updateMatrixWorld(true);
+  _fwd.set(Math.sin(face),0,Math.cos(face));_side.set(Math.cos(face),0,-Math.sin(face));
+  for(const sd of['R','L']){const Lg=LEGS[sd],f=sd==='L';for(const b of[Lg.up,Lg.knee,Lg.foot])slashSaved.push([b,b.quaternion.clone()]);
+    Lg.foot.getWorldPosition(feet[sd].p);Lg.foot.getWorldQuaternion(feet[sd].q);
+    feet[sd].p.addScaledVector(_fwd,(f?.18:-.22)*w);feet[sd].p.y+=(f?.42:.20)*w;
+    Lg.knee.getWorldPosition(_fP);_fP.addScaledVector(_fwd,.6).addScaledVector(_side,f?.12:-.12);
+    ik2(Lg.up,Lg.knee,Lg.foot,feet[sd].p,_fP,ARM.leg,feet[sd].q,w);}}
 function kaburaShriek(t,p){
   sfx.play('bell',{at:p,pitch:2.2,vol:.8});shake=Math.max(shake,.12);sparks.flash(p);
   for(let i=0;i<10;i++){const a=i/10*Math.PI*2;combat.splash(p.x+Math.sin(a)*KABURA.r*.5,p.z+Math.cos(a)*KABURA.r*.5,.8,5);}
@@ -2212,7 +2262,7 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
     pKnock.set(kx/kl,kz/kl).multiplyScalar(3.2);
     sfx.play('hurt');combat.number(p,amt,'hurt');combat.splatter(p,new THREE.Vector3(kx/kl,0,kz/kl),9,.9);
     hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.15);
-    if(php<=0){pDead=0;omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
+    if(php<=0){pDead=0;omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;endNui();nuiFx&&nuiFx.reset();pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
       sfx.play('death');
       if(!hy)ast(zone).deaths++;mFight=null;if(zone==='raiden')monkFail('raiden');ki=0;ougi=null;
       pDeath&&pDeath.start(kx/kl*Math.sin(face)+kz/kl*Math.cos(face)>.2?'fwd':'back');}
@@ -2838,7 +2888,7 @@ function arriveIn(to,at=to==='shrine'||to==='grove'||to==='takidera'||to==='raid
   taki.bell.reset();bellLeft=0;ougi=null;setLock(null);mirrorUsed=false;gfxA.wait=GFX_AUTO.wait;mFight=null;if(gfxA.pending){applyGfx(gfxA.pending);gfxA.pending=null;}
   if(to==='grove'||to==='takidera')loadTaki(); // the next area's boss streams in while you're in the grove
   const a=startPoint(at);pl.position.set(a.x,groundH(a.x,a.z),a.z);face=a.face;yaw=a.face+Math.PI;
-  slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;yumi&&yumi.reset();chillT=0;
+  slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;endNui();yumi&&yumi.reset();nuiFx&&nuiFx.reset();chillT=0;
   enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);yomiFoes&&yomiFoes.reset(revive);if(!stay){archers&&archers.reset();bossFx.reset();} // slain foes stay gone for good
   document.getElementById('msg').style.opacity=0;
 }
@@ -2884,7 +2934,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
@@ -2940,7 +2990,7 @@ function frame(now){
     if(cut.on&&intro.kind==='boss'&&intro.t>.5){yaw=intro.yaw;if(B.state!=='idle'&&!intro.skipped)cut.skip();} // a friend struck first
     if(pDead>=0||travelT>=0&&intro&&intro.kind!=='arrive')cut.end();
     intro=cut.on;}
-  if(rollT>=0){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
+  if(rollT>=0||nui){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
   if(pKnock.lengthSq()>1e-4){step(pKnock.x*dt,pKnock.y*dt);pKnock.multiplyScalar(Math.exp(-8*dt));}
   if(phpEl){phpEl.firstChild.style.width=(php/PHP*100)+'%';phpEl.classList.toggle('low',php<30);}
   if(hurtEl)hurtEl.style.opacity=Math.max(hurtFlash*.9*(.35+.65*SET.flash),pDead<0&&php<30?.35+.1*Math.sin(t*5):0);
@@ -2962,8 +3012,8 @@ function frame(now){
     if(slashReq&&skillT<0&&sealT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'tornado':skillReq==='spike'?'clone':skillReq==='kawa'?'kawa':skillReq==='ougi'?'ougi':null;}
   else if(charCfg?.weapon==='ofuda'){ // the Onmyōji: a click throws a talisman; 1 burst, 2 barrier, 3 cranes
     if(slashReq&&skillT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'baku':skillReq==='spike'?'kekkai':skillReq==='kawa'?'shiki':skillReq==='ougi'?'ougi':null;}
-  else if(charCfg?.weapon==='bow'){ // the archer: a click draws (held = charge); 1 rain, 2 kabura-ya, no 3
-    if(slashReq&&skillT<0)drawReq=true;slashReq=false;skillReq=skillReq==='thrust'?'rain':skillReq==='spike'?'kabura':skillReq==='ougi'?'ougi':null;}
+  else if(charCfg?.weapon==='bow'){ // the archer: a click draws (held = charge); 1 rain, 2 kabura-ya, 3 kage-nui (not in the middle of another shot)
+    if(slashReq&&skillT<0)drawReq=true;slashReq=false;skillReq=skillReq==='thrust'?'rain':skillReq==='spike'?'kabura':skillReq==='kawa'&&!kabura&&!(arain&&!arain.shot)?'nui':skillReq==='ougi'?'ougi':null;}
   else if(skillReq==='kawa')skillReq=katana?'iai':null; // key 3: Kawarimi for the Shinobi, Iai Counter with a sword
   if(slashReq&&jumpT<0&&skillT<0&&iaiT<0&&katana&&pDead<0){
     if(slashT<0)startSwing(0,false);
@@ -3018,6 +3068,7 @@ function frame(now){
   pl.position.y+=(groundH(pl.position.x,pl.position.z)-pl.position.y)*Math.min(1,dt*14);
   body.rotation.y=face;
   if(rollT>=0&&pDead<0)updateRoll(dt);
+  if(nui&&dt>0)updateNui(dt);
   // Kawarimi: armed for KAWA.window s, the ring at his feet; lapses with a small puff
   // Iai stance: held IAI.window s (rooted), eased in/out by iaiW; the counter dash moves him
   if(iaiT>=0){iaiT+=dt;if(iaiT>=IAI.window||pDead>=0)iaiT=-1;}

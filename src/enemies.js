@@ -711,7 +711,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   return Object.assign(api,{
     list,FOE,snapshot,apply,event,setFollow,deadMask,slay,
     spawn(n){for(let i=0;i<n;i++)make(spawns[i%spawns.length]);},
-    update(dt){for(const e of list){if(e.flash>0)e.flash-=dt;if(api.follow&&e.state!=='dead'){follow(e,dt);setEyes(e);continue;}const k=slowField&&e.alive()&&!e.tele&&!(e.bolts&&e.bolts.length)?slowField(e.pos.x,e.pos.z):1;e.slowK=k;update(e,dt*k,dt);setEyes(e);}if(inkPools.length)updateInk(dt);},
+    update(dt){for(const e of list){if(e.flash>0)e.flash-=dt;if(api.follow&&e.state!=='dead'){follow(e,dt);setEyes(e);continue;}const k=slowField&&e.alive()&&!e.tele&&!(e.bolts&&e.bolts.length)?slowField(e.pos.x,e.pos.z,e):1;e.slowK=k;update(e,dt*k,dt);setEyes(e);}if(inkPools.length)updateInk(dt);},
     // wake them (the Taki-dera bell): every living foe that pred() picks is provoked by the player
     // (comes for you from any range, like being hit) and its eyes flare. Returns how many.
     alarm(pred=()=>true,dur=PROVOKE,who=player){let n=0;if(!who.alive())return 0;
