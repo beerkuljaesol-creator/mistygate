@@ -13,6 +13,7 @@ import { dressKage } from './kage.js';
 import { dressRaijin } from './raijin.js';
 import { dressYuki } from './yuki.js';
 import { dressCrystal } from './crystal.js';
+import { dressKageboshi } from './kageboshi.js';
 import { createDeath, DEATH_LAND } from './death.js';
 import { charMaterial } from './realism.js';
 import { sfx } from './audio.js';
@@ -142,9 +143,10 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     // the oni samurai: armour + mask, dressed in the rest pose with the root unscaled
     // bosses: a static model skinned onto this skeleton (samurai.js / turtle.js), dressed in the
     // rest pose with the root unscaled; dressOni (code armour) is the fallback
-    let oni=null;if(F.oni||F.body){root.scale.setScalar(1);root.updateMatrixWorld(true);
-      oni=F.body==='raijin'?dressRaijin(m):F.body==='yuki'?bodies.beast?dressCrystal(m,bodies.beast,katana):dressYuki(m,katana):F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):F.body==='kage'&&bodies.kage?dressKage(m,bodies.kage,{fake:!!F.fake}):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
-      mats.push(...oni.mats);root.scale.setScalar(S);}
+    let oni=null;if(F.oni||F.body&&(F.body!=='kagebo'||bodies.kagebo)){ // (Kagebōshi without his model: a black shade)
+      root.scale.setScalar(1);root.updateMatrixWorld(true);
+      oni=F.body==='kagebo'?dressKageboshi(m,bodies.kagebo,katana,{fake:!!F.fake}):F.body==='raijin'?dressRaijin(m):F.body==='yuki'?bodies.beast?dressCrystal(m,bodies.beast,katana):dressYuki(m,katana):F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):F.body==='kage'&&bodies.kage?dressKage(m,bodies.kage,{fake:!!F.fake}):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
+      mats.push(...oni.mats);if(oni.noInk)noInk.push(...oni.noInk);root.scale.setScalar(S);}
     const weapon=oni&&oni.weapon||katana;
     const eyes=[0,1].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex,color:F.eye||0xff5a2a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.07);scene.add(s);noInk.push(s);return s;});
     const solid={x:sp.x,z:sp.z,r:F.solidR||.25,foe:true};solids.push(solid);
@@ -196,6 +198,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         }
       },
     };
+    if(oni&&oni.undo){const u=e.death.undo;e.death.undo=()=>{oni.undo();u();};} // his crouch comes off with the death pose, before the mixer runs
     place(e,sp);combat.addTarget(e);if(F.elite){e.bar.classList.add('elite');e.bar.dataset.n=F.elite.k+' '+F.elite.name;}list.push(e);return e;
   }
   // solid look (fakes stay translucent)
@@ -361,8 +364,8 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     let x=e.pos.x+dx,z=e.pos.z+dz;
     if(!ok(x,z)){if(ok(x,e.pos.z))z=e.pos.z;else if(ok(e.pos.x,z))x=e.pos.x;else{x=e.pos.x;z=e.pos.z;}}
     for(const o of solids){if(o===e.solid||!o.r)continue;const ax=x-o.x,az=z-o.z,d=Math.hypot(ax,az),m=o.r+.35;if(d<m&&d>0){x=o.x+ax/d*m;z=o.z+az/d*m;}}
-    if(player.alive()){const ax=x-player.pos.x,az=z-player.pos.z,d=Math.hypot(ax,az),m=.75;if(d<m&&d>0){x=player.pos.x+ax/d*m;z=player.pos.z+az/d*m;}}
-    if(net)for(const o of net.players()){if(!o.alive())continue;const ax=x-o.pos.x,az=z-o.pos.z,d=Math.hypot(ax,az),m=.75;if(d<m&&d>0){x=o.pos.x+ax/d*m;z=o.pos.z+az/d*m;}}
+    if(player.alive()){const ax=x-player.pos.x,az=z-player.pos.z,d=Math.hypot(ax,az),m=e.F.near||.75;if(d<m&&d>0){x=player.pos.x+ax/d*m;z=player.pos.z+az/d*m;}}
+    if(net)for(const o of net.players()){if(!o.alive())continue;const ax=x-o.pos.x,az=z-o.pos.z,d=Math.hypot(ax,az),m=e.F.near||.75;if(d<m&&d>0){x=o.pos.x+ax/d*m;z=o.pos.z+az/d*m;}}
     e.pos.x=x;e.pos.z=z;e.solid.x=x;e.solid.z=z;
   }
 
@@ -418,7 +421,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
         const fwd=(lunge(Math.min(e.at,a.to))-lunge(t0))*e.S;move(e,Math.sin(e.face)*fwd,Math.cos(e.face)*fwd);
         a.hits.forEach((w,i)=>{
           if(e.hits[i]||e.at<w[0]||e.at>w[1]||!pAlive)return;
-          if(e.tracker.test(P,.38,[.15,1.85],_hp)){e.hits[i]=true;
+          if(e.tracker.test(P,FOE.wide||.38,[.15,1.85],_hp)){e.hits[i]=true;
             if(FOE.fake){combat.splash(P.x,P.z,.7,3);return;} // a copy's blade is only shadow: no harm
             T.hurt(Math.round(rnd(a.dmg[0],a.dmg[1])),_hp.clone(),e.tracker.dir.clone(),e);}
         });
@@ -615,7 +618,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     const fx=Math.sin(e.face),fz=Math.cos(e.face);
     const flare=e.state==='attack'&&e.at>.2&&e.at<.65?1+2.2*Math.sin(Math.PI*(e.at-.2)/.45):1;
     const fl=e.flash>0?1+1.6*Math.sin(Math.min(1,e.flash/.7)*Math.PI):1; // alarm(): the eyes flare
-    e.eyes.forEach((s,i)=>{const side=(i?1:-1)*(e.F.eyeSide||.034);const ef=e.F.eyeFwd||.1;s.position.set(_v.x+(fx*ef+fz*side)*e.S,_v.y+(e.F.eyeUp||.085)*e.S,_v.z+(fz*ef-fx*side)*e.S);s.scale.setScalar(.07*flare*fl*e.S*(e.p2?1.5:1));});
+    e.eyes.forEach((s,i)=>{const side=(i?1:-1)*(e.F.eyeSide||.034);const ef=e.F.eyeFwd||.1;if(e.oni&&e.oni.eyes)e.oni.eyes[i].getWorldPosition(s.position);else s.position.set(_v.x+(fx*ef+fz*side)*e.S,_v.y+(e.F.eyeUp||.085)*e.S,_v.z+(fz*ef-fx*side)*e.S);s.scale.setScalar(.07*flare*fl*e.S*(e.p2?1.5:1));});
     e.tracker.track(e.katana);
   }
   // ---- co-op: the leader's side ----

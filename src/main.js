@@ -522,7 +522,7 @@ async function loadPlayer(who='wanderer'){
   });
   const loader=new FBXLoader(mgr);
   const blankTex=blankMgr;
-  const [obj,walk,run,rjump,sjump,thrust,jatk,foeObj,samObj,turObj,ownWalk,bodyGlb,headGlb,twirl,idleFbx,bowFbx,beastGlb]=await Promise.all([
+  const [obj,walk,run,rjump,sjump,thrust,jatk,foeObj,samObj,turObj,ownWalk,bodyGlb,headGlb,twirl,idleFbx,bowFbx,beastGlb,kageboGlb]=await Promise.all([
     (C.dress?new FBXLoader(blankTex):loader).loadAsync(C.file), // a dressed character's own mesh is never drawn: skip its textures (13 MB for Ch24)
     loader.loadAsync('animations/Walking.fbx'),
     loader.loadAsync('animations/Fast_Run.fbx'),
@@ -542,6 +542,7 @@ async function loadPlayer(who='wanderer'){
     new FBXLoader(blankTex).loadAsync('animations/Idle.fbx').catch(e=>{console.warn('Idle.fbx',e);return null;}), // Mixamo Idle (made on Erika Archer)
     new FBXLoader(blankTex).loadAsync('animations/Shooting_Arrow.fbx').catch(e=>{console.warn('Shooting_Arrow.fbx',e);return null;}), // the shadow archers' body + shot (Erika Archer)
     new GLTFLoader().loadAsync('models/CrystalBeast.glb').catch(e=>{console.warn('CrystalBeast.glb',e);return null;}), // the Frozen Lake's boss (crystal.js)
+    new GLTFLoader().loadAsync('models/Kageboshi.glb').catch(e=>{console.warn('Kageboshi.glb',e);return null;}), // the last boss (kageboshi.js)
   ]);
 
   // Scale to ~1.85m tall and stand on the ground.
@@ -684,7 +685,7 @@ async function loadPlayer(who='wanderer'){
   // 黄泉: three shades and Kagebōshi (+ its copies, hidden until a split)
   yomiFoes=createEnemies({scene:yomi.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0]},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('yomi'),spawns:yomi.spawns,bossFx,bodies:{}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('yomi'),spawns:yomi.spawns,bossFx,bodies:{kagebo:kageboGlb&&kageboGlb.scene}});
   yomiFoes.spawn(yomi.spawns.length);
   // 百鬼夜行: a pool of eight shades and the three elites, unseen until a wave calls them up (HYAKKI)
   const hsp=[...Array(8)].map((_,i)=>({x:i-4,z:yomi.arena.z})).concat(['swift','iron','ink'].map((el,i)=>({x:i-1,z:yomi.arena.z-2,elite:el})));

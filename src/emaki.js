@@ -34,8 +34,8 @@ export const PAGES=[
     lore:'A beast of stone the lake has grown over, crystal by crystal. Those it touches move as if through deep drifts.',
     tell:'Pale circles burst into ice spears in the order they opened. Its blows chill you: keep your distance after a hit. In the whiteout, watch your feet.'},
   {k:'kagebo',g:'影法師',name:'Kagebōshi',where:'Yomi-no-Mon, the Gate of Yomi',
-    lore:'The shadow every traveller leaves behind. At the last gate it stands up and asks for the road back.',
-    tell:'Red circles open along the path you just walked and erupt in order: change course, do not retrace your steps. Awakened, it splits and its shadow hunts your feet.'},
+    lore:'The shadow every traveller leaves behind, grown huge on the road: a demon of knotted smoke that crouches at the last gate and asks for the way back.',
+    tell:'Violet circles open along the path you just walked and erupt in order: change course, do not retrace your steps. Awakened, it splits and its shadow hunts your feet.'},
 ];
 export function emakiKey(t){
   if(!t)return null;if(t.archer)return'archer';const F=t.F0||t.F;if(!F||F.fake||F.tutor||F.kata)return null; /* 手習い practice shades */

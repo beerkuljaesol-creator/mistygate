@@ -92,18 +92,18 @@ export function createYomi({inkify,inkTex,real}){
   const solids=solidsL.map(([x,z,r])=>({x,z:Z+z,r}));
   // KAGEBŌSHI: your shadow. 影踏み Shadow Step (the path you walked erupts, oldest step first), a fan cut, a
   // dash; phase 2 (鏡 the mirror) it splits into copies of itself, the footsteps run longer and it hunts you.
-  const kagebo={name:'Kagebōshi',page:'kagebo',title:'影法師 &nbsp;KAGEBŌSHI',
+  const kagebo={name:'Kagebōshi',page:'kagebo',body:'kagebo',title:'影法師 &nbsp;KAGEBŌSHI',
     awake:'<small>鏡</small>Your shadow learns your ways',fall:'<small>黄泉</small>The shadow returns to you',
-    hp:720,scale:1.15,eyeFwd:.145,r:.45,h:[.2,2.2],solidR:.4,tough:true,aggro:13,leash:32,reach:2.3,walk:2.3,run:5.2,
-    color:0x09090b,aura:0x000000,eye:0xf4efe2,arcCol:0xb8291c,tint:[.78,.16,.1],atk:{dmg:[14,19],rate:1.15},
+    hp:720,scale:2.2,eyeFwd:.235,eyeUp:.085,eyeSide:.065,r:1.15,h:[.2,4.4],solidR:1.05,near:1.9,wide:.75,tough:true,aggro:14,leash:32,reach:3.6,walk:2.3,run:5.2,
+    color:0x09090b,aura:0x000000,eye:0xffc21a,arcCol:0x9a5cff,tint:[.56,.30,.95],atk:{dmg:[14,19],rate:1.15},
     skills:{phase2:.5,
       echo:{cd:6.5,max:20,span:3,span2:5,gap:1.4,n:8,r:1.5,delay:1.15,step:.2,dmg:[14,19]},
       crescent:{cd:7,max:6.5,wind:1,r:6.5,arc:110,arc2:150,gap:.45,dmg:[16,22]},
       dash:{cd:7,min:4,max:13,wind:.8,speed:16,w:.9,dmg:[15,20]},
       split:{cd:16,max:9,count:2,life:11,p2:true},
       hunt:{ink:true,every:3.4,delay:1.05,r:1.6,dmg:[11,15]}}};
-  const copy={fake:true,hp:1,scale:1.15,r:.45,h:[.2,2.2],solidR:.4,aggro:30,leash:60,reach:2.3,walk:2.3,run:5.2,
-    color:0x09090b,eye:0xb8291c,atk:{dmg:[0,0],rate:1.15}};
+  const copy={fake:true,body:'kagebo',hp:1,scale:2.2,eyeFwd:.235,eyeUp:.085,eyeSide:.065,r:1.15,h:[.2,4.4],solidR:1.05,near:1.9,wide:.75,aggro:30,leash:60,reach:3.6,walk:2.3,run:5.2,
+    color:0x09090b,eye:0x7a4cff,atk:{dmg:[0,0],rate:1.15}};
   const spawns=[{x:wayX(18)+.5,z:Z+18},{x:-6,z:Z+ARENA.z+8},{x:6,z:Z+ARENA.z+7},
     {x:0,z:Z+ARENA.z-6,kind:kagebo},...[0,1,2].map(()=>({x:0,z:Z+ARENA.z-12,kind:copy}))];
 
