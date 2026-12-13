@@ -1510,12 +1510,12 @@ const rooms=createRooms();
   if(!rooms.ok)el.remove();
   else{
     net.classList.add('btn');
-    const MSG={broker:'Cannot reach the meeting server, trying again…',nohost:'No one is in that room yet. Waiting for the host…',lost:'Lost the host, reconnecting…',blocked:'Your networks block a direct connection. Try the same Wi-Fi or another network.',full:'That room is full.'};
-    const draw=()=>{const s=rooms.state,off=s==='off';el.dataset.s=s;$('.out').hidden=!off;$('.in').hidden=off;
+    const MSG={broker:'Cannot reach the meeting server, trying again…',nohost:'No one is in that room yet. Waiting for the host…',lost:'Connection lost, getting you back in…',heir:'You keep the room open now. Friends join with the same link or code.',blocked:'Your networks block a direct connection. Try the same Wi-Fi or another network.',full:'That room is full.'};
+    const draw=()=>{const s=rooms.state,off=s==='off';el.dataset.s=s;$('.out').hidden=!off;$('.in').hidden=off;{const b=$('.back'),c=rooms.last;b.hidden=!c;b.textContent='Rejoin room '+c;}
       $('.code').textContent=rooms.code;$('.say').textContent=MSG[rooms.msg]||(off?'':s==='joining'?(rooms.role==='host'?'Opening the room…':'Joining…'):rooms.role==='host'?'Send the link or the code to your friends. Keep this page open.':'You are in.');};
     rooms.onChange(draw);
     const join=()=>{if(!rooms.join($('input').value))$('.say').textContent='The code has 5 letters.';};
-    $('.make').addEventListener('click',()=>rooms.host());$('.join').addEventListener('click',join);$('.leave').addEventListener('click',()=>rooms.leave());
+    $('.make').addEventListener('click',()=>rooms.host());$('.back').addEventListener('click',()=>rooms.rejoin());$('.join').addEventListener('click',join);$('.leave').addEventListener('click',()=>rooms.leave());
     $('.copy').addEventListener('click',async()=>{const b=$('.copy');try{await navigator.clipboard.writeText(rooms.link);b.textContent='Copied';}catch{prompt('Invite link',rooms.link);}setTimeout(()=>b.textContent='Copy invite link',1600);});
     for(const ev of ['keydown','keyup'])el.addEventListener(ev,e=>{if(e.code==='Escape')el.classList.remove('open');if(ev==='keydown'&&e.code==='Enter'&&e.target.tagName==='INPUT')join();e.stopPropagation();});
     for(const ev of ['pointerdown','mousedown'])for(const x of [el,net])x.addEventListener(ev,e=>e.stopPropagation());

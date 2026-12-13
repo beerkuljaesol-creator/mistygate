@@ -71,7 +71,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
   const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_d=new THREE.Vector3();
   let count=1;
   function setStatus(){if(!statusEl)return;const away=tr&&tr.kind==='p2p'&&rooms.state!=='on';
-    statusEl.textContent=away?'Joining '+rooms.code+'…':!tr?(rooms&&rooms.ok?'Play with friends':'Offline'):(tr.kind==='local'?'Local test':tr.kind==='p2p'?'Room '+rooms.code:'Online')+' · '+count+(count===1?' player':' players');
+    statusEl.textContent=away?(rooms.msg==='lost'?'Reconnecting to ':'Joining ')+rooms.code+'…':!tr?(rooms&&rooms.ok?'Play with friends':'Offline'):(tr.kind==='local'?'Local test':tr.kind==='p2p'?'Room '+rooms.code:'Online')+' · '+count+(count===1?' player':' players');
     statusEl.classList.toggle('on',!!tr&&!away);}
   // the friends room (src/rooms.js) takes over from the base transport while one is joined
   let base=null;
