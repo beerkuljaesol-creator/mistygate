@@ -70,7 +70,7 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
     let f=arcs.find(o=>!o.on);
     if(!f){const mat=new THREE.MeshBasicMaterial({color:0xc9c3e6,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
       const m=new THREE.Mesh(new THREE.BufferGeometry(),mat);m.renderOrder=2;scene.add(m);noInk.push(m);f={m,mat,arc:-1};arcs.push(f);}
-    f.mat.color.setHex(e&&e.F.arcCol||0xc9c3e6); // Yuki-onna: frost white-blue
+    f.mat.color.setHex(e&&e.F.arcCol||0xc9c3e6); // the Crystal Beast: ice blue
     if(f.arc!==arc){f.m.geometry.dispose();f.m.geometry=new THREE.RingGeometry(.8,1,40,1,Math.PI/2-arc/2,arc).rotateX(-Math.PI/2);f.arc=arc;}
     // RingGeometry's angle 0 is +x; after rotateX(-π/2) the ring's +y goes to -z, so π/2 = local -z: rotate like the cone
     Object.assign(f,{on:true,t:0,r,dur:.38});f.m.visible=true;f.m.position.set(x,groundH(x,z)+.12,z);f.m.rotation.y=ang+Math.PI;
@@ -86,9 +86,9 @@ export function createBossFx({scene,noInk,combat,player,groundH,ok,onSlam,onAwak
   // the Turtle Warrior's Jade Tide: jade spikes (own pool, no ink blots) + a green flash ring
   const jadeSpikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:130,splash:false,
     colors:{ink:0x0b2a18,wash:0x4fc07e,seam:0x9dffc0}});
-  // Yuki-onna: ice spears (own pool, pale crystal, no ink blots); visual only, the circle itself hurts
+  // the Crystal Beast: ice spears (own pool, blue crystal, no ink blots); visual only, the circle itself hurts
   const iceSpikes=createInkSpikes({scene,noInk,groundH,ok,combat:hurtPlayer,size:120,splash:false,
-    colors:{ink:0x1d3a52,wash:0xbfe6ff,seam:0xffffff}});
+    colors:{ink:0x2f8fe0,wash:0xb8eeff,seam:0xffffff}});
   function ice(x,z,r,e){flash(x,z,r*1.1,.45,0xbfe8ff);
     iceSpikes.ring(x,z,{hit:true},{waves:2,first:r*.35,gap:r*.45,speed:24,h:[1,1.7],r:[.13,.2]});onIce&&onIce(x,z,e);}
   // 影踏み Shadow Step (Kagebōshi): your own footsteps erupt as black ink spikes (the regular ink pool, visual only:

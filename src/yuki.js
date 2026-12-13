@@ -1,4 +1,4 @@
-// 雪女 Yuki-onna, the Frozen Lake's boss: the shade's own Kachujin body (a woman) in pale snow-white,
+// 雪女 Yuki-onna, the Frozen Lake's FIRST boss, now only the fallback if CrystalBeast.glb does not load (crystal.js): the shade's own Kachujin body (a woman) in pale snow-white,
 // dressed in code in the REST pose (T-pose, facing +z, root unscaled; like oni.js): long black hair
 // down her back, a white kimono skirt with a blue hem, a pale-blue obi with a bow, hanging furisode
 // sleeves, an ice crown (the phase-2 glow = `mask`), and her katana turned to an ice blade.

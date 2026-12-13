@@ -3,7 +3,7 @@
 // (0, Y, Z)); the player arrives at the +z end facing -z: a frosted stone torii and a snowy plaza, a
 // causeway between snow-laden pines, then the lake itself: a disc of black-blue ice (walkable, r 16)
 // ringed by a snow shore, a half-sunken torii frozen in the far ice, ice spires, and a frozen
-// waterfall on the cliff behind. YUKI-ONNA (雪女) waits on the ice. Built like raiden.js.
+// waterfall on the cliff behind. THE CRYSTAL BEAST (氷晶獣, crystal.js) waits on the ice. Built like raiden.js.
 //   ok / groundH (world), solids, spawns, gate (back to Raiden-dake), arrive, update(dt)
 import * as THREE from 'three';
 import { builder, mergeGeos, rockGeo, blob, kasagi, makePortal, R, realMaker } from './shrine.js';
@@ -132,20 +132,20 @@ export function createLake({inkify,inkTex,real,lite=false}){
   const ok=(x,z)=>walk(x,z-Z);
   const inArea=(x,z)=>Math.abs(z-Z)<80&&Math.abs(x)<80;
   const solids=solidsL.map(([x,z,r])=>({x,z:Z+z,r}));
-  // YUKI-ONNA: ice blooms (circles round you burst into ice spears in the order they opened), the
-  // frost fan, a glide across the ice; phase 2 = the whiteout (main.js thickens the snow) and the
-  // ice hunts you. Every blow of hers CHILLS (main.js: you move slower for `chill` s).
-  const yuki={name:'Yuki-onna',title:'雪女 &nbsp;YUKI-ONNA',body:'yuki',chill:2.2,
+  // THE CRYSTAL BEAST (氷晶獣, took Yuki-onna's place; keys stay `yuki`): ice blooms (circles round you burst into ice spears in the order they opened), the
+  // frost fan (claws), a charge across the ice; phase 2 = the whiteout (main.js thickens the snow) and the
+  // ice hunts you. Every blow of his CHILLS (main.js: you move slower for `chill` s).
+  const yuki={name:'Crystal Beast',title:'氷晶獣 &nbsp;CRYSTAL BEAST',body:'yuki',chill:2.2,
     awake:'<small>吹雪</small>The whiteout falls',fall:'<small>静寂</small>The snow lies still',
-    hp:640,scale:1.18,r:.42,h:[.2,2.2],solidR:.4,tough:true,aggro:13,leash:32,reach:2.3,walk:2.3,run:5.2,
-    color:0xdfe7ef,aura:0x1c3446,eye:0x9fe6ff,arcCol:0xd8f2ff,tint:[.62,.86,1],atk:{dmg:[13,18],rate:1.15},
+    hp:640,scale:1.4,r:.72,h:[.2,3.2],solidR:.7,tough:true,aggro:13,leash:32,reach:2.9,walk:2.3,run:5.2,
+    color:0xdfe7ef,aura:0x1c3446,eye:0xff2a18,eyeFwd:.21,eyeUp:.088,eyeSide:.073,arcCol:0x7fd8ff,tint:[.62,.86,1],atk:{dmg:[13,18],rate:1.15},
     skills:{phase2:.5,
       // Ice Bloom: `beats` circles (beats2 in phase 2) round you and where you are heading; each bursts
       // into ice spears `delay` s after it opened, in order
       drum:{ice:true,cd:6,max:16,beats:4,beats2:6,beat:.45,beat2:.34,delay:1.15,r:2.1,lead:.55,dmg:[14,19]},
-      // Frost Fan: a pale fan fills in front of her, then the cut (a second one in phase 2)
+      // Frost Fan: a pale fan fills in front of him, then the cut (a second one in phase 2)
       crescent:{cd:7,max:6.5,wind:1.05,r:6,arc:110,arc2:150,gap:.45,dmg:[17,23]},
-      // Glide: she skates across the ice along a lane
+      // Charge: he charges across the ice along a lane
       dash:{cd:7.5,min:4,max:13,wind:.8,speed:16,w:.9,dmg:[15,20]},
       // phase 2: every `every` s a small circle under you, spears `delay` s later
       hunt:{ice:true,every:2.9,delay:1,r:1.6,dmg:[11,15]}}};

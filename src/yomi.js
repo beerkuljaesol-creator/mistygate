@@ -1,5 +1,5 @@
 // 黄泉の門 Yomi-no-Mon, the Gate of Yomi: the seventh and last area, through the half-sunken torii in the
-// Frozen Lake's far ice (sealed by 冥 until Yuki-onna falls). A floating island of blank paper on which the world
+// Frozen Lake's far ice (sealed by 冥 until the Crystal Beast falls). A floating island of blank paper on which the world
 // is only half painted: black ink torii and stroke pillars, a vast ensō with a red sun behind the arena. main.js
 // forces the sumi-e look here (setYomi). KAGEBŌSHI (影法師), your own shadow, waits in the ensō's circle: it
 // walks your footsteps back at you (影踏み Shadow Step) and, awakened, splits into copies of itself.

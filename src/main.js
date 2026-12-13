@@ -8,7 +8,7 @@ import { makeInkTexture, inkify, inkGrade, inkUniforms, paperPass } from './inks
 import { createInkSpikes } from './inkspike.js';
 import { createBossFx, setTelegraphPattern } from './bossfx.js';
 import { SET, onSettings, buildSettings } from './settings.js';
-import { createCutscene, introOf, AWAKE, killShots } from './cutscene.js';
+import { createCutscene, introOf, awakeOf, killShots } from './cutscene.js';
 import { createDeath, DEATH_LAND } from './death.js';
 import { createArchers, bowGeometry } from './archers.js';
 import { createRoll, ROLL } from './roll.js';
@@ -112,7 +112,7 @@ scene.environment=envFrom(ren,SUN_DIR); // image-based light for the PBR materia
 // clear the hall roof from the stage. The light and its shadows follow `lightDir`.
 const MOON_DIR=new THREE.Vector3(.08,.44,-.89).normalize();
 let lightDir=SUN_DIR,night=false,nightEnv=null,storm=false,stormEnv=null;
-let snow=false,snowEnv=null,whiteout=0; // the Frozen Lake (setSnow); whiteout = Yuki-onna's phase 2, 0..1
+let snow=false,snowEnv=null,whiteout=0; // the Frozen Lake (setSnow); whiteout = the Crystal Beast's phase 2, 0..1
 // Raiden-dake's storm: slate clouds, a dim veiled sun (realSky palette)
 const SKY_STORM={horizon:new THREE.Color(0x4c525c),zenith:new THREE.Color(0x272b34),sun:new THREE.Color(0x8d929c)};
 // the Frozen Lake: a pale overcast winter sky
@@ -294,13 +294,13 @@ const hallPortal=makePortal(2.1,2.6);hallPortal.position.set(taki.hall.x,taki.ha
 const hallSeal=makeSeal(2.3,2.8,'雷');hallSeal.position.set(taki.hall.x,taki.hall.y+1.4,taki.hall.z+.06);taki.zone.add(hallSeal);noInk.push(hallSeal);
 let raiSealed=true,raiCut=0,raiFoes=null,raiDone=false;
 // 氷結湖 the Frozen Lake (src/hyoketsu.js), the sixth area: through the frost gate on Raiden-dake's west rim,
-// sealed (氷) until Raijin falls (lakeSealed / lakeCut). Snow: MOOD.snow, falling flakes; Yuki-onna's phase 2 = whiteout.
+// sealed (氷) until Raijin falls (lakeSealed / lakeCut). Snow: MOOD.snow, falling flakes; the Crystal Beast's phase 2 = whiteout.
 const lake=createLake({inkify,inkTex,real:REALM,lite:TOUCH});
 lake.zone.visible=false;scene.add(lake.zone);noInk.push(...lake.noInk);solids.push(...lake.solids);
 const frostPortal=makePortal(2.3,3);frostPortal.position.set(raiden.frost.x-.05,raiden.frost.y+1.5,raiden.frost.z);frostPortal.rotation.y=Math.PI/2;raiden.zone.add(frostPortal);noInk.push(frostPortal);
 const frostSeal=makeSeal(2.5,3.1,'氷');frostSeal.position.set(raiden.frost.x+.06,raiden.frost.y+1.6,raiden.frost.z);frostSeal.rotation.y=Math.PI/2;raiden.zone.add(frostSeal);noInk.push(frostSeal);
 let lakeSealed=true,lakeCut=0,lakeFoes=null,lakeDone=false;
-// 黄泉 YOMI (yomi.js), the last area: through the Frozen Lake's half-sunken torii, sealed (冥) until Yuki-onna falls.
+// 黄泉 YOMI (yomi.js), the last area: through the Frozen Lake's half-sunken torii, sealed (冥) until the Crystal Beast falls.
 // The sumi-e look is forced there (setYomi). Kagebōshi, your shadow, is its boss; its fall opens the ending scroll.
 const yomi=createYomi({inkify,inkTex,real:REALM});
 yomi.zone.visible=false;scene.add(yomi.zone);noInk.push(...yomi.noInk);solids.push(...yomi.solids);
@@ -384,7 +384,7 @@ function updateStorm(rdt){
 }
 const _flashCol=new THREE.Color(0xdfe6f5);
 // Snow (the Frozen Lake only, setSnow): flakes drifting in a box that rides with the camera (Points, noInk).
-// The whiteout (Yuki-onna's phase 2) thickens the haze, whitens it and drives the flakes sideways.
+// The whiteout (the Crystal Beast's phase 2) thickens the haze, whitens it and drives the flakes sideways.
 const SNOW={n:TOUCH?600:1600,box:22,y0:-6,y1:14,v:1.6};
 const snowD=new Float32Array(SNOW.n*4),snowP=new Float32Array(SNOW.n*3),snowG=new THREE.BufferGeometry();
 for(let i=0;i<SNOW.n;i++){snowD[i*4]=r(-SNOW.box,SNOW.box);snowD[i*4+1]=r(SNOW.y0,SNOW.y1);snowD[i*4+2]=r(-SNOW.box,SNOW.box);snowD[i*4+3]=r(0,6.28);}
@@ -522,7 +522,7 @@ async function loadPlayer(who='wanderer'){
   });
   const loader=new FBXLoader(mgr);
   const blankTex=blankMgr;
-  const [obj,walk,run,rjump,sjump,thrust,jatk,foeObj,samObj,turObj,ownWalk,bodyGlb,headGlb,twirl,idleFbx,bowFbx]=await Promise.all([
+  const [obj,walk,run,rjump,sjump,thrust,jatk,foeObj,samObj,turObj,ownWalk,bodyGlb,headGlb,twirl,idleFbx,bowFbx,beastGlb]=await Promise.all([
     (C.dress?new FBXLoader(blankTex):loader).loadAsync(C.file), // a dressed character's own mesh is never drawn: skip its textures (13 MB for Ch24)
     loader.loadAsync('animations/Walking.fbx'),
     loader.loadAsync('animations/Fast_Run.fbx'),
@@ -541,6 +541,7 @@ async function loadPlayer(who='wanderer'){
     C.twirl?new FBXLoader(blankTex).loadAsync(C.twirl).catch(e=>{console.warn(C.twirl,e);return null;}):null, // Shuriken Tornado clip
     new FBXLoader(blankTex).loadAsync('animations/Idle.fbx').catch(e=>{console.warn('Idle.fbx',e);return null;}), // Mixamo Idle (made on Erika Archer)
     new FBXLoader(blankTex).loadAsync('animations/Shooting_Arrow.fbx').catch(e=>{console.warn('Shooting_Arrow.fbx',e);return null;}), // the shadow archers' body + shot (Erika Archer)
+    new GLTFLoader().loadAsync('models/CrystalBeast.glb').catch(e=>{console.warn('CrystalBeast.glb',e);return null;}), // the Frozen Lake's boss (crystal.js)
   ]);
 
   // Scale to ~1.85m tall and stand on the ground.
@@ -675,10 +676,10 @@ async function loadPlayer(who='wanderer'){
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
     attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('raiden'),spawns:raiden.spawns,bossFx,bodies:{}});
   raiFoes.spawn(raiden.spawns.length);
-  // the Frozen Lake: shades and Yuki-onna (the shade's own body in white, yuki.js)
+  // the Frozen Lake: shades and the Crystal Beast (crystal.js; without its model the old snow woman, yuki.js)
   lakeFoes=createEnemies({scene:lake.zone,noInk,combat,model:foeBase,
     clips:{walk:walkClip,run:runClip,idle:idleClip,attack:thrust.animations[0],leap:leapSrc},
-    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('lake'),spawns:lake.spawns,bossFx,bodies:{}});
+    attachKatana,addHat,ok,groundH,solids,player:playerAPI,decoys,onDeathblow,net:coop.net('lake'),spawns:lake.spawns,bossFx,bodies:{beast:beastGlb&&beastGlb.scene}});
   lakeFoes.spawn(lake.spawns.length);
   // 黄泉: three shades and Kagebōshi (+ its copies, hidden until a split)
   yomiFoes=createEnemies({scene:yomi.zone,noInk,combat,model:foeBase,
@@ -2251,7 +2252,7 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
       hitStop=Math.max(hitStop,big0(amt));shake=Math.max(shake,.1);buzz(30);return;}
     amt=Math.round(amt*DMG_IN); // 輪廻: foes hit harder each cycle, 脆 Brittle more
     if(src&&src.F0&&src.F0.chill&&amt>0&&mFight)mFight.chill=true; // 旅の僧 (lake): her cold touched you
-    if(src&&src.F0&&src.F0.chill&&amt>0)chillT=Math.max(chillT,src.F0.chill); // Yuki-onna's blows chill: slower for a while
+    if(src&&src.F0&&src.F0.chill&&amt>0)chillT=Math.max(chillT,src.F0.chill); // the Crystal Beast's blows chill: slower for a while
     let inv=.35;
     if(!godMode&&php-amt<=0&&php>1&&scrolls.has('kagebo')&&!mirrorUsed){ // 鏡 Mirror Shadow: your shadow takes the killing blow, once per area
       mirrorUsed=true;amt=Math.round(php-1);combat.number(p.clone().setY(p.y+.4),'鏡','parry');sfx.play('gong',{pitch:1.4});
@@ -2564,7 +2565,7 @@ function startIntro(B){introSeen.add(B.name);if(!cineOn()){sfx.play('gong');show
   face=Math.atan2(dx,dz);if(!coop.shared)B.face=Math.atan2(-dx,-dz); // you face each other
   intro=cut.play({kind:'boss',B,face:B.face,shots:I.shots,line:I.line,key:bossKey(B),hide:nearB(B),ctx:cineCtx(B),yaw:Math.atan2(-dx,-dz),onEnd:()=>{B.oni&&B.oni.charge&&B.oni.charge(0,B.p2);}});}
 function startAwake(B){if(!cineOn()||coop.shared||intro||B.hp<=0||B.pos.distanceTo(pl.position)>30)return;
-  intro=cut.play({kind:'awake',B,face:B.face,shots:AWAKE,ctx:cineCtx(B),key:bossKey(B),slow:.1,in:.22,out:.4});}
+  intro=cut.play({kind:'awake',B,face:B.face,shots:awakeOf(bossKey(B)),ctx:cineCtx(B),key:bossKey(B),slow:.1,in:.22,out:.4});}
 function startKill(B){if(!cineOn()||B.pos.distanceTo(pl.position)>30)return;const dx=B.pos.x-pl.position.x,dz=B.pos.z-pl.position.z;
   if(!coop.shared)for(const o of combat.targets)if(o!==B&&o.enemy&&o.knock&&o.alive()&&o.pos.distanceTo(pl.position)<9){ // the others reel back from their lord's fall
     const a=Math.atan2(o.pos.x-pl.position.x,o.pos.z-pl.position.z);o.parried&&o.parried(new THREE.Vector3(Math.sin(a),0,Math.cos(a)),true);o.knock.set(Math.sin(a)*13,Math.cos(a)*13);o.cd=Math.max(o.cd,3.5);}
@@ -2797,7 +2798,7 @@ function updateHyakki(dt,p){
     if(hyEl._s!==s){hyEl._s=s;hyEl.innerHTML=s;}hyEl.classList.add('on');}
 }
 // 旅の僧 TABI NO SŌ (monk.js): the monk's panel and his tasks. `mFight` = the current boss fight (set while the boss bar
-// shows, cleared in arriveIn and on death): hit (struck at all), chill (Yuki-onna's cold), mik (見切り on the boss).
+// shows, cleared in arriveIn and on death): hit (struck at all), chill (the Crystal Beast's cold), mik (見切り on the boss).
 let mFight=null,monkOpen=false,monkReq=false;
 const monkEl=document.getElementById('monk'),monkBtn=document.getElementById('tMonk');
 monkBtn?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();monkReq=true;});
@@ -3137,7 +3138,7 @@ function frame(now){
   bossFx.update(dt);
   {const K=zone==='takidera'&&takiFoes&&takiFoes.list.find(e=>e.name),want=K&&K.p2&&K.state!=='dead'?1:0; // the moon is eaten while the awakened Kage lives
     if(eclipse!==want){eclipse=want>eclipse?Math.min(1,eclipse+rdt/2):Math.max(0,eclipse-rdt/2.5);applyEclipse();}}
-  {const Y=zone==='lake'&&lakeFoes&&lakeFoes.list.find(e=>e.name),want=Y&&Y.p2&&Y.state!=='dead'?1:0; // the whiteout while the awakened Yuki-onna lives
+  {const Y=zone==='lake'&&lakeFoes&&lakeFoes.list.find(e=>e.name),want=Y&&Y.p2&&Y.state!=='dead'?1:0; // the whiteout while the awakened Crystal Beast lives
     if(whiteout!==want)whiteout=want>whiteout?Math.min(1,whiteout+rdt/2.5):Math.max(0,whiteout-rdt/3);}
   // the ink seal on gate B: holds while plateau shades live, burns away when the last falls
   {const left=enemies?enemies.list.filter(e=>e.state!=='dead').length:1;
@@ -3191,7 +3192,7 @@ function frame(now){
     yomiSeal.userData.mat.uniforms.t.value=t;yomiSeal.userData.mat.uniforms.cut.value=yomiCut;
     yomiPortal.visible=!yomiSealed||yomiCut>0;yomiPortal.userData.mat.uniforms.t.value=t;
     const nearY=zone==='lake'&&yomiSealed&&Math.hypot(p.x-lake.sunk.x,p.z-lake.sunk.z)<5;
-    if(nearY&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='冥 &nbsp;The sunken torii is sealed with ink<br><small>Defeat Yuki-onna</small>';}}
+    if(nearY&&hintEl){hintEl.style.opacity=1;hintEl.innerHTML='冥 &nbsp;The sunken torii is sealed with ink<br><small>Defeat the Crystal Beast</small>';}}
   {const B=yomiFoes&&yomiFoes.list.find(e=>e.name); // 黄泉: when its shadow falls, the ending scroll
     if(yomiFoes&&!yomiDone&&zone==='yomi'&&yomiFoes.list.every(e=>e.state==='dead'||e.F0.fake)){yomiDone=true;rankStamp('yomi');}
     if(B&&B.state==='dead'&&!endShown&&zone==='yomi'){endShown=true; // the ending follows its shadow's fall (shades left standing don't matter)

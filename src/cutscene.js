@@ -42,11 +42,11 @@ const INTROS={
     {d:1.3,a:[.45,.25],r:[1.4,1.15],h:'head',look:'head',fov:34,at:[[.15,eyes],[.7,c=>c.drum()]]},
     {d:3.3,a:[-.45,-.05],r:[5.2,4.1],h:[.4,.6],look:[1.25,1.2],side:.8,fov:50,roll:[-.06,0],pose:[0,1.32,.9,.1],
       at:[[.5,title],[.35,c=>{c.drum();c.bolt(2.6,1.4);}],[.8,c=>c.bolt(-2.6,1.4)],[1.35,c=>{c.bolt(0,-2.4);c.shake(.4);}]]}]},
-  yuki:{line:['おやすみなさい。朝はもう来ません。','Sleep now. The morning is not coming.'],shots:[
-    {d:1.7,a:[2.5,2.1],r:[3.4,2.9],h:[1.1,1.25],look:[1.1,1.15],fov:40},
-    {d:1.5,a:[.25,.05],r:[2.3,1.9],h:'head',look:'head',ly:-.12,fov:32,at:[[.35,eyes]]},
-    {d:3.2,a:[-.4,0],r:[4.8,3.8],h:[.5,.75],look:[1.05,1.05],side:.75,fov:45,pose:[0,1.32,.95,.45],
-      at:[[.5,title],[.75,c=>c.ice(2.1,.4)],[.95,c=>c.ice(-2.1,.4)],[1.3,c=>{c.ice(0,-1.8);c.shake(.2);}]]}]},
+  yuki:{line:['春は、来なかった。','Spring never came. The ice did.'],shots:[
+    {d:1.7,a:[2.6,2.2],r:[4.1,3.6],h:[.5,.8],look:[1.0,1.15],fov:44,at:[[.15,step],[.95,step]]},
+    {d:1.5,a:[.6,.35],r:[2.1,1.75],h:'head',look:'head',ly:.06,fov:36,at:[[.35,eyes]]},
+    {d:3.2,a:[-.5,-.1],r:[5.8,4.9],h:[.3,.5],look:[1.15,1.15],side:.95,fov:48,pose:[0,1.32,.95,.45],
+      at:[[.5,title],[.75,c=>c.ice(2.1,.4)],[.95,c=>c.ice(-2.1,.4)],[1.3,c=>{c.ice(0,-1.8);c.shake(.4);c.sfx.play('roar',{at:c.B.pos,pitch:.8});}]]}]},
   kagebo:{line:['私は、お前だ。','I am every step you took to get here.'],shots:[
     {d:1.5,a:[.9,.6],r:[2,1.7],h:[.2,.3],look:[.3,.9],fov:42,roll:[.08,.03],at:[[.2,step]]},
     {d:1.4,a:[2.8,2.6],r:[2.4,2.9],h:[1.75,1.85],look:[1.35,1.3],side:.6,fov:42}, // over its shoulder: you, small
@@ -56,6 +56,9 @@ export const introOf=k=>INTROS[k]||INTROS.oni;
 
 // the awakening at half health: a fast push in on the face (the world almost stands still meanwhile)
 export const AWAKE=[{d:1.75,a:[1.15,.6],r:[3.1,1.5],h:['x','head'],look:'head',fov:[52,36],roll:[.1,-.02],at:[[.1,c=>{c.B.flash=.3;}]]}];
+// a body as broad as the Crystal Beast: from its other side (clear of the arm it strikes with), further off
+const AWAKE_BIG=[{...AWAKE[0],a:[-1.2,-.45],r:[4.2,2.6],h:[.5,1.2],fov:[52,42]}];
+export const awakeOf=k=>k==='yuki'?AWAKE_BIG:AWAKE;
 // the kill: side-on while 斬 lands, the bowed head, then low and wide as the body bursts into ink (death.js 'kneel':
 // down at .95 s, melts 2.8–3.9 s of game time). `sideA` = the world angle square to the killing blow.
 export const killShots=sideA=>[

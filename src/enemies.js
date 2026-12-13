@@ -12,6 +12,7 @@ import { dressTurtle } from './turtle.js';
 import { dressKage } from './kage.js';
 import { dressRaijin } from './raijin.js';
 import { dressYuki } from './yuki.js';
+import { dressCrystal } from './crystal.js';
 import { createDeath, DEATH_LAND } from './death.js';
 import { charMaterial } from './realism.js';
 import { sfx } from './audio.js';
@@ -142,7 +143,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     // bosses: a static model skinned onto this skeleton (samurai.js / turtle.js), dressed in the
     // rest pose with the root unscaled; dressOni (code armour) is the fallback
     let oni=null;if(F.oni||F.body){root.scale.setScalar(1);root.updateMatrixWorld(true);
-      oni=F.body==='raijin'?dressRaijin(m):F.body==='yuki'?dressYuki(m,katana):F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):F.body==='kage'&&bodies.kage?dressKage(m,bodies.kage,{fake:!!F.fake}):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
+      oni=F.body==='raijin'?dressRaijin(m):F.body==='yuki'?bodies.beast?dressCrystal(m,bodies.beast,katana):dressYuki(m,katana):F.body==='turtle'&&bodies.turtle?dressTurtle(m,bodies.turtle,katana):F.body==='kage'&&bodies.kage?dressKage(m,bodies.kage,{fake:!!F.fake}):bodies.samurai?dressSamurai(m,bodies.samurai):dressOni(m);
       mats.push(...oni.mats);root.scale.setScalar(S);}
     const weapon=oni&&oni.weapon||katana;
     const eyes=[0,1].map(()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex,color:F.eye||0xff5a2a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.07);scene.add(s);noInk.push(s);return s;});
@@ -249,7 +250,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
   function updateBolts(e,dt){
     for(let i=e.bolts.length-1;i>=0;i--){const b=e.bolts[i];if((b.t-=dt)>0)continue;e.bolts.splice(i,1);b.tele&&b.tele.end();
       if(b.fx==='ink'){bossFx&&bossFx.inkStep&&bossFx.inkStep(b.x,b.z,b.r);snd('splat',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:.8,vol:.8});} // Kagebōshi: your footsteps
-      else if(b.fx==='ice'){bossFx&&bossFx.ice&&bossFx.ice(b.x,b.z,b.r,e);snd('clang',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:1.6,vol:.7});} // Yuki-onna: ice spears
+      else if(b.fx==='ice'){bossFx&&bossFx.ice&&bossFx.ice(b.x,b.z,b.r,e);snd('clang',{at:{x:b.x,y:e.pos.y,z:b.z},pitch:1.6,vol:.7});} // the Crystal Beast: ice spears
       else bossFx&&bossFx.bolt&&bossFx.bolt(b.x,b.z,e);
       for(const t of[player,...others()]){if(!t.alive())continue;
         if(Math.hypot(t.pos.x-b.x,t.pos.z-b.z)<b.r+.15)t.hurt(Math.round(rnd(b.dmg[0],b.dmg[1])),new THREE.Vector3(t.pos.x,t.pos.y+1.1,t.pos.z),null,e);}}
@@ -600,6 +601,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
     e.death.undo();
     e.mixer.update(0);
     if(e.state==='dead'||e.state==='broken'){e.root.updateMatrixWorld(true);e.death.pose(e.state==='broken'?Math.min(e.st,POSTURE.hold):e.st,e.face);}
+    if(e.oni&&e.oni.tick)e.oni.tick(dt,e,kw); // the Crystal Beast: tail, jaw, claws, breathing light
     e.leanV+=(-90*e.lean-11*e.leanV)*dt;e.lean+=e.leanV*dt;
     if(Math.abs(e.lean)>1e-3){
       e._lq=e.spine.quaternion.clone();
