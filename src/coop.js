@@ -5,6 +5,7 @@
 // drop out, the next one takes over from the bodies as they stand. Two leaders at once (two worlds that just
 // met, a hiccup): the higher `term` keeps it, then the longer reign, then the lower id.
 //   x = {cy (輪廻 cycle), z (area), al (alive), aw (paused), kf (Kekkai field), kp (Kage-nui pins), L: {t:term, a:seconds led, ...snapshot}|0,
+//        up (on their feet, a cutscene included), dn: seconds left lying fallen and waiting for a friend | 0, rv: [id, 0..1] lifting that friend | 0,
 //        k: {area: bit mask of the slain, arc: archers}, q: [[n, type, area, ...], ...]}
 // q = messages, repeated for `keep` s because the channel drops packets; each receiver takes every n once.
 //   to the leader: h hit, p parried, a posture, b bell      from the leader: H blow on a player, x effect, s sound, d deathblow
@@ -37,7 +38,7 @@ export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,o
     const set=zones[cur]&&zones[cur](),k={};
     for(const z in zones){const s=zones[z]();const m=(slain[z]||0)|(s?s.deadMask():0);if(m)k[z]=m;}
     if(arc){const m=(slain.arc||0)|arcMask();if(m)k.arc=m;}
-    return{cy:cycle,z:M.zone,al:M.alive?1:0,aw:M.away?1:0,kf:M.kf||0,kp:M.kp||0,k,q:q.slice(),
+    return{cy:cycle,z:M.zone,al:M.alive?1:0,aw:M.away?1:0,kf:M.kf||0,kp:M.kp||0,up:M.up?1:0,dn:M.dn||0,rv:M.rv||0,k,q:q.slice(),
       L:leads&&set&&cur===M.zone?{t:term,a:Math.round((now-since)/100)/10,...(mates.length?set.snapshot():{})}:0};}
   const arcMask=()=>arc.list.reduce((m,a,i)=>a.alive()?m:m|1<<i,0);
   const claim=P=>P.co.x.L&&typeof P.co.x.L==='object'&&P.co.x.z===cur?P.co.x.L:null;
@@ -117,6 +118,10 @@ export function createCoop({zones,me,online,cycle=0,kekkai={r:0,slow:1},onHurt,o
   return{net,pack,update,gifted:z=>!!gifted[z],
     // a friend is here and still standing: no reset when we fall
     busy(){const s=zones[cur]&&zones[cur]();return !!s&&(s.follow||s.held);},
+    // 助け起こし (main.js RESCUE): is a friend here still on their feet; who lies here; how far our helper has come (0..1)
+    standing:()=>mates.some(P=>P.co.x.up),
+    fallen:()=>mates.filter(P=>num(P.co.x.dn)>0).map(P=>({id:P.id,name:String(P.state&&P.state.name||'Your friend').slice(0,16),pos:proxy(P).pos,left:Math.min(99,num(P.co.x.dn))})),
+    lifted(id,pos){let k=0;for(const P of mates){const r=P.co.x.rv;if(P.co.x.up&&Array.isArray(r)&&r[0]===id&&proxy(P).pos.distanceTo(pos)<5)k=Math.max(k,Math.min(1,num(r[1])));}return k;},
     get shared(){return mates.length>0;},get leads(){return leads;},get mates(){return mates;},get leader(){return leader;},get term(){return term;},
     // friends' Kekkai fields slow the foes we lead
     slowAt(x,z){let k=1;if(leads)for(const P of mates){const f=P.co.x.kf;if(Array.isArray(f)&&Math.hypot(x-num(f[0],1e9),z-num(f[1],1e9))<kekkai.r)k=Math.min(k,kekkai.slow);

@@ -54,6 +54,8 @@ body.bossfight #duel{top:96px} /* clear of the boss bar */
 #duel em{display:block;font:bold 34px Georgia,serif;color:#fff;font-style:normal;margin-top:4px}
 #dead{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#120d0ae6 30%,#050302);display:flex;align-items:center;justify-content:center;
   color:#e8dcc4;font:34px Georgia,serif;letter-spacing:.12em;text-shadow:0 0 12px #000}
+#dead.down{background:radial-gradient(ellipse at center,#120d0a33 25%,#050302d0);align-items:flex-start;padding-top:20vh;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center}
+#dead small{display:block;margin-top:10px;font-size:18px;letter-spacing:.06em;color:#ffd9a0;line-height:1.6}
 #combat .hp i{display:block;height:100%;width:100%;background:#b3261e;transition:width .15s}
 /* 体幹 posture (enemies.js POSTURE): a thin amber bar under the HP; broken = red pulse + a 斬 cue above */
 #combat .hp b{position:absolute;left:0;top:calc(100% + 2px);height:3px;width:0;background:linear-gradient(90deg,#c98a2a,#ffd36a);border-radius:1px;transition:width .12s}
@@ -256,6 +258,8 @@ body.touch #tBell.on{display:block}
 body.touch #tDuel{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(96px + env(safe-area-inset-bottom,0px));border-color:#e8392a}body.touch #tDuel.on{display:block}
 body.touch #tMonk{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#c9a35a}body.touch #tMonk.on{display:block}
 body.touch #tHyak{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#d0453a}body.touch #tHyak.on{display:block}
+.ptag.down{background:#6b1d12dd;color:#ffd9a0}
+body.touch #tRes{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#ffc46a;z-index:6}body.touch #tRes.on{display:block}
 body.touch #tFox{display:none;right:calc(192px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));border-color:#9fd2ff}body.touch #tFox.on{display:block}
 body.touch #sk1{right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
 body.touch #sk2{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));width:58px;height:58px;font-size:26px}
@@ -390,7 +394,7 @@ body.bossfight #hyakki{top:96px}
 <button id="tAtk" class="tbtn" title="Attack">斬<small>Attack</small></button>
 <button id="tJump" class="tbtn" title="Jump">跳<small>Jump</small></button>
 <button id="tGuard" class="tbtn" title="Guard / Mikiri (F)">守<small>Guard</small></button><button id="tLock" class="tbtn" title="Lock on (Q)">的<small>Lock</small></button><div id="lockMark"></div>
-<button id="tBell" class="tbtn" title="Ring the bell">鐘<small>Bell</small></button><button id="tFox" class="tbtn" title="Pray at the fox shrine">狐<small>Pray</small></button><button id="tMonk" class="tbtn" title="Speak to the wandering monk">僧<small>Speak</small></button><button id="tHyak" class="tbtn" title="Hyakki Yako: the night parade">百<small>Parade</small></button><button id="tDuel" class="tbtn" title="Duel (G)">決<small>Duel</small></button>
+<button id="tBell" class="tbtn" title="Ring the bell">鐘<small>Bell</small></button><button id="tFox" class="tbtn" title="Pray at the fox shrine">狐<small>Pray</small></button><button id="tMonk" class="tbtn" title="Speak to the wandering monk">僧<small>Speak</small></button><button id="tHyak" class="tbtn" title="Hyakki Yako: the night parade">百<small>Parade</small></button><button id="tRes" class="tbtn" title="Lift a fallen friend">助<small>Lift</small></button><button id="tDuel" class="tbtn" title="Duel (G)">決<small>Duel</small></button>
 <div id="joy"><i></i></div>
 <div id="turn">Turn your phone sideways to play</div>
 <div id="boss">鬼 &nbsp;ONI OF THE LAST GATE<span id="bpips"></span><i><b></b></i></div>

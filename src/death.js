@@ -43,7 +43,7 @@ export function createDeath(model){
       const s=eOut(t/.4),k=ease((t-.3)/.6);                                 // kneel
       return{pitch:.1*k+bump(t,.9,.25,.04),drop:shin*.92*k,slide:-.25*s};
     },
-    pose(t,face){
+    pose(t,face,reach=0){ // reach: 'kneel' with the left hand held out (lifting a friend, main.js RESCUE)
       ax.set(Math.cos(face),0,-Math.sin(face));   // the body's left: + bends forward / swings a limb back
       if(style==='fwd'){const k=ease((t-.15)/.5),p=eIn((t-.75)/.5),r=Math.sin(cl(t/.3)*Math.PI)*.3;
         for(const s of['l','r']){rot(B[s+'Up'],-.25*k);rot(B[s+'Low'],1.5*k);}
@@ -58,7 +58,7 @@ export function createDeath(model){
         rot(B.lUp,-.15*k);rot(B.lLow,1.5*k);                                  // left knee down
         rot(B.rUp,-1.35*k);rot(B.rLow,1.4*k);                                 // right knee up
         rot(B.spine,.3*k-r);rot(B.spine1,.25*k);rot(B.spine2,.12*k);rot(B.neck,.25*k);rot(B.head,.4*k);
-        rot(B.lArm,-.15*k);
+        rot(B.lArm,-(.15+.95*reach)*k);
       }
     },
   };

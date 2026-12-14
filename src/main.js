@@ -650,7 +650,7 @@ async function loadPlayer(who='wanderer'){
   }
   act.play();ract.play();iact.play();jact.play();sact.play();kact.play();pact.play();
   JUMPS.run.action=jact;JUMPS.stand.action=JUMPS.walk.action=sact;
-  pDeath=createDeath(obj);pRoll=createRoll(obj);
+  pDeath=createDeath(obj);rescPose=createDeath(obj);rescPose.start('kneel');pRoll=createRoll(obj);
   const decoys=()=>clones?clones.targets():[]; // the Shinobi's Ninja Clones draw the foes too
   // 共闘: friends in a room share these foes (coop.js); every area's set gets its own `net`
   // Enemies clone this model, so create them before the hat/katana go on its bones.
@@ -1582,7 +1582,7 @@ function animate(moving,dt,run){
   // Idle breathing + a slow look-around, faded out while moving. The mixer only rewrites
   // a bone when its blended value changes (a static idle pose doesn't), so undo last
   // frame's offset first instead of letting it accumulate.
-  if(pDeath)pDeath.undo(); // last frame's death pose came last, so it comes off first
+  if(rescPose)rescPose.undo();if(pDeath)pDeath.undo(); // last frame's death pose came last, so it comes off first
   if(pRoll)pRoll.undo();
   slashRestore();
   if(chest)chest.quaternion.multiply(_q.setFromAxisAngle(_X,-brA));
@@ -1602,7 +1602,7 @@ function animate(moving,dt,run){
   if(slashT<0&&pDead<0)updateKatana(dt);
   if(rollT>=0&&pRoll){pRoll.pose(rollT,body.rotation.y);
     const g=pRoll.ground(rollT);if(g>0){const fy=pRoll.footY()-pl.position.y+.045;/* toe bones stand at -.045 */if(fy>0){body.position.y-=fy*g;body.updateMatrixWorld(true);}}}
-  if(pDead>=0&&pDeath)pDeath.pose(pDead,face);
+  if(pDead>=0&&pDeath)pDeath.pose(pDead,face);else if(rescW>0&&rescPose)rescPose.pose(rescW*.95,face,1); // on one knee beside a fallen friend
   poseYumi();
   updateTrail(dt);
   // Damage: sweep the blade against the dummies while an attack's active window is open.
@@ -1783,7 +1783,8 @@ setSlowField((x,z,e)=>Math.min(omy?omy.slowAt(x,z):1,nuiFx?nuiFx.slowAt(x,z,e):1
 // 共闘 co-op (coop.js): friends in a room fight the same foes
 const coop=createCoop({cycle:RINNE.cycle,online:()=>online,kekkai:KEKKAI,
   zones:{plateau:()=>enemies,shrine:()=>shrineFoes,grove:()=>groveFoes,takidera:()=>takiFoes,raiden:()=>raiFoes,lake:()=>lakeFoes,yomi:()=>yomiFoes},
-  me:()=>({zone,alive:pDead<0&&travelT<0&&!intro,away:isPaused(),kf:omy?omy.fieldAt:0,kp:nuiFx?nuiFx.list():0}),
+  me:()=>({zone,alive:pDead<0&&travelT<0&&!intro,away:isPaused(),kf:omy?omy.fieldAt:0,kp:nuiFx?nuiFx.list():0,
+    up:(pDead<0||rising)&&travelT<0,dn:downT>0&&!rising?Math.max(.1,Math.round(downT*10)/10):0,rv:resc?[resc.id,Math.min(1,Math.round(resc.t/RESCUE.hold*100)/100)]:0}),
   onHurt:(amt,dir,src)=>{if(!isPaused()&&travelT<0)playerAPI.hurt(amt,pl.position.clone().setY(pl.position.y+1.15),dir,src);},
   onSlain,onDeathblow:(e,k,d)=>onDeathblow(e,k,d),
   onGift:(e,z)=>{const id=scrollOf(e);if(id)scrolls.drop(id,e.pos.x,e.pos.z,z);}, // a boss slain while we were elsewhere: its scroll waits there
@@ -2263,12 +2264,63 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
     const kx=pl.position.x-src.pos.x,kz=pl.position.z-src.pos.z,kl=Math.hypot(kx,kz)||1;
     pKnock.set(kx/kl,kz/kl).multiplyScalar(3.2);
     sfx.play('hurt');combat.number(p,amt,'hurt');combat.splatter(p,new THREE.Vector3(kx/kl,0,kz/kl),9,.9);
-    hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.15);
-    if(php<=0){pDead=0;omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;endNui();nuiFx&&nuiFx.reset();pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
+    hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.15);if(resc&&!resc.done)resc.t=Math.max(0,resc.t-RESCUE.slip);
+    if(php<=0){pDead=0;downT=RESCUE.wait;rising=false;endRescue();omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;endNui();nuiFx&&nuiFx.reset();pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
       sfx.play('death');
       if(!hy)ast(zone).deaths++;mFight=null;if(zone==='raiden')monkFail('raiden');ki=0;ougi=null;
       pDeath&&pDeath.start(kx/kl*Math.sin(face)+kz/kl*Math.cos(face)>.2?'fwd':'back');}
   }};
+// 助け起こし RESCUE (co-op, coop.js): while a friend in the same area is still on their feet, the fallen lie where they fell
+// for `wait` s instead of waking at the arrival. A friend within `r` m who holds E (touch: #tRes) for `hold` s kneels and lifts
+// them: up again on the spot with `hp` of their HP and `inv` s of safety. A blow costs the helper `slip` s of it. R (touch: the
+// same button) gives up the wait. Everything is state in the packets (`up`, `dn`, `rv`), so a lost one costs nothing.
+const RESCUE={wait:20,r:2.2,hold:2.4,hp:.4,inv:2,slip:.8,ki:15,rise:.85};
+let downT=-1,rising=false,resc=null,rescNear=null,rescW=0,rescPose=null,resHeld=false,giveUp=false,lifted=0;const rescSeen=new Set(),beams=new Map();
+const resBtn=document.getElementById('tRes');
+resBtn?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resHeld=true;if(pDead>=0)giveUp=true;});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{resHeld=false;});
+addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat&&pDead>=0&&!(e.target&&e.target.tagName==='INPUT'))giveUp=true;});
+const endRescue=()=>{resc=null;resHeld=false;};
+// lying fallen (pDead>=0): hold the fall while someone can still come, or get up again
+function updateDown(rdt){
+  if(rising){pDead-=rdt*1.3/RESCUE.rise;if(pDead>0)return;
+    pDead=-1;downT=-1;rising=false;pInv=RESCUE.inv;pCalm=0;body.rotation.x=0;body.position.set(0,0,0);pKnock.set(0,0);return;}
+  if(downT<=0){giveUp=false;return;}
+  lifted=pDead>1.4?coop.lifted(online&&online.myId,pl.position):0;
+  if(lifted>=1){rising=true;lifted=0;pDead=Math.min(pDead,1.3);php=Math.max(1,Math.round(PHP*RESCUE.hp));sfx.play('chime',{pitch:1.1});sfx.play('bell',{pitch:1.5,vol:.4});buzz([30,40,60]);
+    combat.number(pl.position.clone().setY(pl.position.y+1.6),'助','heal');sparks.flash(pl.position.clone().setY(pl.position.y+.6));}
+  else if(!coop.standing()||giveUp&&pDead>1){downT=-1;lifted=0;} // nobody left to come: the old way, back to the arrival
+  else{if(!isPaused()&&!lifted)downT-=rdt;pDead=Math.min(pDead,2.6);}
+  giveUp=false;}
+// our side: hold E beside a fallen friend
+function updateRescue(rdt){
+  const P=pl.position,list=coop.fallen();let d0=RESCUE.r;rescNear=null;
+  if(pDead<0&&travelT<0&&!intro&&!isPaused())for(const f of list){const d=f.pos.distanceTo(P);if(d<d0){d0=d;rescNear=f;}}
+  for(const f of list)if(!rescSeen.has(f.id)){rescSeen.add(f.id);sfx.play('gong',{pitch:1.5,vol:.5});buzz([40,60,40]);}
+  for(const id of rescSeen)if(!list.some(f=>f.id===id))rescSeen.delete(id);
+  const want=rescNear&&(keys.KeyE||resHeld)&&rollT<0&&jumpT<0&&skillT<0&&slashT<0&&!nui&&!iaiDash;
+  if(resc&&resc.done){resc.hold-=rdt;if(resc.hold<=0||!list.some(f=>f.id===resc.id))endRescue();} // the packet stays until they are up
+  else if(!want)resc=null;
+  else{if(!resc||resc.id!==rescNear.id)resc={id:rescNear.id,name:rescNear.name,t:0,hold:1.5,done:false};
+    const a=Math.atan2(rescNear.pos.x-P.x,rescNear.pos.z-P.z);if(d0>.3)face+=Math.atan2(Math.sin(a-face),Math.cos(a-face))*Math.min(1,rdt*8);
+    resc.t+=rdt;if(resc.t>=RESCUE.hold){resc.done=true;kiAdd(RESCUE.ki);sfx.play('chime',{pitch:1.1});
+      showArea('<small>助け起こし</small>'+esc(resc.name)+' stands again');}}
+  const w0=rescW;rescW+=((resc&&pDead<0?1:0)-rescW)*Math.min(1,rdt*9);if(rescW<.02)rescW=0;
+  if(pDead<0&&rollT<0&&!nui&&(rescW>0||w0>0))body.position.y=rescW>0&&rescPose?-rescPose.root(rescW*.95).drop:0;
+  for(const [id,b] of beams)if(!list.some(f=>f.id===id)){scene.remove(b);noInk.splice(noInk.indexOf(b),1);b.material.dispose();beams.delete(id);}
+  for(const f of list){let b=beams.get(f.id);if(!b){b=new THREE.Mesh(beamGeo(),new THREE.MeshBasicMaterial({color:0xffc46a,map:beamTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));scene.add(b);noInk.push(b);beams.set(f.id,b);}
+    b.position.set(f.pos.x,f.pos.y+2.5,f.pos.z);b.material.opacity=(.2+.06*Math.sin(t*4))*Math.max(0,Math.min(1,(f.pos.distanceTo(P)-1.5)/4));} // a mark to find them by, gone once you are there
+  if(resBtn){const own=pDead>=0&&downT>0&&!rising;resBtn.classList.toggle('on',!!rescNear||own);resBtn.lastChild.textContent=own?'Give up':'Lift';}
+  if(deadEl){const on=pDead>=0&&downT>0&&!rising;deadEl.classList.toggle('down',on);
+    const h=on?'You have fallen<small>'+(lifted?'A friend is lifting you &middot; '+Math.round(lifted*100)+'%':'A friend can lift you &middot; '+Math.ceil(downT)+' s'+(TOUCH?'':'<br>R &nbsp;give up'))+'</small>':'You have fallen';
+    if(!rising&&deadEl._h!==h)deadEl.innerHTML=deadEl._h=h;}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let _bg=null,_bt=null;const beamGeo=()=>_bg||(_bg=new THREE.CylinderGeometry(.34,.5,5,20,1,true));
+function beamTex(){if(_bt)return _bt;const c=document.createElement('canvas');c.width=4;c.height=64;const g=c.getContext('2d'),l=g.createLinearGradient(0,0,0,64);l.addColorStop(0,'#000');l.addColorStop(1,'#fff');g.fillStyle=l;g.fillRect(0,0,4,64);return _bt=new THREE.CanvasTexture(c);}
+function rescueHint(P){if(!hintEl||pDead>=0)return;const f=resc||rescNear;
+  if(f){hintEl.style.opacity=1;hintEl.innerHTML='助 &nbsp;'+(resc?'Lifting '+esc(f.name)+' &middot; '+Math.round(Math.min(1,resc.t/RESCUE.hold)*100)+'%':'Hold '+(TOUCH?'助':'[E]')+' to lift '+esc(f.name));return;}
+  const l=coop.fallen();if(!l.length)return;l.sort((a,b)=>a.left-b.left);hintEl.style.opacity=1;
+  hintEl.innerHTML='助 &nbsp;'+esc(l[0].name)+' has fallen<br><small>'+Math.round(l[0].pos.distanceTo(P))+' m away &mdash; '+Math.ceil(l[0].left)+' s</small>';}
 // --- Passives -----------------------------------------------------------------------------
 // Parry (Wanderer): the blade snaps up into a horizontal guard across the face (CARRY.parry,
 // blended into updateCarry by parryW over PARRY.pose s), sparks fly where the hit landed, short
@@ -2936,7 +2988,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,get resc(){return{downT,rising,resc,near:rescNear,w:rescW,pDead,php,beams:beams.size,hint:hintEl&&hintEl.textContent,dead:deadEl&&deadEl.textContent};},RESCUE,keys,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
@@ -2969,12 +3021,12 @@ function frame(now){
   parryPose();sparks.update(rdt);
   if(pDead<0&&pCalm>5&&!cursed('hunger'))php=Math.min(PHP,php+6*dt); // 飢 Hunger: no regen
   if(pDead>=0){
-    pDead+=isPaused()?0:rdt;moving=running=false;jumpReq=slashReq=skillReq=false;
+    pDead+=isPaused()||rising?0:rdt;updateDown(rdt);moving=running=false;jumpReq=slashReq=skillReq=false;
     if(pDeath){const R=pDeath.root(pDead),f=R.slide-R.drop*Math.sin(R.pitch); // death.js: the fall
       body.rotation.x=R.pitch;body.position.set(Math.sin(face)*f,-R.drop*Math.cos(R.pitch),Math.cos(face)*f);
       if(!pLanded&&pDead>=DEATH_LAND[pDeath.style]){pLanded=true;const d=pDeath.style==='fwd'?.9:-.9;
         combat.splash(pl.position.x+Math.sin(face)*d,pl.position.z+Math.cos(face)*d,1.5,6);shake=Math.max(shake,.12);}}
-    if(pDead>3.6){pDead=-1;php=PHP;bellLeft=0;mirrorUsed=false;body.rotation.x=0;body.position.set(0,0,0);pDeath&&pDeath.undo(); // wake at the start of the area you fell in
+    if(pDead>3.6){pDead=-1;downT=-1;php=PHP;bellLeft=0;mirrorUsed=false;body.rotation.x=0;body.position.set(0,0,0);pDeath&&pDeath.undo(); // wake at the start of the area you fell in
       if(zone==='shrine'||zone==='grove'||zone==='takidera'||zone==='raiden'||zone==='lake'||zone==='yomi')arriveIn(zone);else{const a=startPoint('plateau');pl.position.set(a.x,0,a.z);face=a.face;pKnock.set(0,0);enemies&&enemies.reset(false);archers&&archers.reset();}} // the slain stay dead
   }
   if(travelT>=0){
@@ -2992,11 +3044,12 @@ function frame(now){
     if(cut.on&&intro.kind==='boss'&&intro.t>.5){yaw=intro.yaw;if(B.state!=='idle'&&!intro.skipped)cut.skip();} // a friend struck first
     if(pDead>=0||travelT>=0&&intro&&intro.kind!=='arrive')cut.end();
     intro=cut.on;}
+  updateRescue(rdt);if(resc){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
   if(rollT>=0||nui){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
   if(pKnock.lengthSq()>1e-4){step(pKnock.x*dt,pKnock.y*dt);pKnock.multiplyScalar(Math.exp(-8*dt));}
   if(phpEl){phpEl.firstChild.style.width=(php/PHP*100)+'%';phpEl.classList.toggle('low',php<30);}
   if(hurtEl)hurtEl.style.opacity=Math.max(hurtFlash*.9*(.35+.65*SET.flash),pDead<0&&php<30?.35+.1*Math.sin(t*5):0);
-  if(deadEl)deadEl.style.opacity=pDead>=0?Math.min(1,Math.max(0,(pDead-.6)/.8))*(pDead>3?Math.max(0,(3.6-pDead)/.6):1):0;
+  if(deadEl)deadEl.style.opacity=rising?Math.min(1,pDead):pDead>=0?Math.min(1,Math.max(0,(pDead-.6)/.8))*(pDead>3?Math.max(0,(3.6-pDead)/.6):1):0;
   // Space jumps from any state: running -> Running_Jump, walking -> quick hop (middle of
   // Jump), standing -> full Jump. Take-off speed comes from what you were doing (0 standing,
   // walk or run speed moving); in the air you can steer but not speed up.
@@ -3198,7 +3251,9 @@ function frame(now){
     if(yomiFoes&&!yomiDone&&zone==='yomi'&&yomiFoes.list.every(e=>e.state==='dead'||e.F0.fake)){yomiDone=true;rankStamp('yomi');}
     if(B&&B.state==='dead'&&!endShown&&zone==='yomi'){endShown=true; // the ending follows its shadow's fall (shades left standing don't matter)
       setTimeout(()=>{rinBtn&&rinBtn.classList.add('on');if(zone==='yomi'&&pDead<0&&!isPaused()&&!hy)showEnding(true);else endShown=false;},6500);}}
+  if(rescNear)monkReq=foxReq=bellReq=hyReq=false; // E belongs to the fallen friend
   updateFox(dt,p);if(hyakFoes)updateHyakki(dt,p);updateMonk(dt,p);
+  rescueHint(p);
   // the temple bell: ring it near the tower and every shade still standing (not the boss) comes at once
   {const bl=taki.bell,isShade=e=>!e.F0.fake&&!e.name,near=zone==='takidera'&&pDead<0&&Math.hypot(p.x-bl.x,p.z-bl.z)<3.6;
     const left=takiFoes?takiFoes.list.filter(e=>isShade(e)&&e.state!=='dead').length:0;

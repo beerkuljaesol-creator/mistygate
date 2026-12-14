@@ -123,7 +123,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
       if(P.who!==who&&!P.loading)build(P,who);
       if(!P.root)continue;
       const here=s.zone===myZone;P.root.visible=here;
-      if(P.tag){P.tag.textContent=String(s.name||'Player').slice(0,16);P.tag.style.display=here?'':'none';}
+      if(P.tag){P.tag.textContent=String(s.name||'Player').slice(0,16)+(s.x&&num(s.x.dn)>0?' · 助 '+Math.ceil(Math.min(99,num(s.x.dn))):'');P.tag.classList.toggle('down',!!(s.x&&num(s.x.dn)>0));P.tag.style.display=here?'':'none';}
       if(!here)continue;
       // stars they threw (visual only)
       if(Array.isArray(s.s))for(const a of s.s.slice(-ONLINE.maxShots)){if(!Array.isArray(a)||a.length<8)continue;const id=num(a[0]);if(id<=P.lastShot)continue;
