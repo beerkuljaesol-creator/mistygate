@@ -20,9 +20,10 @@ function lessons(w,touch){
     w==='shuriken'?(touch?'Tap the right half (or 手) to throw.':'Click to throw.'):(touch?'Tap the right half (or 斬) to strike.':'Click to strike.');
   const what=w==='ofuda'?'Throw':w==='bow'?'Shoot':w==='shuriken'?'Throw':'Strike';
   const how=w==='ofuda'?'Talismans seek their mark and stay stuck to it: skill 1 makes every one burst.':w==='bow'?'A full draw (gold flash) pierces and hits hard.':w==='shuriken'?(touch?'Each tap throws a star; tap fast for a stream.':'Each click throws a star; click fast for a stream.'):
+    w==='club'?(touch?'Tap again as the blow lands: the third one shakes the ground.':'Click again as the blow lands: the third one shakes the ground.'):
     (touch?'Tap again as the cut ends: three cuts make a combo.':'Click again as the cut ends: three cuts make a combo.');
   const grd=touch?'tap 守':'press F (or right-click while the mouse is locked)';
-  const dfl=w===null?'Your blade turns it aside.':'You roll clear of it.';
+  const dfl=w===null?'Your blade turns it aside.':w==='club'?'Your club turns it aside.':'You roll clear of it.';
   return[
     {g:'歩',t:'Walk',p:touch?'Drag the left half of the screen to walk (push far to run); drag the right half to look.':'WASD to walk, Shift to run, the mouse to look (click the game to lock it, Esc frees it).',goal:'Walk a few steps'},
     {g:'斬',t:what,p:`The practice shade waits in the ink circle. ${atk} ${how}`,goal:`Hit the practice shade ${TUT.hits} times`},

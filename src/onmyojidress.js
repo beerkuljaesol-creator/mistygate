@@ -187,4 +187,17 @@ export const dressSamuraiArcher=(obj,glb)=>dressModel(obj,glb,SAMURAI);
 export function samuraiGear(glb){ // string nocks at +top / bot along the bow, `bend` behind the grip
   const g={};glb.traverse(o=>{if(o.isMesh&&/^SA_(Bow|Arrow)/.test(o.name))g[o.name.slice(3).toLowerCase()]=o.geometry;});
   return g.bow&&g.arrow?{...g,mat:saMat(false),top:.76,bot:-.646,bend:.160}:null;}
-export const DRESS={onmyoji:dressOnmyoji,skull:dressYumitori,samurai:dressSamuraiArcher}; // CHARS.*.dress
+// 羅刹 Rasetsu: public/models/Rasetsu.glb, by blender/make_rasetsu.py over Ch24's skeleton. Cloth: the apron (fr). The glb also
+// holds his kanabō (static mesh RA_Club, grip at the origin, +Y to the head): rasetsuClub() stands in for the katana.
+let raTex=null;
+const raMat=skinning=>{
+  if(!raTex){const l=n=>{const t=new THREE.TextureLoader().load('textures/rasetsu/'+n+'.jpg');t.flipY=false;t.anisotropy=4;return t;};raTex={c:l('color'),n:l('normal'),o:l('orm')};}
+  const m=new THREE.MeshStandardMaterial({map:raTex.c,normalMap:raTex.n,normalScale:new THREE.Vector2(1,-1),roughnessMap:raTex.o,metalnessMap:raTex.o,roughness:1,metalness:.75,
+    envMapIntensity:1.1,side:THREE.DoubleSide,skinning});m.color.setScalar(1.3);m.name='rasetsu_body';return m;};
+const RASETSU={cloth:{thigh:.175,shin:.165},mat(k){
+  if(k==='eye'){const e=new THREE.MeshStandardMaterial({color:0x2a1402,emissive:0xff9a10,emissiveIntensity:1.5,roughness:.3,skinning:true});e.name='rasetsu_eye';return e;}
+  return raMat(true);}};
+export const dressRasetsu=(obj,glb)=>dressModel(obj,glb,RASETSU);
+export function rasetsuClub(glb){let g=null;glb.traverse(o=>{if(o.isMesh&&/^RA_Club/.test(o.name))g=o.geometry;});if(!g)return null;
+  const k=new THREE.Group(),c=new THREE.Mesh(g,raMat(false));c.castShadow=c.receiveShadow=true;k.add(c);k.userData.reach=1.3;return k;}
+export const DRESS={onmyoji:dressOnmyoji,skull:dressYumitori,samurai:dressSamuraiArcher,rasetsu:dressRasetsu}; // CHARS.*.dress

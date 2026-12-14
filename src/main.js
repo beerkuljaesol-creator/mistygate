@@ -38,7 +38,8 @@ import { createTenarai, tenaraiDone, resetTenarai, TUT } from './tenarai.js';
 import { createYumi, GRAV as GRAV_ARROW } from './yumi.js';
 import { createOnmyoji, CRANE, KEKKAI } from './onmyoji.js';
 import { createKageNui } from './kagenui.js';
-import { DRESS, samuraiGear, clothFrame } from './onmyojidress.js';
+import { DRESS, samuraiGear, rasetsuClub, clothFrame } from './onmyojidress.js';
+import { CLUB, createRasetsu } from './rasetsu.js';
 import { RINNE, CURSES, NUM, diff, cursed, beginCycle } from './rinne.js';
 patchColorPipeline(); // before ANY material compiles: linear lighting, sRGB out (src/realism.js)
 // Hosted as a Claude artifact, .fbx/.glb can't be served or shared (the share review only takes
@@ -476,11 +477,14 @@ const CHARS={
   // 陰陽師 Onmyōji: the user's Mixamo "Space Pirate" body (Onmyoji.fbx = her mesh + Standing 1H Magic Attack, her cast),
   // paper talismans (onmyoji.js), no sword; Kachujin's walk/run retargeted, her own clip not
   onmyoji:{file:'models/Onmyoji.fbx',body:'models/OnmyojiRobe.glb',hat:false,dress:'onmyoji',stand:true,weapon:'ofuda',passive:{dodge:.2}},
+  // 羅刹 Rasetsu: a giant in a red oni mask (Rasetsu.glb over Ch24's skeleton) with an iron club, which takes the katana's
+  // place in every carry / swing / guard (rasetsu.js CLUB). tall: metres (others 1.85); hp, speed: factors
+  rasetsu:{file:'models/Ch24.fbx',body:'models/Rasetsu.glb',dress:'rasetsu',hat:false,weapon:'club',tall:2.04,hp:1.3,speed:.9,walk:'animations/Shinobi_Walking.fbx',passive:{iron:.35}},
 };
 // Scale a loaded character to ~1.85 m and stand it on the ground.
-function fitHeight(obj){
+function fitHeight(obj,h=1.85){
   obj.updateMatrixWorld(true);
-  let bx=new THREE.Box3().setFromObject(obj);obj.scale.multiplyScalar(1.85/(bx.max.y-bx.min.y));obj.updateMatrixWorld(true);
+  let bx=new THREE.Box3().setFromObject(obj);obj.scale.multiplyScalar(h/(bx.max.y-bx.min.y));obj.updateMatrixWorld(true);
   bx=new THREE.Box3().setFromObject(obj);obj.position.y-=bx.min.y;obj.updateMatrixWorld(true);
 }
 const blankMgr=new THREE.LoadingManager();blankMgr.setURLModifier(u=>/\.(png|jpe?g|tga|tif)$/i.test(u.split('?')[0])?'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=':u); // FBX textures -> 1 px
@@ -514,6 +518,7 @@ async function loadPlayer(who='wanderer'){
     if(b3){b3.title='Shikigami, paper cranes (3)';b3.innerHTML='式<b>3</b><small>Shikigami</small>';}
     const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click throw a talisman (it sticks) · 1 Bakuhatsu (bursts them) · 2 Kekkai · 3 Shikigami');
     const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='符<small>Charm</small>';}
+  if(C.weapon==='club')clubSetup(); // 1 Senpu, 2 Jiware, 3 Kikoku
   // Textures were stripped out of the FBX files; point the loader at public/textures/.
   const mgr=new THREE.LoadingManager();
   mgr.setURLModifier(u=>{
@@ -546,7 +551,7 @@ async function loadPlayer(who='wanderer'){
   ]);
 
   // Scale to ~1.85m tall and stand on the ground.
-  body.add(obj);fitHeight(obj);
+  body.add(obj);fitHeight(obj,C.tall);
   if(bodyGlb&&!C.dress)dressShinobi(obj,bodyGlb.scene); // before the mixer/retarget maps: it edits the rest skeleton
   if(C.dress)obj.traverse(o=>{if(o.isBone&&/RightHand(Index|Middle|Ring|Pinky|Thumb)/.test(o.name))o.userData.rest0=o.quaternion.clone();}); // for updateToin's fingers
   if(C.dress&&bodyGlb)DRESS[C.dress](obj,bodyGlb.scene); // his whole look, skinned onto this skeleton (onmyojidress.js), rest pose
@@ -718,7 +723,7 @@ async function loadPlayer(who='wanderer'){
     for(const [k,n] of[['R','RightHand'],['L','LeftHand']]){const r=RT[rBoneName(obj,n)];
       if(r&&ARM[k].hand0)ARM[k].hand0=r.pre.clone().multiply(ARM[k].hand0).multiply(r.post).normalize();}
   }
-  if(hand&&!C.weapon)addKatana(hand); // the Shinobi fights with shuriken only, the archer with a bow
+  if(hand&&(!C.weapon||C.weapon==='club'))addKatana(hand,C.weapon==='club'&&bodyGlb?rasetsuClub(bodyGlb.scene):null); // the Shinobi fights with shuriken only, the archer with a bow
   // PBR pass (src/realism.js charify): Ch24's glossiness map as roughness, cloth weave on the
   // wanderer's kosode/hakama, skin a little sheen; shiny Phong parts (blade) turn metal
   const gloss=C.dress?null:new THREE.TextureLoader().load('textures/Ch24_1001_Glossiness.png');
@@ -748,13 +753,13 @@ avatarMgr.setURLModifier(u=>{const n=u.split(/[\\/]/).pop().split('?')[0];return
 async function makeAvatar(who){
   const C=CHARS[who]||CHARS.wanderer;
   const [obj,headGlb,robeGlb]=await Promise.all([new FBXLoader(C.dress?blankMgr:avatarMgr).loadAsync(C.file),C.head?new GLTFLoader().loadAsync(C.head):null,C.dress?new GLTFLoader().loadAsync(C.body).catch(e=>{console.warn(C.body,e);return null;}):null]);
-  new THREE.Group().add(obj);fitHeight(obj); // a parent like the player's body (dressWanderer works in parent space)
+  new THREE.Group().add(obj);fitHeight(obj,C.tall); // a parent like the player's body (dressWanderer works in parent space)
   if(robeGlb)DRESS[C.dress](obj,robeGlb.scene);
   obj.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=!o.userData.noShadow;o.frustumCulled=false;
     (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.shininess!==undefined){m.shininess=8;m.specular.setScalar(.12);}inkGrade(m,.5);});}});
   if(headGlb){const w=dressWanderer(obj,headGlb.scene);w.mats.forEach(m=>inkGrade(m,.5));}
-  if(!C.weapon){let hand=null;obj.traverse(o=>{if(!hand&&o.isBone&&/RightHand$/.test(o.name))hand=o;});
-    if(hand){obj.updateMatrixWorld(true);const k=attachKatana(hand);k.userData.isKatana=true;}}
+  if(!C.weapon||C.weapon==='club'){let hand=null;obj.traverse(o=>{if(!hand&&o.isBone&&/RightHand$/.test(o.name))hand=o;});
+    if(hand){obj.updateMatrixWorld(true);const k=attachKatana(hand,C.weapon==='club'&&robeGlb?rasetsuClub(robeGlb.scene):undefined);k.userData.isKatana=true;}}
   // the archer: a yumi in the left fist (static: the draw is not sent)
   if(C.hat){let hd=null;obj.traverse(o=>{if(!hd&&o.isBone&&/Head$/.test(o.name))hd=o;});if(hd){obj.updateMatrixWorld(true);addHat(hd);}}
   if(C.weapon==='bow'){let lh=null;obj.traverse(o=>{if(!lh&&o.isBone&&/LeftHand$/.test(o.name))lh=o;});
@@ -765,7 +770,7 @@ async function makeAvatar(who){
     :/Ch24/.test(m.name)?{gloss,normalScale:1}:null);
   return obj;
 }
-function myName(){const el=document.getElementById('pname');const v=(el&&el.value||'').trim().slice(0,16);return v||(myWho==='shinobi'?'Shinobi':myWho==='archer'?'Yumitori':myWho==='onmyoji'?'Onmyoji':'Wanderer');}
+function myName(){const el=document.getElementById('pname');const v=(el&&el.value||'').trim().slice(0,16);return v||(myWho==='shinobi'?'Shinobi':myWho==='archer'?'Yumitori':myWho==='onmyoji'?'Onmyoji':myWho==='rasetsu'?'Rasetsu':'Wanderer');}
 // every star we throw also goes to the other players (drawn there, harmless)
 function starOut(p,d,att,speed){shuriken.throw(p,d,att,speed);online&&online.shot(p,d,speed);}
 
@@ -846,7 +851,7 @@ function makeKatana(){
 // (solved once so that in the idle pose the blade points forward-down at ~25°, slightly
 // outward), so it swings naturally with the arm in every clip.
 const KATANA_GRIP={fingers:.035,palm:-.012,quat:[-0.3098,-0.3134,-0.0514,0.8962]};
-let katana=null,katLift=0;
+let katana=null,katLift=0,club=false,furyT=-1;const BLADE={tip:.8,trail:[.32,.8],ink:[.1,.86],smash:.72,fat:0}; // m from the grip (clubSetup: the kanabō's)
 const _kp=new THREE.Quaternion(),_kr=new THREE.Quaternion(),_kg=new THREE.Vector3(),_kt=new THREE.Vector3(),_ka=new THREE.Vector3();
 // Crouches (jump wind-up) swing the hand low enough to bury the tip; tilt the blade up about
 // the grip just enough to keep the tip above the floor, easing back afterwards.
@@ -854,7 +859,7 @@ function updateKatana(dt){
   if(!katana)return;
   katana.quaternion.fromArray(KATANA_GRIP.quat);
   katana.updateWorldMatrix(true,false);
-  katana.getWorldPosition(_kg);_kt.set(0,.8,0);katana.localToWorld(_kt);
+  katana.getWorldPosition(_kg);_kt.set(0,BLADE.tip,0);katana.localToWorld(_kt);
   const v=_kt.sub(_kg),L=v.length(),floor=groundH(_kg.x+v.x,_kg.z+v.z)+.06;
   const need=Math.max(0,Math.asin(Math.max(-1,Math.min(1,(floor-_kg.y)/L)))-Math.asin(v.y/L));
   katLift=need>katLift?need:katLift+(need-katLift)*Math.min(1,dt*8); // lift at once, settle back gently
@@ -937,7 +942,7 @@ const _idQ=new THREE.Quaternion();
 function startSwing(i,chained){
   slashFrom=chained?{hand:slashLast.hand.clone(),q:slashLast.q.clone(),twist:slashLast.twist,bend:slashLast.bend,crouch:slashLast.crouch}:null;
   slashIdx=i;slashT=0;slashNext=false;slashPrevS=0;feetPlant=chained&&feetLast.ok?'last':'clip';
-  const sw=SWINGS[i];slashAtt=combat.attack(sw.dmg,!!sw.big);
+  const sw=SWINGS[i];slashAtt=combat.attack(sw.dmg,!!sw.big);if(sw.pst)slashAtt.pst=sw.pst*clubPst();clubHit=false;
   sfx.play('swish',{k:sw.big?1.5:1.1,pitch:sw.big?.85:1});
   if(mv<.3&&!shiftLock)aimAt(2.4);
 }
@@ -1046,7 +1051,7 @@ function updateSlash(dt){
   // step in with the cut (collision-checked like walking)
   const ds=(sc-slashPrevS)*sw.lunge;slashPrevS=sc;
   if(ds>0)step(Math.sin(face)*ds,Math.cos(face)*ds);
-  if(t>T.wind-.02&&t<T.strike+.04){trailAdd();if(sw.big&&t>T.wind+.02)inkStroke.add(katana,.1,.86);}
+  if(t>T.wind-.02&&t<T.strike+.04){trailAdd();if(sw.big&&t>T.wind+.02)inkStroke.add(katana,BLADE.ink[0],BLADE.ink[1]);}
 }
 // Anatomical two-bone arm IK (world space): wrist onto T, elbow toward point P.
 // Mixamo elbows only ever bend about the forearm's local Z (measured from every clip; bone
@@ -1187,7 +1192,10 @@ function updateCarry(kw,jw){
   lerp3(W.hand,R.hand,J.hand,rb,jp,_T);
   _T.y+=Math.sin(ph*2)*.012*(1-rb)*(1-jp);_T.z+=Math.sin(ph)*.05*rb*(1-jp);
   if(jump===JUMPS.run){_T.z+=.14*jw;_T.y+=.06*jw;} // the leap leans far forward: keep the elbow bent
-  toTorso(_T);rHand.getWorldPosition(_H);_T.lerp(_H,1-w);
+  toTorso(_T);rHand.getWorldPosition(_H);
+  const IH=CARRY.idle.hand; // the club stays on the shoulder while standing too
+  if(IH)_H.lerp(toTorso(_cB.fromArray(IH)),1-kw);
+  _T.lerp(_H,1-w);
   if(parryW>0)_T.lerp(toTorso(_cB.copy(_pH)),parryW); // parry (passive): parryPose()
   // katana orientation: blade along dir, edge as close to straight down as it can be; in the
   // parry the edge follows the keys (forward into the blow, then outward on the sweep)
@@ -1197,12 +1205,12 @@ function updateCarry(kw,jw){
   _qt.setFromRotationMatrix(_m4.makeBasis(_x,_cD,_e));
   katana.quaternion.fromArray(KATANA_GRIP.quat);katana.updateWorldMatrix(true,false);katana.getWorldQuaternion(_qa);
   _qa.slerp(_qt,wo);
-  uArm.getWorldPosition(_S);fArm.getWorldPosition(_E);
+  uArm.getWorldPosition(_S);fArm.getWorldPosition(_E);if(IH)_E.lerp(_cB.fromArray(CARRY.idle.pole).applyQuaternion(_tq).add(_S),1-kw);
   lerp3(W.pole,R.pole,J.pole,rb,jp,_cP).applyQuaternion(_tq).add(_S).lerp(_E,1-w);
   if(parryW>0)_cP.lerp(_cB.copy(_pP).applyQuaternion(_tq).add(_S),parryW);
   ik2(uArm,fArm,rHand,_T,_cP,ARM.R,_qa.multiply(_ka2.fromArray(KATANA_GRIP.quat).invert()),wo);
   // left hand on the tsuka (walk guard); during a swing the slash puts it there itself
-  if(slashT<0)leftOnHilt(Math.max(w*(1-rb)*(1-jp),parryW),_tq);
+  if(slashT<0)leftOnHilt(club?(rs&&rs.k==='roar'?0:parryW):Math.max(w*(1-rb)*(1-jp),parryW),_tq);
 }
 // Left hand wrapped round the lower tsuka, CARRY.left.grip below the right hand. Its grip is
 // the right hand's mirrored through the blade plane (katana local X flipped): Mixamo's left
@@ -1389,7 +1397,7 @@ const trail=new THREE.Mesh(trailGeo,new THREE.ShaderMaterial({transparent:true,d
   fragmentShader:'uniform vec3 col;varying float va;void main(){gl_FragColor=vec4(col,va*.75);}'}));
 trail.frustumCulled=false;trail.visible=false;scene.add(trail);noInk.push(trail);
 function trailAdd(){
-  const b=new THREE.Vector3(0,.32,0),tp=new THREE.Vector3(0,.8,0);katana.updateWorldMatrix(true,false);
+  const b=new THREE.Vector3(0,BLADE.trail[0],0),tp=new THREE.Vector3(0,BLADE.trail[1],0);katana.updateWorldMatrix(true,false);
   trailPts.unshift({b:katana.localToWorld(b),t:katana.localToWorld(tp),age:0});
   if(trailPts.length>TRAIL_N)trailPts.pop();
 }
@@ -1405,7 +1413,7 @@ function updateTrail(dt){
   }
   trailGeo.attributes.position.needsUpdate=trailGeo.attributes.a.needsUpdate=true;
 }
-function addKatana(bone){katana=attachKatana(bone);makeGrip();fitGrip(katana);return katana;}
+function addKatana(bone,mesh){katana=attachKatana(bone,mesh||undefined);makeGrip();fitGrip(katana);return katana;}
 // Seat the tsuka IN the fist (the user saw it lying under the fingertips, along the fingers): with
 // the fingers curled (gripHands), each finger's 4 joints ring the handle, so the ring centres
 // (index..pinky) give the line through the fist. The tsuka runs along it (+Y = pinky → index, so
@@ -1461,8 +1469,7 @@ function makeGrip(){ // first call in the rest pose (it keeps each bone's rest r
     for(let j=1;j<=3;j++){const a=GRIP.thumb[j-1];add(find(side+'HandThumb'+j),sg*a[0],a[1]*m,a[2]*m);}}
 }
 function gripHands(){if(!katana&&!bowFist)return;for(const [b,q] of gripBones)b.quaternion.copy(q);}
-function attachKatana(bone){
-  const k=makeKatana();
+function attachKatana(bone,k=makeKatana()){
   bone.updateMatrixWorld(true);
   const ws=new THREE.Vector3();bone.getWorldScale(ws);
   const pivot=new THREE.Group();pivot.scale.set(1/ws.x,1/ws.y,1/ws.z);bone.add(pivot);
@@ -1592,7 +1599,7 @@ function animate(moving,dt,run){
   if(chest)chest.quaternion.multiply(_q.setFromAxisAngle(_X,brA));
   if(head)head.quaternion.multiply(_q.setFromAxisAngle(_Y,lkA));
   if(!torsoRest&&chest&&mv<.01&&!jump&&slashT<0&&skillT<0)captureTorsoRest();
-  parryBody();updateCarry(kw,jw);skillWrist(kw);updateIai();
+  parryBody();if(rs)rsBody();updateCarry(kw,jw);if(rs&&rs.k==='senpu'&&rs.w>.9)trailAdd();skillWrist(kw);updateIai();
   updateToin(dt);updateThrow(dt);updateSeal(dt);poseNui();poseBow(dt);
   if(skillT>=0&&skill===SKILLS.baku&&!skill.done&&skillT*skill.rate>=skill.rel&&pDead<0){skill.done=true;bakuRelease();}
   if(skillT>=0&&skill===SKILLS.tornado&&pDead<0)updateTornado(dt);
@@ -1608,21 +1615,23 @@ function animate(moving,dt,run){
   // Damage: sweep the blade against the dummies while an attack's active window is open.
   if(katana){
     combat.trackBlade(katana);
-    if(slashT>=0){const T=SWINGS[slashIdx].t;if(slashT>T.wind&&slashT<T.strike+.03&&slashAtt)combat.sweep(slashAtt);}
+    if(slashT>=0){const T=SWINGS[slashIdx].t;if(slashT>T.wind&&slashT<T.strike+.03&&slashAtt)combat.sweep(slashAtt,BLADE.fat);
+      if(club&&!clubHit&&slashT>=T.strike){clubHit=true;if(SWINGS[slashIdx].quake)clubSmash(SWINGS[slashIdx].quake,slashAtt);}}
     if(skillT>=0&&skill===SKILLS.thrust){
       const S=skill,ct=skillT*S.rate;let stroke=false;
       S.hits.forEach((w,i)=>{if(ct>=w[0]&&ct<=w[1])combat.sweep(skillAtts[i],.08);if(ct>=w[0]-.08&&ct<=w[1]+.04)stroke=true;});
-      if(stroke)inkStroke.add(katana,.1,.86);
+      if(stroke)inkStroke.add(katana,BLADE.ink[0],BLADE.ink[1]);
     }
     if(skillT>=0&&skill===SKILLS.spike){
       const S=skill,ct=skillT*S.rate;
-      if(ct>=S.swing[0]&&ct<=S.impact+.05){inkStroke.add(katana,.1,.86);combat.sweep(skillAtts[0],.08);}
+      if(ct>=S.swing[0]&&ct<=S.impact+.05){inkStroke.add(katana,BLADE.ink[0],BLADE.ink[1]);combat.sweep(skillAtts[0],.08);}
       if(!spikeDone&&ct>=S.impact){spikeDone=true;
         // the blade's tip is where the smash lands; spikes race out along the facing
-        katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,.72,0));
+        katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));
         sfx.play('slam',{pitch:1.15});
         inkSpikes.burst(_sp.x,_sp.z,Math.sin(face),Math.cos(face),skillAtts[1]);
-        hitStop=Math.max(hitStop,.1);shake=Math.max(shake,.32);
+        if(club){rsFx.quake(_sp.x,_sp.z,CLUB.jiware.quake,1);combat.area(skillAtts[1],(_sp.x+pl.position.x)/2,(_sp.z+pl.position.z)/2,CLUB.jiware.quake);} // the shock also takes whoever ran in under the leap
+        hitStop=Math.max(hitStop,.1);shake=Math.max(shake,club?.45:.32);
       }
     }
   }
@@ -1767,7 +1776,7 @@ const SKILLS={
   // measured: run-up 0-.5, leap .5-1.4 (hips +1.2 m, blade raised to 3.3 m), the blade hits
   // the ground at ~1.48 after travelling ~3.7 m; the long recovery is cut at `to`
   spike:{rate:1.1,to:2.6,in:.12,out:.4,cd:8,swing:[1.36,1.52],impact:1.48,reach:8,dmg:[24,30],spikeDmg:[44,58],el:'sk2',cdLeft:0,
-    start(){skillAtts=[combat.attack(this.dmg,true),combat.attack(this.spikeDmg,true)];spikeDone=false;if(!shiftLock)aimAt(this.reach);}},
+    start(){skillAtts=[combat.attack(this.dmg,true),combat.attack(this.spikeDmg,true)];if(club)for(const a of skillAtts)a.pst=CLUB.jiware.pst*clubPst();spikeDone=false;if(!shiftLock)aimAt(this.reach);}},
 };
 let skill=null,spikeDone=false;const _sp=new THREE.Vector3();
 let skillT=-1,slashAtt=null,skillAtts=[],hitStop=0,shake=0;
@@ -1794,7 +1803,8 @@ const coop=createCoop({cycle:RINNE.cycle,online:()=>online,kekkai:KEKKAI,
 const monk=createMonks({scene,noInk,groundH:(x,z)=>groundH(x,z)});for(const z in MONK_SPOTS)solids.push({x:MONK_SPOTS[z].x,z:MONK_SPOTS[z].z,r:.55});
 const scrolls=createScrolls({scene,noInk,groundH:(x,z)=>groundH(x,z),btn:document.getElementById('scrBtn'),panel:document.getElementById('scrolls'),
   onPick:(id,eq)=>{applyScrolls();if(id)sfx.play('chime');if(id)showArea('<small>巻物 &nbsp;'+SCROLLS[id].k+'</small>'+SCROLLS[id].name+'<br><span style="font-size:17px;letter-spacing:.08em">'+SCROLLS[id].desc+(eq?'':' &middot; press I to equip')+'</span>');}});
-function applyScrolls(){combat.setMul((scrolls.has('oni')?SCROLL_FX.dmg:1)*(1+BEAD_DMG*monk.beads()));setPostureMul(scrolls.has('yuki')?SCROLL_FX.pst:1);}
+function applyScrolls(){combat.setMul((scrolls.has('oni')?SCROLL_FX.dmg:1)*(1+BEAD_DMG*monk.beads())*(furyT>0?CLUB.roar.dmg:1));setPostureMul(scrolls.has('yuki')?SCROLL_FX.pst:1);}
+const clubPst=()=>scrolls.has('yuki')?SCROLL_FX.pst:1;
 const cdMul=()=>(scrolls.has('kage')?SCROLL_FX.cd:1)*(cursed('wither')?1.4:1); // 影 Moon Shadow; 枯 Wither (輪廻 curse)
 applyScrolls();
 // Sound (audio.js): unlocked by the first gesture (browsers start audio suspended); M or the 音 button mutes
@@ -1821,7 +1831,8 @@ function zanGlyph(g){const z=document.getElementById('zan');if(!z)return;z.query
 function startOugi(){
   const ki0=ki;  ki=0;ougi={t:0,n:0,hit:false,att:null};pInv=Math.max(pInv,1.6);slowT=Math.max(slowT,.9);shake=Math.max(shake,.2);
   sfx.play('gong');buzz([20,30,60]);const P=pl.position;
-  if(katana){zanGlyph('閃');let best=null,bd=OUGI.r*1.4;
+  if(club)startNaraku();
+  else if(katana){zanGlyph('閃');let best=null,bd=OUGI.r*1.4;
     for(const t of combat.targets)if(t.enemy&&t.alive()){const d=Math.hypot(t.pos.x-P.x,t.pos.z-P.z);if(d<bd){bd=d;best=t;}}
     iaiHit(P,best,'一閃');ougi.att=combat.attack(OUGI.dmg,true);}
   else if(omy){zanGlyph('封');omy.pentagram(P.x,P.z,OMY.starR);ougi.att=combat.attack(OUGI.dmg,true);ougi.star={x:P.x,z:P.z}; /* hits where it was drawn */sfx.play('seal');}
@@ -1832,6 +1843,7 @@ function startOugi(){
   tut.ev('ougi');}
 function updateOugi(dt){
   const o=ougi;o.t+=dt;const P=pl.position;
+  if(o.naraku){updateNaraku(o,P);return;}
   if(o.star){ // 五芒星: everything inside the star is struck once, its posture loaded
     if(!o.hit&&o.t>=OMY.starHit){o.hit=true;sfx.play('zan');shake=Math.max(shake,.35);
       const S=o.star;for(const t of combat.targets)if(t.enemy&&t.alive()&&Math.hypot(t.pos.x-S.x,t.pos.z-S.z)<OMY.starR+(t.r||.4)&&Math.abs(t.pos.y-P.y)<3){
@@ -1930,6 +1942,67 @@ function updateSeal(dt){
     ik2(up,fo,hd,_T,_P,arm,null,w);
   }
 }
+// 羅刹 RASETSU (CHARS.rasetsu, weapon 'club'; numbers and effects in rasetsu.js). `katana` is his kanabō, so carry, swings,
+// guard and parry are the Wanderer's with CLUB's poses: clubSetup() (from loadPlayer, before the body is dressed) swaps
+// SWINGS[0..2], CARRY and BLADE. `rs` = what his own skills are doing: 'senpu' (key 1: whirls `turns` times, each turn its
+// own attack, can walk) or 'roar' (key 3: foes in r reel and lose posture, then `furyT` s of fury), w = pose weight
+// (parryPose takes the arms from it). Key 2 = the leap smash, heavier. Ougi 奈落 Naraku: he leaps, SWINGS[4] comes down and
+// a wave runs out to CLUB.ougi.r. Passive `iron`: that share of blows does 40% and does not move him.
+let rs=null,rsFx=null,clubHit=false;
+function clubSetup(){
+  club=true;CLUB.swings.forEach((sw,i)=>SWINGS[i]=sw);SWINGS[4]=CLUB.naraku;for(const sw of[...CLUB.swings,CLUB.naraku]){sw.H=sw.hand.map(_v);sw.D=sw.dir.map(a=>_v(a).normalize());}
+  Object.assign(CARRY,CLUB.carry);Object.assign(BLADE,{tip:CLUB.len,trail:[.45,CLUB.len],ink:[.35,CLUB.len],smash:.95,fat:CLUB.fat});
+  const J=CLUB.jiware;Object.assign(SKILLS.spike,{rate:J.rate,cd:J.cd,dmg:J.dmg,spikeDmg:J.spikeDmg});
+  PHP=hitoMax();php=PHP;rsFx=createRasetsu({scene,noInk,groundH,ok,combat});
+  const set=(id,k,t,h)=>{const b=document.getElementById(id);k.el=b;if(b){b.title=t;b.innerHTML=h;}};SKILLS.thrust.el=SKILLS.iai.el=null;
+  set('sk1',SKILLS.senpu,'Senpu, the whirlwind (1)','旋<b>1</b><small>Senpu</small>');set('sk2',SKILLS.spike,'Jiware, split the earth (2)','地<b>2</b><small>Jiware</small>');
+  set('sk3',SKILLS.roar,'Kikoku, the oni roar: foes reel, then 8 s of fury (3)','哭<b>3</b><small>Kikoku</small>');
+  const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click swing the club (×3, the third shakes the ground) · 1 Senpu (whirl) · 2 Jiware (leap smash) · 3 Kikoku (roar)');
+  const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='砕<small>Smash</small>';}
+SKILLS.senpu={instant:true,cd:CLUB.senpu.cd,el:null,cdLeft:0,start(){rs={k:'senpu',t:0,w:0,n:-1,att:null,yaw:0};}};
+SKILLS.roar={instant:true,cd:CLUB.roar.cd,el:null,cdLeft:0,start(){rs={k:'roar',t:0,w:0,done:false};}};
+function endRs(all){if(rs&&rs.k==='senpu')body.rotation.y=face;rs=null;if(ougi&&ougi.naraku){body.position.y=0;ougi=null;}if(all){if(furyT>0){furyT=-1;applyScrolls();}rsFx&&rsFx.reset();}}
+// the ground under the club's head gives way: whatever the blow itself missed within r is caught by it
+function clubSmash(r,att){
+  katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));if(!ok(_sp.x,_sp.z))_sp.lerp(pl.position,.5);
+  rsFx.quake(_sp.x,_sp.z,r);sfx.play('slam',{pitch:1.05});combat.area(att,_sp.x,_sp.z,r);shake=Math.max(shake,.3);hitStop=Math.max(hitStop,.06);buzz(25);}
+function clubHurt(amt,p,src,iron){
+  if(furyT>0)amt*=CLUB.roar.hurt;
+  if(iron){amt*=.4;combat.number(p.clone().setY(p.y+.4),'鉄','dodge');sfx.play('clang',{pitch:.55,vol:.6});sparks.burst(p,new THREE.Vector3(0,1,0),10);src&&src.addPosture&&src.addPosture(6);}
+  return Math.max(1,Math.round(amt));}
+function rsBody(){ // the spine's share: leaning back to roar, hunched into the whirl
+  const b=rs.k==='roar'?-.36*rs.w+.10*rs.w*Math.sin(rs.t*46)*.25:.22*rs.w;body.getWorldQuaternion(_bq);_X1.set(1,0,0).applyQuaternion(_bq);
+  [spine,spine1,chest].forEach((q,i)=>{if(!q)return;slashSaved.push([q,q.quaternion.clone()]);rotateWorld(q,_qt.setFromAxisAngle(_X1,b*SPINE_SHARE[i]));});
+  if(neck){slashSaved.push([neck,neck.quaternion.clone()]);rotateWorld(neck,_qt.setFromAxisAngle(_X1,rs.k==='roar'?-.22*rs.w:-.5*b));}}
+function updateRs(dt){
+  const P=pl.position;
+  if(rs){const C=CLUB[rs.k];rs.t+=dt;const T=rs.t;
+    if(T>=C.dur+(C.out||.3)||pDead>=0)endRs();
+    else{rs.w=_sm(T/(C.in||.16))*(1-_sm((T-C.dur)/(C.out||.3)));
+      if(rs.k==='senpu'){const u=Math.max(0,Math.min(1,(T-C.in*.6)/(C.dur-C.in*.6+.12))),e=u<.12?u*u/.24:u>.88?1-(1-u)*(1-u)/.24*.88/.88:u; // spun up, even, spun down
+        rs.yaw=Math.min(1,e)*C.turns*Math.PI*2;body.rotation.y=face+rs.yaw;
+        const n=Math.min(C.turns-1,Math.floor(rs.yaw/(Math.PI*2)));
+        if(u>0&&u<1){if(n>rs.n){rs.n=n;rs.att=combat.attack(C.dmg,n===C.turns-1);rs.att.pst=C.pst*clubPst();sfx.play('swish',{k:1.6,pitch:.62+.06*n});sfx.play('whoosh',{pitch:.7,vol:.5});}
+          if(dt>0){combat.area(rs.att,P.x,P.z,C.r);rsFx.swirl(P.x,P.z,1.6);}}}
+      else if(!rs.done&&T>=C.at){rs.done=true;furyT=C.fury;applyScrolls();
+        sfx.play('roar',{pitch:1.25});sfx.play('gong',{pitch:.8,vol:.5});shake=Math.max(shake,.4);buzz([40,30,60]);rsFx.shout(P.x,P.y,P.z,C.r*.5);combat.number(P.clone().setY(P.y+2.5),'鬼哭','hurt');
+        for(const e of combat.targets)if(e.enemy&&!e.duel&&e.alive()&&Math.hypot(e.pos.x-P.x,e.pos.z-P.z)<C.r&&Math.abs(e.pos.y-P.y)<3){
+          e.addPosture&&e.addPosture(C.posture);const d=new THREE.Vector3(e.pos.x-P.x,0,e.pos.z-P.z);if(d.lengthSq()<1e-4)d.set(0,0,1);if(e.alive())e.parried&&e.parried(d.normalize(),true);}}}}
+  if(furyT>0){furyT-=dt;if(furyT<=0){furyT=-1;applyScrolls();sfx.play('poof',{vol:.4});}}
+  SKILLS.roar.el?.classList.toggle('armed',furyT>0);
+  rsFx.update(dt,P,furyT>0?Math.min(1,furyT/.6):0,t);}
+function startNaraku(){zanGlyph('落');endRs();startSwing(4,false);ougi.naraku=true;ougi.r=0;ougi.att=combat.attack(CLUB.ougi.dmg,true);slashAtt=null;sfx.play('roar',{pitch:1.1,vol:.7});} // (the wave does the damage, not the club)
+function updateNaraku(o,P){
+  const T=CLUB.naraku.t,O=CLUB.ougi,s=slashT<0?9:slashT;
+  body.position.y=s<T.strike?O.leap*Math.sin(Math.PI*Math.min(1,Math.pow(s/T.strike,.8)))**.9:0;
+  if(s<T.strike)return;
+  if(!o.hit){o.hit=true;o.t0=o.t;body.position.y=0;katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));if(!ok(_sp.x,_sp.z))_sp.copy(P);o.x=_sp.x;o.z=_sp.z;
+    rsFx.quake(o.x,o.z,5.2,1);rsFx.spikes.ring(o.x,o.z,{hit:new Set()},{waves:5,first:1.5,gap:1.75,speed:O.speed,h:[1.1,1.7],r:[.2,.3]});
+    sfx.play('slam',{pitch:.7});sfx.play('thunder',{vol:.5});sfx.play('zan');shake=Math.max(shake,.7);hitStop=Math.max(hitStop,.16);buzz([60,30,90]);}
+  o.r=Math.min(O.r,(o.t-o.t0)*O.speed+1.6); // the wave runs out; each foe is struck once, when it gets there
+  for(const e of combat.targets)if(e.enemy&&e.alive()&&!o.att.hit.has(e)&&Math.abs(e.pos.y-P.y)<3&&Math.hypot(e.pos.x-o.x,e.pos.z-o.z)<o.r+(e.r||.4)){
+    const d=new THREE.Vector3(e.pos.x-o.x,0,e.pos.z-o.z);if(d.lengthSq()<1e-4)d.set(0,0,1);combat.hit(o.att,e,e.pos.clone().setY(e.pos.y+1.2),d.normalize());if(e.alive()&&e.addPosture)e.addPosture(CLUB.ougi.posture);}
+  if(o.r>=O.r&&slashT<0)ougi=null;}
 // 弓取り YUMITORI (CHARS.archer, weapon 'bow'): no katana. Press the attack to draw, HOLD to charge, let go to
 // loose (yumi.js arrows). BOWC.min s is the quickest shot; at BOWC.full s the draw is full (gold flash): the arrow
 // pierces and hits big. Walks (no run) at BOWC.slow while drawing; aims like the shuriken (lock-on, then the best
@@ -2248,6 +2321,7 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
     const PS=charCfg&&charCfg.passive||{};
     if(!pool&&PS.parry&&katana&&skillT<0&&Math.random()<PS.parry){parryHit(p,dir,src);return;}
     if(!pool&&PS.dodge&&Math.random()<PS.dodge){dodgeHit(p,src);return;}
+    const iron=!pool&&PS.iron&&Math.random()<PS.iron;if(club)amt=clubHurt(amt,p,src,iron); // 鉄: he shrugs it off
     if(src&&src.duel){ // 決闘: another player's blow comes off the duel HP only (no 輪廻 scaling, no death)
       online&&online.duelDamage(amt);pInv=.12;hurtFlash=.7;sfx.play('hurt');combat.number(p,amt,'hurt');
       const kx=pl.position.x-src.pos.x,kz=pl.position.z-src.pos.z,kl=Math.hypot(kx,kz)||1;pKnock.set(kx/kl,kz/kl).multiplyScalar(2.6);
@@ -2262,10 +2336,10 @@ const playerAPI={pos:pl.position,alive:()=>pDead<0,
     if(mFight&&amt>0)mFight.hit=true; // 旅の僧 (shrine): struck in the fight
     php=Math.max(0,php-(godMode?0:amt));ast(zone).lost+=godMode||tut.active||hy?0:amt;buzz(amt>18?60:30);pInv=inv;pCalm=0;hurtFlash=1; // god mode (F8): hits still land and show, HP stays
     const kx=pl.position.x-src.pos.x,kz=pl.position.z-src.pos.z,kl=Math.hypot(kx,kz)||1;
-    pKnock.set(kx/kl,kz/kl).multiplyScalar(3.2);
+    pKnock.set(kx/kl,kz/kl).multiplyScalar(iron?0:club?1.8:3.2);
     sfx.play('hurt');combat.number(p,amt,'hurt');combat.splatter(p,new THREE.Vector3(kx/kl,0,kz/kl),9,.9);
     hitStop=Math.max(hitStop,.07);shake=Math.max(shake,.15);if(resc&&!resc.done)resc.t=Math.max(0,resc.t-RESCUE.slip);
-    if(php<=0){pDead=0;downT=RESCUE.wait;rising=false;endRescue();omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;endNui();nuiFx&&nuiFx.reset();pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
+    if(php<=0){pDead=0;downT=RESCUE.wait;rising=false;endRescue();omy&&omy.reset();online&&online.duelForfeit();duelQ.length=0;slashT=-1;skillT=-1;bowT=-1;chillT=0;arain=null;kabura=null;endRs(true);endNui();nuiFx&&nuiFx.reset();pLanded=false;endRoll();sealT=-1;kawaT=-1;iaiT=-1;iaiW=0;iaiDash=null;clones&&clones.dismiss(); // knocked forward -> pitch onto the face, else fall back
       sfx.play('death');
       if(!hy)ast(zone).deaths++;mFight=null;if(zone==='raiden')monkFail('raiden');ki=0;ougi=null;
       pDeath&&pDeath.start(kx/kl*Math.sin(face)+kz/kl*Math.cos(face)>.2?'fwd':'back');}
@@ -2343,6 +2417,7 @@ const _cub=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2
 // body-frame hand / blade dir / pole / edge for parryT -> _pH/_pD/_pP/_pE, and the weight parryW
 function parryPose(){
   const P=PARRY,K=CARRY.parry,t=parryT;
+  if(rs){const p=CLUB[rs.k].pose;_pH.fromArray(p.hand);_pD.fromArray(p.dir).normalize();_pP.fromArray(p.pole);_pE.fromArray(p.edge);parryW=rs.w;return;}
   if(parryT<0){parryW=guardW; // 見切り: a held guard = the parry's first key, held
     if(guardW>0){_pH.fromArray(K[0].hand);_pD.fromArray(K[0].dir).normalize();_pP.fromArray(K[0].pole);_pE.fromArray(K[0].edge).normalize();}return;}
   const r=_sm((t-P.recoil[0])/(P.recoil[1]-P.recoil[0])),s=_cub((t-P.sweep[0])/(P.sweep[1]-P.sweep[0]));
@@ -2380,7 +2455,7 @@ const MIKIRI={win:.2,rearm:.8,slow:.5,pst:38,pstDodge:24,ki:8,block:.4,blockPst:
 let guardDown=false,guardAt=-9,guardOpen=false,guardW=0,guardMiss=-9;
 // a window that closes unused locks the next one out for MIKIRI.rearm s (no rhythmic mashing); a deflect clears it
 function guardPress(){if(guardDown)return;guardDown=true;const now=performance.now()/1000;guardOpen=now-guardMiss>MIKIRI.rearm;guardAt=now;if(guardOpen)guardMiss=now+MIKIRI.win;}
-const guarding=()=>guardDown&&katana&&slashT<0&&skillT<0&&iaiT<0&&pDead<0&&rollT<0&&!ougi;
+const guarding=()=>guardDown&&katana&&!rs&&slashT<0&&skillT<0&&iaiT<0&&pDead<0&&rollT<0&&!ougi;
 function guardRelease(){guardDown=false;}
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!(e.target&&e.target.tagName==='INPUT'))guardPress();});
 addEventListener('keyup',e=>{if(e.code==='KeyF')guardRelease();});
@@ -2779,7 +2854,7 @@ onSettings(S=>{sfx.setVolumes({master:S.master,music:S.music,sfx:S.sfx,amb:S.amb
 const fox=createKitsune({scene,noInk,groundH});solids.push(...fox.solids);
 // 人魂 HITODAMA (hitodama.js): 5 lost souls hidden per area; each full set = +HITO.hp max HP for good
 const hito=createHitodama({scene,noInk,groundH});
-const hitoMax=()=>Math.round(100*(1+HITO.hp*hito.sets()));PHP=hitoMax();php=PHP;
+const hitoMax=()=>Math.round(100*(1+HITO.hp*hito.sets())*(charCfg&&charCfg.hp||1)); // 羅刹 has morePHP=hitoMax();php=PHP;
 function hitoGot(h){
   sfx.play('chime',{pitch:1.6,vol:.6});sfx.play('chime',{pitch:2.1,vol:.35,delay:.12});buzz(15);
   combat.number(pl.position.clone().setY(pl.position.y+2.2),'魂 '+h.n+'/5','heal');
@@ -2942,7 +3017,7 @@ function arriveIn(to,at=to==='shrine'||to==='grove'||to==='takidera'||to==='raid
   taki.bell.reset();bellLeft=0;ougi=null;setLock(null);mirrorUsed=false;gfxA.wait=GFX_AUTO.wait;mFight=null;if(gfxA.pending){applyGfx(gfxA.pending);gfxA.pending=null;}
   if(to==='grove'||to==='takidera')loadTaki(); // the next area's boss streams in while you're in the grove
   const a=startPoint(at);pl.position.set(a.x,groundH(a.x,a.z),a.z);face=a.face;yaw=a.face+Math.PI;
-  slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;endNui();yumi&&yumi.reset();nuiFx&&nuiFx.reset();chillT=0;
+  endRs(true);slashT=-1;slashIdx=0;slashNext=false;skillT=-1;jumpT=-1;jump=null;pKnock.set(0,0);endRoll();sealT=-1;clones&&clones.dismiss();throwT=-1;throwNext=false;shuriken.reset();omy&&omy.reset();inkTornado.reset();kawaT=-1;kawa.reset();iaiT=-1;iaiW=0;iaiDash=null;bowT=-1;arain=null;kabura=null;endNui();yumi&&yumi.reset();nuiFx&&nuiFx.reset();chillT=0;
   enemies&&enemies.reset(revive);shrineFoes&&shrineFoes.reset(revive);groveFoes&&groveFoes.reset(revive);takiFoes&&takiFoes.reset(revive);raiFoes&&raiFoes.reset(revive);lakeFoes&&lakeFoes.reset(revive);yomiFoes&&yomiFoes.reset(revive);if(!stay){archers&&archers.reset();bossFx.reset();} // slain foes stay gone for good
   document.getElementById('msg').style.opacity=0;
 }
@@ -2988,7 +3063,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,get resc(){return{downT,rising,resc,near:rescNear,w:rescW,pDead,php,beams:beams.size,hint:hintEl&&hintEl.textContent,dead:deadEl&&deadEl.textContent};},RESCUE,keys,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,CLUB,CARRY,SWINGS,get rs(){return{rs,furyT,fx:rsFx,slashT,slashIdx,ougi};},press(k){k==='slash'?slashReq=true:skillReq=k;},get resc(){return{downT,rising,resc,near:rescNear,w:rescW,pDead,php,beams:beams.size,hint:hintEl&&hintEl.textContent,dead:deadEl&&deadEl.textContent};},RESCUE,keys,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
@@ -3046,6 +3121,8 @@ function frame(now){
     intro=cut.on;}
   updateRescue(rdt);if(resc){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
   if(rollT>=0||nui){moving=running=false;jumpReq=slashReq=false;skillReq=null;}
+  if(rs){jumpReq=slashReq=false;skillReq=null;running=false;if(rs.k==='roar')moving=false;}
+  if(ougi&&ougi.naraku){moving=running=false;jumpReq=slashReq=false;}
   if(pKnock.lengthSq()>1e-4){step(pKnock.x*dt,pKnock.y*dt);pKnock.multiplyScalar(Math.exp(-8*dt));}
   if(phpEl){phpEl.firstChild.style.width=(php/PHP*100)+'%';phpEl.classList.toggle('low',php<30);}
   if(hurtEl)hurtEl.style.opacity=Math.max(hurtFlash*.9*(.35+.65*SET.flash),pDead<0&&php<30?.35+.1*Math.sin(t*5):0);
@@ -3069,6 +3146,7 @@ function frame(now){
     if(slashReq&&skillT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'baku':skillReq==='spike'?'kekkai':skillReq==='kawa'?'shiki':skillReq==='ougi'?'ougi':null;}
   else if(charCfg?.weapon==='bow'){ // the archer: a click draws (held = charge); 1 rain, 2 kabura-ya, 3 kage-nui (not in the middle of another shot)
     if(slashReq&&skillT<0)drawReq=true;slashReq=false;skillReq=skillReq==='thrust'?'rain':skillReq==='spike'?'kabura':skillReq==='kawa'&&!kabura&&!(arain&&!arain.shot)?'nui':skillReq==='ougi'?'ougi':null;}
+  else if(club)skillReq=skillReq==='thrust'?'senpu':skillReq==='kawa'?'roar':skillReq; // 羅刹: 1 Senpu, 2 Jiware (the leap), 3 Kikoku
   else if(skillReq==='kawa')skillReq=katana?'iai':null; // key 3: Kawarimi for the Shinobi, Iai Counter with a sword
   if(slashReq&&jumpT<0&&skillT<0&&iaiT<0&&katana&&pDead<0){
     if(slashT<0)startSwing(0,false);
@@ -3103,7 +3181,7 @@ function frame(now){
     moving=jumpSp>0;running=jumpSp>5; // what to blend back into when landing
   }
   else if(moving){
-    const sp=(running?7.5:3.6)*Math.min(1,len)*(slashT>=0?.35:1)*(1-MIKIRI.slow*guardW)*(bowT>=0?BOWC.slow:1)*(chillT>0?CHILL_SLOW:1); // guarding: a slow walk
+    const sp=(running?7.5:3.6)*(charCfg?.speed||1)*(rs?CLUB.senpu.speed:1)*Math.min(1,len)*(slashT>=0?.35:1)*(1-MIKIRI.slow*guardW)*(bowT>=0?BOWC.slow:1)*(chillT>0?CHILL_SLOW:1); // guarding: a slow walk
     step(mx/len*sp*dt,mz/len*sp*dt);
     if(!shiftLock){walkDir=1;const target=Math.atan2(mx,mz);let df=target-face;df=Math.atan2(Math.sin(df),Math.cos(df));face+=df*Math.min(1,dt*10);}
   }
@@ -3124,6 +3202,7 @@ function frame(now){
   body.rotation.y=face;
   if(rollT>=0&&pDead<0)updateRoll(dt);
   if(nui&&dt>0)updateNui(dt);
+  if(rsFx)updateRs(dt);
   // Kawarimi: armed for KAWA.window s, the ring at his feet; lapses with a small puff
   // Iai stance: held IAI.window s (rooted), eased in/out by iaiW; the counter dash moves him
   if(iaiT>=0){iaiT+=dt;if(iaiT>=IAI.window||pDead>=0)iaiT=-1;}
@@ -3132,7 +3211,7 @@ function frame(now){
   if(kawaT>=0){kawaT+=dt;if(kawaT>=KAWA.window){kawaT=-1;kawa.puff(pl.position,4,.3);}}
   kawa.aura(pl.position,kawaT>=0?Math.min(1,kawaT/.15,(KAWA.window-kawaT)/.4):0,t);kawa.update(dt);
   SKILLS.kawa.el?.classList.toggle('armed',kawaT>=0);SKILLS.iai.el?.classList.toggle('armed',iaiT>=0);
-  animate(moving,dt,running);
+  animate(moving||!!rs&&rs.k==='senpu',dt,running); // (his feet step round while he whirls)
   // only the current area's foes act (the others wait at their posts, far off in the mist)
   {const foes=zone==='shrine'?shrineFoes:zone==='grove'?groveFoes:zone==='takidera'?takiFoes:zone==='raiden'?raiFoes:zone==='lake'?lakeFoes:zone==='yomi'?yomiFoes:enemies;if(mixer&&online)coop.update(rdt);if(foes)foes.update(foes.follow&&isPaused()?rdt:dt);if(zone==='yomi'&&hyakFoes)hyakFoes.update(dt);}
   if(archers)archers.update(dt,zone); // they only act (and show) in their own zone

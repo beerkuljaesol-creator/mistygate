@@ -174,7 +174,7 @@ export function createEnemies({scene,noInk,combat,model,clips,attachKatana,addHa
       hurt(amt,p,dir,big,att){
         const bk=net&&this.name&&!this.F0.fake?net.bossK():1; // a boss is sturdier the more of you there are
         if(api.follow){ // the leader decides; the bar moves at once, the next snapshot corrects it
-          net.send('h',list.indexOf(this),r2(amt),big?1:0,r2(dir.x),r2(dir.z),att&&att.auto?1:0,r2(pstMul));
+          net.send('h',list.indexOf(this),r2(amt),big?1:0,r2(dir.x),r2(dir.z),att&&att.auto?1:0,r2(att&&att.pst||pstMul));
           this.leanAx.set(dir.z,0,-dir.x).normalize();this.leanV+=big?7:4;this.hp=Math.max(1,this.hp-amt*bk);return;}
         amt=Math.round(amt*bk);
         const who=att&&att.by||player;
