@@ -75,19 +75,19 @@ export function createInkSpikes({scene,noInk,groundH,ok,combat,onErupt,size=48,c
     return true;
   }
   // Burst at the impact point (x,z) aimed along (fx,fz). attack = combat.attack(...) shared.
-  function burst(x,z,fx,fz,attack){
+  function burst(x,z,fx,fz,attack,{lanes=[-.38,0,.38],tall=1}={}){
     att=attack;const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
-    combat.splash(x,z,2.6,7);
+    if(splash)combat.splash(x,z,2.6,7);
     // ring round the impact
     for(let i=0;i<7;i++){const a=i/7*6.28+rnd(-.3,.3),d=rnd(.75,1.05),ox=Math.sin(a),oz=Math.cos(a);
       spawn(x+ox*d,z+oz*d,rnd(.95,1.45),rnd(.16,.23),rnd(0,.05),ox,oz,rnd(.3,.5));}
     // three lanes fanning forward, racing outward at ~14 m/s, tallest in the middle of the run
-    for(const la of[-.38,0,.38]){
+    for(const la of lanes){
       const c=Math.cos(la),s=Math.sin(la),dx=fx*c-fz*s,dz=fx*s+fz*c,px=-dz,pz=dx;
       for(let i=0;i<7;i++){
         const d=1.5+i*.72,j=rnd(-.15,.15),k=Math.sin(Math.PI*(i+1)/8);
         const sx=x+dx*d+px*j,sz=z+dz*d+pz*j;
-        if(!spawn(sx,sz,(1.3+1.9*k)*(la?0.85:1),.22+.22*k,.06+d/14,dx,dz,rnd(.18,.34)))break; // lane stops at an edge
+        if(!spawn(sx,sz,(1.3+1.9*k)*(la?0.85:1)*tall,.22+.22*k,.06+d/14,dx,dz,rnd(.18,.34)))break; // lane stops at an edge
       }
     }
   }

@@ -518,7 +518,7 @@ async function loadPlayer(who='wanderer'){
     if(b3){b3.title='Shikigami, paper cranes (3)';b3.innerHTML='式<b>3</b><small>Shikigami</small>';}
     const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click throw a talisman (it sticks) · 1 Bakuhatsu (bursts them) · 2 Kekkai · 3 Shikigami');
     const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='符<small>Charm</small>';}
-  if(C.weapon==='club')clubSetup(); // 1 Senpu, 2 Jiware, 3 Kikoku
+  if(C.weapon==='club')clubSetup(); // 1 Senpu, 2 Brutal Smash, 3 Kikoku
   // Textures were stripped out of the FBX files; point the loader at public/textures/.
   const mgr=new THREE.LoadingManager();
   mgr.setURLModifier(u=>{
@@ -973,6 +973,7 @@ function updateSlash(dt){
   let sw=SWINGS[slashIdx];
   // combo: a queued click chains into the next swing once this one's cut has landed
   if(slashNext&&slashIdx<COMBO-1&&slashT>=sw.t.hold){startSwing(slashIdx+1,true);slashT=dt;sw=SWINGS[slashIdx];}
+  else if(brutalNext&&slashIdx>=BRUTAL&&slashIdx<BRUTAL+2&&slashT>=sw.t.hold){brutalNext=false;startSwing(slashIdx+1,true);slashT=dt;sw=SWINGS[slashIdx];} // Brutal Smash, pressed again
   if(slashT>=sw.t.dur){slashT=-1;slashIdx=0;slashNext=false;feetLast.ok=false;return;}
   const t=slashT,T=sw.t,F=slashFrom;
   const w=t<T.wind?(F?1:smooth(t/T.wind)):t<T.hold?1:1-smooth((t-T.hold)/(T.dur-T.hold));
@@ -1616,7 +1617,7 @@ function animate(moving,dt,run){
   if(katana){
     combat.trackBlade(katana);
     if(slashT>=0){const T=SWINGS[slashIdx].t;if(slashT>T.wind&&slashT<T.strike+.03&&slashAtt)combat.sweep(slashAtt,BLADE.fat);
-      if(club&&!clubHit&&slashT>=T.strike){clubHit=true;if(SWINGS[slashIdx].quake)clubSmash(SWINGS[slashIdx].quake,slashAtt);}}
+      if(club&&!clubHit&&slashT>=T.strike){clubHit=true;const sw=SWINGS[slashIdx];if(sw.quake)clubSmash(sw.quake,slashAtt,slashIdx-BRUTAL);}}
     if(skillT>=0&&skill===SKILLS.thrust){
       const S=skill,ct=skillT*S.rate;let stroke=false;
       S.hits.forEach((w,i)=>{if(ct>=w[0]&&ct<=w[1])combat.sweep(skillAtts[i],.08);if(ct>=w[0]-.08&&ct<=w[1]+.04)stroke=true;});
@@ -1630,8 +1631,7 @@ function animate(moving,dt,run){
         katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));
         sfx.play('slam',{pitch:1.15});
         inkSpikes.burst(_sp.x,_sp.z,Math.sin(face),Math.cos(face),skillAtts[1]);
-        if(club){rsFx.quake(_sp.x,_sp.z,CLUB.jiware.quake,1);combat.area(skillAtts[1],(_sp.x+pl.position.x)/2,(_sp.z+pl.position.z)/2,CLUB.jiware.quake);} // the shock also takes whoever ran in under the leap
-        hitStop=Math.max(hitStop,.1);shake=Math.max(shake,club?.45:.32);
+                hitStop=Math.max(hitStop,.1);shake=Math.max(shake,.32);
       }
     }
   }
@@ -1776,7 +1776,7 @@ const SKILLS={
   // measured: run-up 0-.5, leap .5-1.4 (hips +1.2 m, blade raised to 3.3 m), the blade hits
   // the ground at ~1.48 after travelling ~3.7 m; the long recovery is cut at `to`
   spike:{rate:1.1,to:2.6,in:.12,out:.4,cd:8,swing:[1.36,1.52],impact:1.48,reach:8,dmg:[24,30],spikeDmg:[44,58],el:'sk2',cdLeft:0,
-    start(){skillAtts=[combat.attack(this.dmg,true),combat.attack(this.spikeDmg,true)];if(club)for(const a of skillAtts)a.pst=CLUB.jiware.pst*clubPst();spikeDone=false;if(!shiftLock)aimAt(this.reach);}},
+    start(){skillAtts=[combat.attack(this.dmg,true),combat.attack(this.spikeDmg,true)];spikeDone=false;if(!shiftLock)aimAt(this.reach);}},
 };
 let skill=null,spikeDone=false;const _sp=new THREE.Vector3();
 let skillT=-1,slashAtt=null,skillAtts=[],hitStop=0,shake=0;
@@ -1946,26 +1946,37 @@ function updateSeal(dt){
 // guard and parry are the Wanderer's with CLUB's poses: clubSetup() (from loadPlayer, before the body is dressed) swaps
 // SWINGS[0..2], CARRY and BLADE. `rs` = what his own skills are doing: 'senpu' (key 1: whirls `turns` times, each turn its
 // own attack, can walk) or 'roar' (key 3: foes in r reel and lose posture, then `furyT` s of fury), w = pose weight
-// (parryPose takes the arms from it). Key 2 = the leap smash, heavier. Ougi 奈落 Naraku: he leaps, SWINGS[4] comes down and
+// (parryPose takes the arms from it). Key 2 = Brutal Smash: SWINGS[BRUTAL..+2], rooted; pressing
+// 2 again (`brutalNext`) chains the next one, the third opens a `rift` (its own attack, run by updateRs). Ougi 奈落 Naraku: he leaps, SWINGS[4] comes down and
 // a wave runs out to CLUB.ougi.r. Passive `iron`: that share of blows does 40% and does not move him.
-let rs=null,rsFx=null,clubHit=false;
+let rs=null,rsFx=null,clubHit=false,brutalNext=false,rift=null;const BRUTAL=5,brutalOn=()=>club&&slashT>=0&&slashIdx>=BRUTAL;
 function clubSetup(){
-  club=true;CLUB.swings.forEach((sw,i)=>SWINGS[i]=sw);SWINGS[4]=CLUB.naraku;for(const sw of[...CLUB.swings,CLUB.naraku]){sw.H=sw.hand.map(_v);sw.D=sw.dir.map(a=>_v(a).normalize());}
+  club=true;CLUB.swings.forEach((sw,i)=>SWINGS[i]=sw);SWINGS[4]=CLUB.naraku;CLUB.brutal.swings.forEach((sw,i)=>SWINGS[BRUTAL+i]=sw);for(const sw of[...CLUB.swings,CLUB.naraku,...CLUB.brutal.swings]){sw.H=sw.hand.map(_v);sw.D=sw.dir.map(a=>_v(a).normalize());}
   Object.assign(CARRY,CLUB.carry);Object.assign(BLADE,{tip:CLUB.len,trail:[.45,CLUB.len],ink:[.35,CLUB.len],smash:.95,fat:CLUB.fat});
-  const J=CLUB.jiware;Object.assign(SKILLS.spike,{rate:J.rate,cd:J.cd,dmg:J.dmg,spikeDmg:J.spikeDmg});
   PHP=hitoMax();php=PHP;rsFx=createRasetsu({scene,noInk,groundH,ok,combat});
-  const set=(id,k,t,h)=>{const b=document.getElementById(id);k.el=b;if(b){b.title=t;b.innerHTML=h;}};SKILLS.thrust.el=SKILLS.iai.el=null;
-  set('sk1',SKILLS.senpu,'Senpu, the whirlwind (1)','旋<b>1</b><small>Senpu</small>');set('sk2',SKILLS.spike,'Jiware, split the earth (2)','地<b>2</b><small>Jiware</small>');
+  const set=(id,k,t,h)=>{const b=document.getElementById(id);k.el=b;if(b){b.title=t;b.innerHTML=h;}};SKILLS.thrust.el=SKILLS.spike.el=SKILLS.iai.el=null;
+  set('sk1',SKILLS.senpu,'Senpu, the whirlwind (1)','旋<b>1</b><small>Senpu</small>');set('sk2',SKILLS.brutal,'Brutal Smash (2): press again for a second and a third smash','猛<b>2</b><small>Brutal Smash</small>');
   set('sk3',SKILLS.roar,'Kikoku, the oni roar: foes reel, then 8 s of fury (3)','哭<b>3</b><small>Kikoku</small>');
-  const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click swing the club (×3, the third shakes the ground) · 1 Senpu (whirl) · 2 Jiware (leap smash) · 3 Kikoku (roar)');
+  const hud=document.getElementById('hud');if(hud)hud.innerHTML=hud.innerHTML.replace(/click slash.*?Iai Counter/,'click swing the club (×3, the third shakes the ground) · 1 Senpu (whirl) · 2 Brutal Smash (press again: ×3, the third splits the floor) · 3 Kikoku (roar)');
   const ta=document.getElementById('tAtk');if(ta)ta.innerHTML='砕<small>Smash</small>';}
 SKILLS.senpu={instant:true,cd:CLUB.senpu.cd,el:null,cdLeft:0,start(){rs={k:'senpu',t:0,w:0,n:-1,att:null,yaw:0};}};
 SKILLS.roar={instant:true,cd:CLUB.roar.cd,el:null,cdLeft:0,start(){rs={k:'roar',t:0,w:0,done:false};}};
-function endRs(all){if(rs&&rs.k==='senpu')body.rotation.y=face;rs=null;if(ougi&&ougi.naraku){body.position.y=0;ougi=null;}if(all){if(furyT>0){furyT=-1;applyScrolls();}rsFx&&rsFx.reset();}}
+SKILLS.brutal={instant:true,cd:CLUB.brutal.cd,el:null,cdLeft:0,start(){brutalNext=false;startSwing(BRUTAL,false);}};
+function endRs(all){brutalNext=false;if(all)rift=null;if(rs&&rs.k==='senpu')body.rotation.y=face;rs=null;if(ougi&&ougi.naraku){body.position.y=0;ougi=null;}if(all){if(furyT>0){furyT=-1;applyScrolls();}rsFx&&rsFx.reset();}}
 // the ground under the club's head gives way: whatever the blow itself missed within r is caught by it
-function clubSmash(r,att){
+function clubSmash(r,att,n=-1){ // n: 0..2 = Brutal Smash, louder each time
   katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));if(!ok(_sp.x,_sp.z))_sp.lerp(pl.position,.5);
-  rsFx.quake(_sp.x,_sp.z,r);sfx.play('slam',{pitch:1.05});combat.area(att,_sp.x,_sp.z,r);shake=Math.max(shake,.3);hitStop=Math.max(hitStop,.06);buzz(25);}
+  rsFx.quake(_sp.x,_sp.z,r,n>0?1:0);sfx.play('slam',{pitch:n<0?1.05:.95-.12*n});combat.area(att,_sp.x,_sp.z,r);
+  shake=Math.max(shake,n<0?.3:.36+.14*n);hitStop=Math.max(hitStop,n<0?.06:.07+.03*n);buzz(n<0?25:30+20*n);
+  if(n>=0&&SWINGS[BRUTAL+n].rift){const G=CLUB.brutal.rift,fx=Math.sin(face),fz=Math.cos(face);
+    rift={x:_sp.x,z:_sp.z,y:pl.position.y,fx,fz,d:0,att:combat.attack(G.dmg,true)};rift.att.pst=G.pst*clubPst();rift.att.auto=true; /* never a deathblow: the smashes are */
+    rsFx.riftFrom(_sp.x,_sp.z,fx,fz,G.len);rsFx.spikes.burst(_sp.x,_sp.z,fx,fz,{hit:new Set()},{lanes:[-.30,.30],tall:.62});sfx.play('thunder',{vol:.45,pitch:.8});}}
+function updateRift(dt){ // it tears forward; each foe is struck once, when it gets there
+  const G=CLUB.brutal.rift,o=rift;o.d=Math.min(G.len,o.d+G.speed*dt);rsFx.riftTo(o.d);
+  for(const e of combat.targets)if(e.enemy&&e.alive()&&!o.att.hit.has(e)&&Math.abs(e.pos.y-o.y)<2.5){
+    const x=e.pos.x-o.x,z=e.pos.z-o.z,f=x*o.fx+z*o.fz,s=Math.abs(x*o.fz-z*o.fx),r=e.r||.4;
+    if(f>-.3&&f<o.d+r&&s<G.w+G.grow*Math.max(0,f)+r)combat.hit(o.att,e,e.pos.clone().setY(e.pos.y+1.1),new THREE.Vector3(o.fx,0,o.fz));}
+  if(o.d>=G.len)rift=null;}
 function clubHurt(amt,p,src,iron){
   if(furyT>0)amt*=CLUB.roar.hurt;
   if(iron){amt*=.4;combat.number(p.clone().setY(p.y+.4),'鉄','dodge');sfx.play('clang',{pitch:.55,vol:.6});sparks.burst(p,new THREE.Vector3(0,1,0),10);src&&src.addPosture&&src.addPosture(6);}
@@ -1989,7 +2000,8 @@ function updateRs(dt){
         for(const e of combat.targets)if(e.enemy&&!e.duel&&e.alive()&&Math.hypot(e.pos.x-P.x,e.pos.z-P.z)<C.r&&Math.abs(e.pos.y-P.y)<3){
           e.addPosture&&e.addPosture(C.posture);const d=new THREE.Vector3(e.pos.x-P.x,0,e.pos.z-P.z);if(d.lengthSq()<1e-4)d.set(0,0,1);if(e.alive())e.parried&&e.parried(d.normalize(),true);}}}}
   if(furyT>0){furyT-=dt;if(furyT<=0){furyT=-1;applyScrolls();sfx.play('poof',{vol:.4});}}
-  SKILLS.roar.el?.classList.toggle('armed',furyT>0);
+  if(rift&&dt>0)updateRift(dt);
+  SKILLS.roar.el?.classList.toggle('armed',furyT>0);SKILLS.brutal.el?.classList.toggle('armed',brutalOn()&&(brutalNext||slashIdx<BRUTAL+2&&slashT>SWINGS[slashIdx].t.wind));
   rsFx.update(dt,P,furyT>0?Math.min(1,furyT/.6):0,t);}
 function startNaraku(){zanGlyph('落');endRs();startSwing(4,false);ougi.naraku=true;ougi.r=0;ougi.att=combat.attack(CLUB.ougi.dmg,true);slashAtt=null;sfx.play('roar',{pitch:1.1,vol:.7});} // (the wave does the damage, not the club)
 function updateNaraku(o,P){
@@ -3146,7 +3158,8 @@ function frame(now){
     if(slashReq&&skillT<0)throwReq=true;slashReq=false;skillReq=skillReq==='thrust'?'baku':skillReq==='spike'?'kekkai':skillReq==='kawa'?'shiki':skillReq==='ougi'?'ougi':null;}
   else if(charCfg?.weapon==='bow'){ // the archer: a click draws (held = charge); 1 rain, 2 kabura-ya, 3 kage-nui (not in the middle of another shot)
     if(slashReq&&skillT<0)drawReq=true;slashReq=false;skillReq=skillReq==='thrust'?'rain':skillReq==='spike'?'kabura':skillReq==='kawa'&&!kabura&&!(arain&&!arain.shot)?'nui':skillReq==='ougi'?'ougi':null;}
-  else if(club)skillReq=skillReq==='thrust'?'senpu':skillReq==='kawa'?'roar':skillReq; // 羅刹: 1 Senpu, 2 Jiware (the leap), 3 Kikoku
+  else if(club){skillReq=skillReq==='thrust'?'senpu':skillReq==='spike'?'brutal':skillReq==='kawa'?'roar':skillReq; // 羅刹: 1 Senpu, 2 Brutal Smash, 3 Kikoku
+    if(brutalOn()){moving=running=false;if(skillReq==='brutal'&&slashT>.12)brutalNext=true;skillReq=null;}} // rooted; 2 again = the next smash
   else if(skillReq==='kawa')skillReq=katana?'iai':null; // key 3: Kawarimi for the Shinobi, Iai Counter with a sword
   if(slashReq&&jumpT<0&&skillT<0&&iaiT<0&&katana&&pDead<0){
     if(slashT<0)startSwing(0,false);
