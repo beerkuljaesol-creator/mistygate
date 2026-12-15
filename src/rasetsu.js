@@ -26,10 +26,10 @@ export const CLUB={
     pole:[-.75,-.4,-.4],twist:[-.15,.1],bend:[-.34,.60],lunge:1.1,drop:0,lead:'R',stride:0,noLegs:true,pst:2,
     t:{wind:.52,strike:.68,hold:1.15,dur:1.7},dmg:[40,52],big:true},
   // the club rides on his right shoulder, one-handed; `hand`/`pole` replace the idle clip's arm
-  carry:{idle:{hand:[-.30,1.30,.30],dir:[.10,.80,-.60],pole:[-.75,-.7,-.05]},
-    walk:{hand:[-.30,1.31,.30],dir:[.10,.80,-.60],pole:[-.75,-.7,-.05]},
-    run:{hand:[-.31,1.30,.27],dir:[.08,.74,-.67],pole:[-.75,-.7,-.15]},
-    jump:{hand:[-.32,1.34,.26],dir:[.06,.80,-.60],pole:[-.8,-.6,-.1]}},
+  carry:{idle:{hand:[-.40,1.28,.26],dir:[-.18,.78,-.60],pole:[-.75,-.7,-.05],edge:[0,0,1]}, // out beside the shoulder, not through its armour; edge = where the knuckles face (else down: the wrist bent back)
+    walk:{hand:[-.40,1.29,.26],dir:[-.18,.78,-.60],pole:[-.75,-.7,-.05]},
+    run:{hand:[-.41,1.28,.24],dir:[-.20,.72,-.66],pole:[-.75,-.7,-.15]},
+    jump:{hand:[-.42,1.32,.23],dir:[-.22,.78,-.60],pole:[-.8,-.6,-.1]}},
   // 1 旋風 Senpū: `turns` turns in `dur` s, every turn its own attack round him; he can still walk
   senpu:{cd:7,in:.22,dur:1.35,out:.35,turns:3,r:1.75,speed:.8,dmg:[19,25],pst:1.6,
     pose:{hand:[-.34,1.22,.46],dir:[-.80,.02,.60],pole:[-.8,-.5,-.1],edge:[0,0,1]}},

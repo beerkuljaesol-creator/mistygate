@@ -742,7 +742,7 @@ async function loadPlayer(who='wanderer'){
   if(archers)coop.archers(archers);
   // online play (src/online.js): our pose goes out, the other players come in as avatars
   myWho=who;myBones=[];obj.traverse(o=>{if(o.isBone)myBones.push(o);});
-  online=createOnline({scene,cam,makeAvatar,shuriken,labels:document.getElementById('ptags'),statusEl:document.getElementById('net'),combat,onDuel,rooms,
+  online=createOnline({scene,cam,makeAvatar,shuriken,labels:document.getElementById('ptags'),statusEl:document.getElementById('net'),combat,onDuel,rooms,onFx:rsSeen,
     onDuelHit:(amt,big,dir,src)=>{if(duelQ.length<16)duelQ.push([amt,big,dir,src]);}, // applied one by one as i-frames allow (duelPump), so a pause or a burst doesn't swallow them
     local:out=>({who:myWho,name:myName(),zone,pos:pl.position,body,hips,bones:myBones,katana,x:out?coop.pack():0})});}
 // Another player's character: loaded and dressed exactly like our own (same file -> same bone
@@ -1202,7 +1202,7 @@ function updateCarry(kw,jw){
   // parry the edge follows the keys (forward into the blow, then outward on the sweep)
   lerp3(W.dir,R.dir,J.dir,rb,jp,_cD).normalize().lerp(_cA.fromArray(CARRY.idle.dir).normalize(),1-w)
     .lerp(_pD,parryW).normalize().applyQuaternion(_tq);
-  _e.set(0,-1,0).lerp(_cB.copy(_pE).applyQuaternion(_tq),parryW);_e.addScaledVector(_cD,-_e.dot(_cD)).normalize();_x.crossVectors(_cD,_e);
+  (CARRY.idle.edge?_e.fromArray(CARRY.idle.edge).applyQuaternion(_tq):_e.set(0,-1,0)).lerp(_cB.copy(_pE).applyQuaternion(_tq),parryW);_e.addScaledVector(_cD,-_e.dot(_cD)).normalize();_x.crossVectors(_cD,_e);
   _qt.setFromRotationMatrix(_m4.makeBasis(_x,_cD,_e));
   katana.quaternion.fromArray(KATANA_GRIP.quat);katana.updateWorldMatrix(true,false);katana.getWorldQuaternion(_qa);
   _qa.slerp(_qt,wo);
@@ -1962,15 +1962,36 @@ function clubSetup(){
 SKILLS.senpu={instant:true,cd:CLUB.senpu.cd,el:null,cdLeft:0,start(){rs={k:'senpu',t:0,w:0,n:-1,att:null,yaw:0};}};
 SKILLS.roar={instant:true,cd:CLUB.roar.cd,el:null,cdLeft:0,start(){rs={k:'roar',t:0,w:0,done:false};}};
 SKILLS.brutal={instant:true,cd:CLUB.brutal.cd,el:null,cdLeft:0,start(){brutalNext=false;startSwing(BRUTAL,false);}};
+// 羅刹 effects for the friends: rsSend() lists one in our next packets, rsSeen() draws a friend's on our own copy of the
+// effects (rsView, made on the first one; visual only, no attack). q quake, r rift, w whirl dust, o roar, n Naraku, f fury.
+let rsView=null,rsVR=null,rsWT=0;const rsFury=new Map();
+function rsSend(k,...a){online&&online.fx(k,a);}
+function rsSeen(k,a,P){
+  const fin=v=>Number.isFinite(v)&&Math.abs(v)<1e5,[x,y,z]=a;if(!a.slice(0,3).every(fin)||!P.root)return;
+  if(Math.hypot(x-P.root.position.x,z-P.root.position.z)>12)return; // only next to them
+  if(!rsView)rsView=createRasetsu({scene,noInk,groundH,ok,combat});const V=rsView,cl=(v,a,b)=>Math.max(a,Math.min(b,fin(v)?v:a));
+  if(k==='q'){V.quake(x,z,cl(y,.5,6),a[3]>0?1:0);sfx.play('slam',{at:new THREE.Vector3(x,P.root.position.y,z),pitch:.9});}
+  else if(k==='r'){const l=Math.hypot(a[1],a[3]);if(!(l>.01))return;const fx=a[1]/l,fz=a[3]/l;V.riftFrom(x,z,fx,fz,CLUB.brutal.rift.len);rsVR={d:0};
+    V.spikes.burst(x,z,fx,fz,{hit:new Set()},{lanes:[-.30,.30],tall:.62});}
+  else if(k==='w')V.swirl(x,z,1.6);
+  else if(k==='o')V.shout(x,y,z,cl(a[3],1,8));
+  else if(k==='n'){V.quake(x,z,5.2,1);V.spikes.ring(x,z,{hit:new Set()},{waves:5,first:1.5,gap:1.75,speed:CLUB.ougi.speed,h:[1.1,1.7],r:[.2,.3]});}
+  else if(k==='f')rsFury.set(P,performance.now()/1000+cl(a[3],0,20));}
+function rsViewTick(dt){
+  if(!rsView)return;const now=performance.now()/1000;let fp=null,fk=0;
+  for(const[P,u]of rsFury){if(u<now||!P.root||!P.root.visible){rsFury.delete(P);continue;}fp=P.root.position;fk=Math.min(1,(u-now)/.6);break;}
+  if(rsVR){rsVR.d+=CLUB.brutal.rift.speed*dt;rsView.riftTo(Math.min(CLUB.brutal.rift.len,rsVR.d));if(rsVR.d>=CLUB.brutal.rift.len)rsVR=null;}
+  rsView.update(dt,fp||_v0,fk,now);}
+const _v0=new THREE.Vector3();
 function endRs(all){brutalNext=false;if(all)rift=null;if(rs&&rs.k==='senpu')body.rotation.y=face;rs=null;if(ougi&&ougi.naraku){body.position.y=0;ougi=null;}if(all){if(furyT>0){furyT=-1;applyScrolls();}rsFx&&rsFx.reset();}}
 // the ground under the club's head gives way: whatever the blow itself missed within r is caught by it
 function clubSmash(r,att,n=-1){ // n: 0..2 = Brutal Smash, louder each time
   katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));if(!ok(_sp.x,_sp.z))_sp.lerp(pl.position,.5);
-  rsFx.quake(_sp.x,_sp.z,r,n>0?1:0);sfx.play('slam',{pitch:n<0?1.05:.95-.12*n});combat.area(att,_sp.x,_sp.z,r);
+  rsFx.quake(_sp.x,_sp.z,r,n>0?1:0);rsSend('q',_sp.x,r,_sp.z,n>0?1:0);sfx.play('slam',{pitch:n<0?1.05:.95-.12*n});combat.area(att,_sp.x,_sp.z,r);
   shake=Math.max(shake,n<0?.3:.36+.14*n);hitStop=Math.max(hitStop,n<0?.06:.07+.03*n);buzz(n<0?25:30+20*n);
   if(n>=0&&SWINGS[BRUTAL+n].rift){const G=CLUB.brutal.rift,fx=Math.sin(face),fz=Math.cos(face);
     rift={x:_sp.x,z:_sp.z,y:pl.position.y,fx,fz,d:0,att:combat.attack(G.dmg,true)};rift.att.pst=G.pst*clubPst();rift.att.auto=true; /* never a deathblow: the smashes are */
-    rsFx.riftFrom(_sp.x,_sp.z,fx,fz,G.len);rsFx.spikes.burst(_sp.x,_sp.z,fx,fz,{hit:new Set()},{lanes:[-.30,.30],tall:.62});sfx.play('thunder',{vol:.45,pitch:.8});}}
+    rsFx.riftFrom(_sp.x,_sp.z,fx,fz,G.len);rsSend('r',_sp.x,fx,_sp.z,fz);rsFx.spikes.burst(_sp.x,_sp.z,fx,fz,{hit:new Set()},{lanes:[-.30,.30],tall:.62});sfx.play('thunder',{vol:.45,pitch:.8});}}
 function updateRift(dt){ // it tears forward; each foe is struck once, when it gets there
   const G=CLUB.brutal.rift,o=rift;o.d=Math.min(G.len,o.d+G.speed*dt);rsFx.riftTo(o.d);
   for(const e of combat.targets)if(e.enemy&&e.alive()&&!o.att.hit.has(e)&&Math.abs(e.pos.y-o.y)<2.5){
@@ -1994,9 +2015,9 @@ function updateRs(dt){
         rs.yaw=Math.min(1,e)*C.turns*Math.PI*2;body.rotation.y=face+rs.yaw;
         const n=Math.min(C.turns-1,Math.floor(rs.yaw/(Math.PI*2)));
         if(u>0&&u<1){if(n>rs.n){rs.n=n;rs.att=combat.attack(C.dmg,n===C.turns-1);rs.att.pst=C.pst*clubPst();sfx.play('swish',{k:1.6,pitch:.62+.06*n});sfx.play('whoosh',{pitch:.7,vol:.5});}
-          if(dt>0){combat.area(rs.att,P.x,P.z,C.r);rsFx.swirl(P.x,P.z,1.6);}}}
+          if(dt>0){combat.area(rs.att,P.x,P.z,C.r);rsFx.swirl(P.x,P.z,1.6);if((rsWT-=dt)<=0){rsWT=.1;rsSend('w',P.x,0,P.z);}}}}
       else if(!rs.done&&T>=C.at){rs.done=true;furyT=C.fury;applyScrolls();
-        sfx.play('roar',{pitch:1.25});sfx.play('gong',{pitch:.8,vol:.5});shake=Math.max(shake,.4);buzz([40,30,60]);rsFx.shout(P.x,P.y,P.z,C.r*.5);combat.number(P.clone().setY(P.y+2.5),'鬼哭','hurt');
+        sfx.play('roar',{pitch:1.25});sfx.play('gong',{pitch:.8,vol:.5});shake=Math.max(shake,.4);buzz([40,30,60]);rsFx.shout(P.x,P.y,P.z,C.r*.5);rsSend('o',P.x,P.y,P.z,C.r*.5,C.fury);rsSend('f',P.x,P.y,P.z,C.fury);combat.number(P.clone().setY(P.y+2.5),'鬼哭','hurt');
         for(const e of combat.targets)if(e.enemy&&!e.duel&&e.alive()&&Math.hypot(e.pos.x-P.x,e.pos.z-P.z)<C.r&&Math.abs(e.pos.y-P.y)<3){
           e.addPosture&&e.addPosture(C.posture);const d=new THREE.Vector3(e.pos.x-P.x,0,e.pos.z-P.z);if(d.lengthSq()<1e-4)d.set(0,0,1);if(e.alive())e.parried&&e.parried(d.normalize(),true);}}}}
   if(furyT>0){furyT-=dt;if(furyT<=0){furyT=-1;applyScrolls();sfx.play('poof',{vol:.4});}}
@@ -2009,7 +2030,7 @@ function updateNaraku(o,P){
   body.position.y=s<T.strike?O.leap*Math.sin(Math.PI*Math.min(1,Math.pow(s/T.strike,.8)))**.9:0;
   if(s<T.strike)return;
   if(!o.hit){o.hit=true;o.t0=o.t;body.position.y=0;katana.updateWorldMatrix(true,false);katana.localToWorld(_sp.set(0,BLADE.smash,0));if(!ok(_sp.x,_sp.z))_sp.copy(P);o.x=_sp.x;o.z=_sp.z;
-    rsFx.quake(o.x,o.z,5.2,1);rsFx.spikes.ring(o.x,o.z,{hit:new Set()},{waves:5,first:1.5,gap:1.75,speed:O.speed,h:[1.1,1.7],r:[.2,.3]});
+    rsSend('n',o.x,0,o.z);rsFx.quake(o.x,o.z,5.2,1);rsFx.spikes.ring(o.x,o.z,{hit:new Set()},{waves:5,first:1.5,gap:1.75,speed:O.speed,h:[1.1,1.7],r:[.2,.3]});
     sfx.play('slam',{pitch:.7});sfx.play('thunder',{vol:.5});sfx.play('zan');shake=Math.max(shake,.7);hitStop=Math.max(hitStop,.16);buzz([60,30,90]);}
   o.r=Math.min(O.r,(o.t-o.t0)*O.speed+1.6); // the wave runs out; each foe is struck once, when it gets there
   for(const e of combat.targets)if(e.enemy&&e.alive()&&!o.att.hit.has(e)&&Math.abs(e.pos.y-P.y)<3&&Math.hypot(e.pos.x-o.x,e.pos.z-o.z)<o.r+(e.r||.4)){
@@ -2859,6 +2880,19 @@ const setEl=document.getElementById('settings');
 const setSync=setEl?buildSettings(setEl,()=>showSettings(false)):()=>{};
 function showSettings(on){if(!setEl)return;setOpen=on;setEl.classList.toggle('open',on);if(on){setSync();if(document.pointerLockElement)document.exitPointerLock();}sfx.play('ui',{pitch:on?1.1:.85});}
 document.getElementById('setBtn')?.addEventListener('click',e=>{e.stopPropagation();showSettings(!setOpen);});
+// i: the controls in a panel (built from #hud's text each time, so the character's own keys show)
+const infoEl=document.getElementById('info'),infoBtn=document.getElementById('infoBtn');
+function showInfo(on){if(!infoEl)return;infoEl.classList.toggle('open',on);infoBtn&&infoBtn.classList.toggle('on',on);if(!on)return;
+  const hud=document.getElementById('hud'),sp=hud&&hud.querySelector(TOUCH?'.tkeys':'.keys'),goal=hud?hud.lastChild.textContent.trim():'',
+    esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  const row=s=>{const k=TOUCH?null:s.match(/^(WASD \/ arrows|hold click|click|scroll|mouse|[A-Z][A-Za-z0-9]*|[0-9])\s+(.*)$/); // the key in bold
+    return '<li>'+(k?'<b>'+esc(k[1])+'</b>'+esc(k[2]):esc(s))+'</li>';};
+  infoEl.innerHTML='<h4>操作 Controls</h4><ul>'+(sp?sp.textContent.split(' · ').map(row).join(''):'')+'</ul>'+(goal?'<p>'+esc(goal)+'</p>':'');}
+infoBtn&&infoBtn.addEventListener('click',e=>{e.stopPropagation();showInfo(!infoEl.classList.contains('open'));});
+infoEl&&infoEl.addEventListener('pointerdown',e=>e.stopPropagation());
+addEventListener('pointerdown',e=>{if(infoEl&&infoEl.classList.contains('open')&&e.target!==infoBtn)showInfo(false);});
+addEventListener('keydown',e=>{if(e.code==='Escape'&&infoEl&&infoEl.classList.contains('open'))showInfo(false);
+  else if(e.code==='KeyH'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'')&&infoEl&&getComputedStyle(infoBtn).display!=="none"&&document.getElementById("select")?.classList.contains("gone"))showInfo(!infoEl.classList.contains('open'));}); // H = the same as the i button
 addEventListener('keydown',e=>{if(e.code==='F10'){e.preventDefault();if(!photo&&!endOpen&&!monkOpen&&!emaki.open)showSettings(!setOpen);}else if(setOpen&&e.code==='Escape')showSettings(false);});
 onSettings((S,k)=>{if(k==='gfx'){gfxA.auto=false;gfxA.pending=null;gfxA.best=0;gfxA.t=gfxA.n=0;gfxA.wait=GFX_AUTO.wait;}applyGfx(gfxWant());});
 onSettings(S=>{sfx.setVolumes({master:S.master,music:S.music,sfx:S.sfx,amb:S.amb});setTelegraphPattern(S.pattern);});
@@ -3075,7 +3109,7 @@ function step(dx,dz){
 // Dev only (localhost): ?area=shrine|grove|grove-moon|takidera|takidera-stage starts in that area once the player is loaded.
 let devArea=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?new URLSearchParams(location.search).get('area'):null;
 let tutWant=!devArea; // 手習い: a first play starts the lessons (not when a dev ?area= jumps away)
-if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={coop,CLUB,CARRY,SWINGS,get rs(){return{rs,furyT,fx:rsFx,slashT,slashIdx,ougi};},press(k){k==='slash'?slashReq=true:skillReq=k;},get resc(){return{downT,rising,resc,near:rescNear,w:rescW,pDead,php,beams:beams.size,hint:hintEl&&hintEl.textContent,dead:deadEl&&deadEl.textContent};},RESCUE,keys,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
+if(/^(localhost|127.0.0.1)$/.test(location.hostname))window.__mg={scene,coop,CLUB,CARRY,SWINGS,get rsv(){return{view:rsView,rift:rsVR,fury:rsFury.size};},get rs(){return{rs,furyT,fx:rsFx,slashT,slashIdx,ougi};},press(k){k==='slash'?slashReq=true:skillReq=k;},get resc(){return{downT,rising,resc,near:rescNear,w:rescW,pDead,php,beams:beams.size,hint:hintEl&&hintEl.textContent,dead:deadEl&&deadEl.textContent};},RESCUE,keys,cine:{cut,intro:startIntro,awake:startAwake,kill:startKill,arrive:z=>{areaSeen.delete(z);startArrive(z);},get on(){return intro;}},step:(dx,dz)=>step(dx,dz),tut,hito,get PHP(){return PHP;},get php(){return php;},get tutFoes(){return tutFoes;},get online(){return online;},get duelLog(){return duelLogA;},get wx(){return{chill:chillT,white:whiteout,snow,dens:scene.fog.density,lakeSealed,zone};},get lake(){return lakeFoes;},get yomi(){return yomiFoes;},sp:z=>startPoint(z),get yaw(){return yaw;},set yaw(v){yaw=v;},set dist(v){dist=v;},set pitch(v){pitch=v;},get omy(){return omy;},get throwT(){return throwT;},get monk(){return monk;},get mFight(){return mFight;},get hy(){return hy;},get hyakFoes(){return hyakFoes;},get gfx(){return{lv:gfxLv,a:gfxA,apply:applyGfx,tick:gfxTick};},get mirror(){return mirrorUsed;},get end(){return{show:showEnding,get open(){return endOpen;}};},solids,fox,emaki,trail,bow:{get t(){return bowT;},draw(){drawReq=true;},set held(v){atkHeld=v;},get yumi(){return yumi;},skill(k){skillReq=k;},get rain(){return arain;},get nui(){return nui;},get pins(){return nuiFx&&nuiFx.list();},get face(){return face;}},get taki(){return takiFoes;},get rai(){return raiFoes;},scrolls:()=>scrolls,sfx,get ki(){return ki;},set ki(v){ki=v;},get ougi(){return ougi;},get lockT(){return lockT;},combat,get foes(){return enemies;},get shrineFoes(){return shrineFoes;},get groveFoes(){return groveFoes;},get archers(){return archers;},ok:(x,z)=>ok(x,z),groundH:(x,z)=>groundH(x,z),player:playerAPI,pl,body,get katana(){return katana;},SKILLS,TOIN,retoin:()=>{toinB=null;},frame:n=>{devStep=true;try{frame(n);}finally{devStep=false;}}}; // frame(now): step it by hand in a background tab
 function frame(now){
   gfxTick(now-last,!!mixer&&!!enemies&&!isPaused()&&travelT<0&&document.visibilityState==='visible');
   const rdt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
@@ -3234,7 +3268,7 @@ function frame(now){
   if(tutFoes&&(tut.lesson===2||tut.lesson===3)&&pDead<0)tutFoes.alarm(e=>e.F0.tutor&&e.state==='idle'&&Math.hypot(e.pos.x-pl.position.x,e.pos.z-pl.position.z)<9,1);
   tut.update(rdt,pl.position,zone==='plateau'&&pDead<0&&!intro&&!isPaused()&&travelT<0);
   if(clones){clones.record(t);clones.update(dt,face);} // Ninja Clone: his final pose this frame -> history
-  if(online){online.update(rdt);roomList();duelPump();drawDuel();} // our final pose out, the other players in
+  if(online){online.update(rdt);rsViewTick(rdt);roomList();duelPump();drawDuel();} // our final pose out, the other players in
   // walking through a gate's portal: island gate B -> shrine, shrine arrival torii -> island
   if(travelT<0&&pDead<0){const p=pl.position;
     if(zone==='plateau'&&!gateSealed&&pz0>GATE_B.z&&p.z<=GATE_B.z&&Math.abs(p.x)<GATE_B.half)travel('shrine');

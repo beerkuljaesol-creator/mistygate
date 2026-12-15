@@ -199,8 +199,21 @@ body.photo #cine{display:none}body.touch #cine .cs small{display:none}body.touch
 #select .card{width:220px;padding:22px 18px 20px;border:2px solid #f2e8d433;border-radius:10px;cursor:pointer;color:inherit;font:inherit;
   background:linear-gradient(#2a201a,#140f0c);box-shadow:0 6px 24px #000a;transition:transform .2s,border-color .2s,box-shadow .2s}
 #select .card.on{transform:translateY(-6px);border-color:#e8c27a;box-shadow:0 0 22px #e8c27a55,0 6px 24px #000a}
-#select .card b{display:block;width:96px;height:96px;margin:0 auto 14px;border-radius:50%;font:52px/96px Georgia,serif;font-weight:normal;
-  background:radial-gradient(circle at 40% 35%,var(--c1),var(--c2));box-shadow:inset 0 0 0 3px #f2e8d455}
+#select .card:hover{border-color:#f2e8d488}#select .card.on:hover{border-color:#e8c27a}
+/* the chosen card: a warm light behind the figure that breathes, and the figure leaning in a little; hovering does the lean too */
+#select .card{position:relative;overflow:hidden}
+#select .card::before{content:'';position:absolute;left:0;right:0;top:0;height:62%;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(ellipse 55% 60% at 50% 42%,#e8c27a44,transparent 70%)}
+#select .card.on::before{opacity:1;animation:cardGlow 3.2s ease-in-out infinite}
+#select .card .pic{transition:transform .45s cubic-bezier(.2,.7,.2,1),filter .35s;filter:brightness(.86) saturate(.92)}
+#select .card:hover .pic{transform:scale(1.2) translateY(-2px);filter:none}
+#select .card.on .pic{transform:scale(1.22) translateY(-3px);filter:none}
+#select .card > *{position:relative}
+@keyframes cardGlow{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){#select .card.on::before{animation:none}#select .card .pic{transition:none}}
+/* the half-body picture (public/textures/select/<who>.jpg: the character on the card's brown, taken in game); its edges fade into the card */
+#select .card .pic{display:block;width:100%;aspect-ratio:1;margin:-8px 0 8px;object-fit:cover;pointer-events:none;transform:scale(1.14);transform-origin:50% 30%;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 66%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 66%,transparent 100%)}
 #select .card span{display:block;font-size:22px;letter-spacing:.08em}
 #select .card small{display:block;margin-top:8px;font-size:13px;line-height:1.45;color:#cdbfa6}
 #select p{margin:0;font-size:13px;color:#b9ab93;letter-spacing:.06em}
@@ -274,10 +287,10 @@ body.touch #php{width:min(220px,30vw)}
 @keyframes hudOut{to{opacity:0}}
 /* small landscape phones: the character select must fit in ~360 px of height */
 @media (max-height:520px){#select{justify-content:flex-start;padding:14px 0;gap:12px;overflow:auto}#select h1{font-size:24px}#select h1 small{font-size:12px;margin-bottom:2px}
-  #select .card{width:190px;padding:12px 12px}#select .card b{width:56px;height:56px;font-size:30px;line-height:56px;margin-bottom:8px}#select .card span{font-size:18px}#select .card small{font-size:12px}}
+  #select .card{width:190px;padding:12px 12px}#select .card .pic{width:110px;margin:-4px auto 4px}#select .card span{font-size:18px}#select .card small{font-size:12px}}
 #select{overflow:auto;justify-content:safe center}
 @media (max-width:520px){#select{gap:14px;padding:16px 0}#select h1{font-size:24px}#select .cards{gap:12px}
-  #select .card{width:42vw;padding:12px 8px}#select .card b{width:56px;height:56px;font-size:30px;line-height:56px;margin-bottom:8px}#select .card span{font-size:16px}#select .card small{font-size:11px}
+  #select .card{width:42vw;padding:12px 8px}#select .card .pic{width:70%;margin:-4px auto 2px}#select .card span{font-size:16px}#select .card small{font-size:11px}
   #pname{width:150px}}
 #turn{display:none}
 body:has(#select.show) #turn{display:none!important}
@@ -290,6 +303,20 @@ body:has(#select.show) #turn{display:none!important}
 #snd{position:fixed;right:calc(132px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:3;padding:4px 10px;border-radius:14px;
   border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}
 #snd.off{opacity:.55;text-decoration:line-through}
+/* i: the controls (the text of #hud, which main.js rewrites per character and never shows itself) in a panel under it */
+#hud{display:none!important}
+#infoBtn{position:fixed;right:calc(178px + env(safe-area-inset-right,0px));top:calc(46px + env(safe-area-inset-top,0px));z-index:3;width:29px;height:29px;padding:0;border-radius:50%;
+  border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:italic bold 16px Georgia,serif;cursor:pointer}
+#infoBtn.on{background:#e8c98a;color:#140e0a}
+#info{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(84px + env(safe-area-inset-top,0px));z-index:11;display:none;width:min(380px,calc(100vw - 28px));
+  max-height:calc(100vh - 110px);overflow:auto;padding:12px 16px;border-radius:10px;border:1px solid #fff3dc55;background:#140e0aee;color:var(--hud);
+  font:13px/1.55 Georgia,serif;box-shadow:0 6px 24px #0008}
+#info.open{display:block}
+#info h4{margin:0 0 6px;font:15px "Yu Mincho","MS Mincho",Georgia,serif;color:#e8c98a;letter-spacing:.05em}
+#info ul{margin:0;padding:0;list-style:none}#info li{display:flex;gap:8px;padding:2px 0;border-bottom:1px solid #fff3dc14}
+#info li b{flex:0 0 100px;color:#f2e8d4;font-weight:normal}
+#info p{margin:8px 0 0;color:#e8c98a}
+body.photo #infoBtn,body.photo #info,body.cine #infoBtn,body.cine #info{display:none!important}
 /* 妖怪絵巻 emaki (emaki.js): a hand-scroll of pages, scrolls sideways; the game pauses while open */
 #emBtn{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:calc(80px + env(safe-area-inset-top,0px));z-index:3;padding:4px 10px;border-radius:14px;
   border:1px solid #fff3dc88;background:#140e0a99;color:var(--hud);font:15px "Yu Mincho","MS Mincho",Georgia,serif;cursor:pointer}#emBtn small{margin-left:5px;font:12px Georgia,serif;color:#e8c98a}
@@ -381,7 +408,7 @@ body.bossfight #hyakki{top:96px}
   <feDisplacementMap in="SourceGraphic" scale="110" xChannelSelector="R" yChannelSelector="G"/></filter>
   <filter id="brush"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="v"></div>
-<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · 3 Iai Counter · 4 Ougi (full 気) · F guard (見切り: just before a hit) · Q lock-on · G duel (online) · F9 photo · I ink scrolls · M sound · F10 settings · B bestiary · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
+<div id="hud"><span class="keys">WASD / arrows move · Shift run · Space jump · mouse to look · Ctrl shift lock · click slash (×3 combo) · 1 Thrust Slash · 2 Ink Spike · 3 Iai Counter · 4 Ougi (full 気) · F guard (見切り: just before a hit) · Q lock-on · G duel (online) · F9 photo · I ink scrolls · M sound · H this list · F10 settings · B bestiary · scroll to zoom · O ink lines · P ink style</span><span class="tkeys">Left thumb moves (push far to run) · drag right side to look · pinch to zoom</span><br>Climb the stone steps to the red gate</div>
 <div id="xhair"></div>
 <div id="lock">Click the game to look around with the mouse · Esc frees the cursor</div>
 <div id="hurt"></div>
@@ -404,16 +431,16 @@ body.bossfight #hyakki{top:96px}
 <div id="select">
   <h1><small>旅人を選べ</small>Choose your character</h1>
   <div class="cards">
-    <button class="card" data-char="wanderer"><b style="--c1:#c8362a;--c2:#5a120c">旅</b><span>The Wanderer</span>
-      <small>A grey-bearded, scarred old samurai under a black jingasa: black kosode and hakama, red obi. 3 Iai Counter: wait in the stance, the next blow sends him dashing through with a draw cut. <i>Passive: parries 30% of enemy blows.</i></small></button>
-    <button class="card" data-char="shinobi"><b style="--c1:#9c2a22;--c2:#16181b">忍</b><span>The Shinobi</span>
-      <small>A skull-faced, hooded ninja in flame-edged grey cloth and aged gold, with a blood-red scarf. No sword: click to throw shuriken; 1 Shuriken Tornado, 2 Ninja Clone, 3 Kawarimi (a log takes the next hit). <i>Passive: dodges 30% of enemy attacks.</i></small></button>
-    <button class="card" data-char="archer"><b style="--c1:#c8862f;--c2:#470d12">弓</b><span>The Yumitori</span>
-      <small>A skull-faced samurai archer under a horned red jingasa: crimson plates laced in white, gold trim and a recurve bow. Hold click to draw, release to loose; a full draw pierces. 1 Rain of Arrows, 2 Kabura-ya (a whistling arrow that shakes every foe near where it lands), 3 Kage-nui (leap back and pin their shadows). <i>Passive: dodges 25% of enemy attacks.</i></small></button>
-    <button class="card" data-char="onmyoji"><b style="--c1:#6a4f8e;--c2:#1c1030">陰</b><span>The Onmyōji</span>
-      <small>A spirit-binder who fights with paper. Click to throw talismans that seek their mark and stick. 1 Bakuhatsu (every stuck talisman bursts), 2 Kekkai (a barrier that slows foes), 3 Shikigami (paper cranes that strike). <i>Passive: dodges 20% of enemy attacks.</i></small></button>
-    <button class="card" data-char="rasetsu"><b style="--c1:#c9231a;--c2:#2a0504">鬼</b><span>The Rasetsu</span>
-      <small>A giant in a red oni mask and a tiger skin, with a spiked iron club. Slow, tough (+30% HP), and every blow cracks their posture; the third shakes the ground. 1 Senpu (whirl), 2 Brutal Smash (the club comes down on the floor; press again for a second and a third, which splits it open), 3 Kikoku (a roar that staggers, then 8 s of fury). <i>Passive: shrugs off 35% of enemy blows.</i></small></button>
+    <button class="card" data-char="wanderer"><img class="pic" src="textures/select/wanderer.jpg" alt="" draggable="false"><span>The Wanderer</span>
+      <small>A scarred old samurai with a katana. Thrust Slash, Ink Spike, Iai Counter. <i>Parries 30% of blows.</i></small></button>
+    <button class="card" data-char="shinobi"><img class="pic" src="textures/select/shinobi.jpg" alt="" draggable="false"><span>The Shinobi</span>
+      <small>A skull-faced ninja who throws shuriken. Tornado, Ninja Clone, Kawarimi. <i>Dodges 30% of attacks.</i></small></button>
+    <button class="card" data-char="archer"><img class="pic" src="textures/select/archer.jpg" alt="" draggable="false"><span>The Yumitori</span>
+      <small>A skull-faced samurai archer: hold to draw. Rain of Arrows, Kabura-ya, Kage-nui. <i>Dodges 25% of attacks.</i></small></button>
+    <button class="card" data-char="onmyoji"><img class="pic" src="textures/select/onmyoji.jpg" alt="" draggable="false"><span>The Onmyōji</span>
+      <small>A spirit-binder who throws talismans. Bakuhatsu, Kekkai, Shikigami. <i>Dodges 20% of attacks.</i></small></button>
+    <button class="card" data-char="rasetsu"><img class="pic" src="textures/select/rasetsu.jpg" alt="" draggable="false"><span>The Rasetsu</span>
+      <small>A slow, tough oni giant with an iron club. Senpu, Brutal Smash, Kikoku. <i>Shrugs off 35% of blows.</i></small></button>
   </div>
   <label>Your name <input id="pname" maxlength="16" autocomplete="off" spellcheck="false" placeholder="shown to other players"></label>
   <div id="room"><b>友 Play with friends</b>
@@ -421,11 +448,12 @@ body.bossfight #hyakki{top:96px}
     <div class="in" hidden>Room <span class="code"></span><button class="copy">Copy invite link</button><button class="leave">Leave</button></div>
     <div class="who"></div><div class="say" role="status"></div></div>
   <p>Click a character · or ← → and Enter</p>
-  <p class="credit">Shinobi design after “Ninja BlackFlame” by Marcus Dublin</p>
+  <p class="credit">Game Design by Chananon Jitpreeda (Fender) · Copyright © 2026 all rights reserved by Chananon Jitpreeda (Fender)</p>
 </div>
 <div id="loading">Loading…</div>
 <button id="swap"title="Back to character select">⇄ Character</button>
 <button id="snd" title="Sound on/off (M)">音</button>
+<button id="infoBtn" title="Controls and help (H)">i</button><div id="info"></div>
 <button id="setBtn" title="Settings (F10)">設</button><button id="emBtn" title="Yokai Emaki bestiary (B)">絵</button><div id="emaki"></div><div id="cine"><div class="ct"><div class="ck"></div><div class="cb"></div><div class="cn"></div></div><div class="cl"></div><button class="cs" tabindex="-1">Skip <small class="keys">(Space)</small></button></div><div id="settings"></div>
 <button id="scrBtn" title="Ink scrolls (I)">巻</button>
 <div id="rinne"><div class="box"><h3>輪廻 Rinne</h3><span class="cnt"></span><div class="list"></div><button class="close">Not yet</button></div></div>

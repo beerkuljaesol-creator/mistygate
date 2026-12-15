@@ -10,7 +10,7 @@
 // textContent and cut to 16 characters.
 import * as THREE from 'three';
 
-export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,tagUp:{wanderer:.42,shinobi:.38,archer:.46,onmyoji:.54,rasetsu:.62}};
+export const ONLINE={rate:10,stale:4,smooth:16,maxShots:10,maxFx:16,tagUp:{wanderer:.42,shinobi:.38,archer:.46,onmyoji:.54,rasetsu:.62}};
 // 決闘 duels: both players press G near each other (DUEL.ask m) -> countdown -> a fight on a separate duel HP
 // (DUEL.hp; the real HP is untouched). Hits are decided by the ATTACKER (its blade/arrows/stars hit the
 // opponent's avatar, which is a combat target while the duel is on) and listed in its presence `d.hits`;
@@ -53,7 +53,7 @@ async function openRoom(){
 
 // makeAvatar(who) -> Promise<Object3D> (the character, like the player's own, with a katana or not);
 // local() -> this player's state; shuriken = the pool (visual stars); labels = HTML container
-export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusEl,combat=null,onDuel=null,onDuelHit=null,rooms=null}){
+export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusEl,combat=null,onDuel=null,onDuelHit=null,rooms=null,onFx=null}){
   let myId='';
   const D={st:'',to:'',hp:DUEL.hp,t:0,n:0,hits:[],asked:new Set()};
   const duelReset=()=>{D.st='';D.drew=false;D.to='';D.hp=DUEL.hp;D.t=0;D.hits.length=0;};
@@ -65,7 +65,7 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
   // what the defender's hurt() sees as the attacker
   const srcOf=P=>({duel:true,name:String(P.state&&P.state.name||'Player').slice(0,16),pos:P.root?P.root.position:foe.pos,face:P.bod?P.bod.rotation.y:0,r:.38,
     alive:()=>true,parried(){},addPosture(){}});
-  let tr=null,seq=0,sendT=0,shotId=1;const shots=[];
+  let tr=null,seq=0,sendT=0,shotId=1,fxId=1;const shots=[],fxs=[]; // fxs: [[id,kind,...numbers]] effects the others draw (visual only)
   const peers=new Map(); // id -> {who, av, root, bod, bones, katana, tag, state, lastShot, loading}
   const NO_HIT={hit:{has:()=>true,add(){}},dmg:[0,0]}; // other players' stars never hit our foes
   const _v=new THREE.Vector3(),_q=new THREE.Quaternion(),_d=new THREE.Vector3();
@@ -109,10 +109,11 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
     const k=L.katana?[...L.katana.position.toArray(),...L.katana.quaternion.toArray()].map(r3):0;
     tr.presence({v:1,who:L.who,name:L.name,zone:L.zone,p:L.pos.toArray().map(r3),
       b:[r3(L.body.position.x),r3(L.body.position.y),r3(L.body.position.z),r3(L.body.rotation.x),r3(L.body.rotation.y)],
-      h:L.hips?L.hips.position.toArray().map(r3):0,q:b64(new Uint8Array(u.buffer)),n,k,s:shots.slice(),x:L.x||0,d:D.st?{to:D.to,st:D.st,hp:Math.max(0,Math.round(D.hp)),hits:D.hits.slice()}:0,t:++seq});
+      h:L.hips?L.hips.position.toArray().map(r3):0,q:b64(new Uint8Array(u.buffer)),n,k,s:shots.slice(),e:fxs.slice(),x:L.x||0,d:D.st?{to:D.to,st:D.st,hp:Math.max(0,Math.round(D.hp)),hits:D.hits.slice()}:0,t:++seq});
   }
   // a star we threw: listed in the next few packets so the others draw it too
   function shot(p,d,speed){shots.push([shotId++,...p.toArray().map(r3),...d.toArray().map(r3),r3(speed)]);if(shots.length>ONLINE.maxShots)shots.shift();}
+  function fx(k,a){fxs.push([fxId++,k,...a.map(r3)]);if(fxs.length>ONLINE.maxFx)fxs.shift();}
   function update(dt){
     send(dt);
     const L=local(),myZone=L&&L.zone,k=1-Math.exp(-dt*ONLINE.smooth);
@@ -121,8 +122,10 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
       const s=P.state;if(!s)continue;
       const who=['shinobi','archer','onmyoji','rasetsu'].includes(s.who)?s.who:'wanderer';
       if(P.who!==who&&!P.loading)build(P,who);
-      if(!P.root)continue;
-      const here=s.zone===myZone;P.root.visible=here;
+      const here=s.zone===myZone;
+      if(Array.isArray(s.e)){for(const a of s.e.slice(-ONLINE.maxFx)){if(!Array.isArray(a)||a.length<2)continue;const id=num(a[0]);if(id<=(P.lastFx||0))continue;P.lastFx=id;
+        if(here&&P.root&&P.fxPrimed&&onFx&&typeof a[1]==='string'){try{onFx(a[1],a.slice(2,10).map(v=>num(v)),P);}catch(e){console.warn('fx',e);}}}P.fxPrimed=true;} // effects they made: each once, drawn only in the same zone (seen even while their body loads)
+      if(!P.root)continue;P.root.visible=here;
       if(P.tag){P.tag.textContent=String(s.name||'Player').slice(0,16)+(s.x&&num(s.x.dn)>0?' · 助 '+Math.ceil(Math.min(99,num(s.x.dn))):'');P.tag.classList.toggle('down',!!(s.x&&num(s.x.dn)>0));P.tag.style.display=here?'':'none';}
       if(!here)continue;
       // stars they threw (visual only)
@@ -193,5 +196,5 @@ export function createOnline({scene,cam,makeAvatar,local,shuriken,labels,statusE
   // we died (to a foe, a fall...) mid-duel: that is a loss
   function duelForfeit(){if(D.st==='on'||D.st==='count'){D.st='lost';D.t=DUEL.keepLost;onDuel&&onDuel('lose');}}
   function duelDamage(amt){if(D.st!=='on')return;D.hp=Math.max(0,D.hp-amt);if(D.hp<=0){D.st='lost';D.t=DUEL.keepLost;onDuel&&onDuel('lose');}}
-  return{update,shot,duelAsk,duelDamage,duelForfeit,canDuel(){const L=local();return !!(L&&myId&&(D.st==='ask'||(!D.st&&near(L,DUEL.ask))));},get duel(){return{st:D.st,hp:D.hp,foeHp:foe.hp,to:D.to,t:D.t};},get myId(){return myId;},get peers(){return peers;},get count(){return count;},get kind(){return tr&&tr.kind;}};
+  return{update,shot,fx,duelAsk,duelDamage,duelForfeit,canDuel(){const L=local();return !!(L&&myId&&(D.st==='ask'||(!D.st&&near(L,DUEL.ask))));},get duel(){return{st:D.st,hp:D.hp,foeHp:foe.hp,to:D.to,t:D.t};},get myId(){return myId;},get peers(){return peers;},get count(){return count;},get kind(){return tr&&tr.kind;}};
 }
