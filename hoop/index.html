@@ -391,6 +391,16 @@ const DIFFICULTY = {
 };
 // Blue fire: after `after` more baskets while on fire; each basket then scores +bonus, until `last` blue baskets or the other team scores.
 const BLUE = { after: 2, bonus: 1, last: 4 };
+// shove = steal while turbo is held: costs turbo, knocks the nearest opponent in front flat for SHOVE.down s
+const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
+const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
+  flip: 'SOMERSAULT SLAM!!', backflip: 'BACKFLIP JAM!!', superman: 'SUPERMAN!!', windmill: 'WINDMILL!', '360': '360 JAM!', tomahawk: 'TOMAHAWK!' };
+const DUNK_ONE = new Set(['tomahawk', 'windmill', 'between', 'cradle', 'backflip', 'superman']);   // one-hand slams
+// how far a dunk has turned round the vertical by u (0..1): spins and reverses (these end facing away from the rim)
+function dunkTurn(D, u) {
+  const turns = { '360': 1, '540': 1.5, '720': 2, reverse: 0.5 }[D.type] || 0;
+  return turns ? D.spin * Math.PI * 2 * turns * smooth(D.type === 'reverse' ? 0.1 : 0.15, D.type === 'reverse' ? 0.5 : 0.8, u) : 0;
+}
 // Announcer lines – edit freely.
 const CALLS = {
   dunk:    ['BOOM-SHAKA-BOOM!', 'SLAM CITY!', 'JAM SESSION!', 'POSTERIZED!'],
@@ -427,6 +437,9 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
+  'SHOVED!': 'ผลักล้ม!', 'KNOCKED DOWN!': 'ล้มคว่ำ!', 'GET OUTTA HERE!': 'หลบไป๊!', 'BETWEEN THE LEGS!': 'ลอดขา!', 'REVERSE JAM!': 'ดั๊งค์กลับหลัง!', 'ROCK THE CRADLE!': 'อุ้มกล่อมเด็ก!',
+  'DOUBLE PUMP!': 'ปั๊มสองจังหวะ!', '540 SPIN!': 'หมุน 540!', '720 SPIN!!': 'หมุน 720!!', 'SOMERSAULT SLAM!!': 'ตีลังกาดั๊งค์!!', 'BACKFLIP JAM!!': 'ตีลังกาหลัง!!', 'SUPERMAN!!': 'ซูเปอร์แมน!!',
+  'WINDMILL!': 'กังหันลม!', '360 JAM!': 'หมุน 360!', 'TOMAHAWK!': 'โทมาฮอว์ก!', 'GLASS SHATTERED!!': 'กระจกแตกกระจาย!!',
   'SHOOT': 'ชู้ต', 'PASS': 'ส่ง', 'STEAL': 'แย่ง', 'JUMP': 'กระโดด', 'DUNK': 'ดั๊งค์', 'SWAP': 'สลับ', 'MOVE: DRAG ON THE LEFT': 'เดิน: ลากนิ้วที่จอซ้าย', 'TURN YOUR PHONE SIDEWAYS': 'หมุนโทรศัพท์เป็นแนวนอน',
   '4 ON 4 ARCADE BASKETBALL': 'บาสเกตบอลอาร์เคด 4 ต่อ 4', 'PLAYERS': 'ผู้เล่น', '2 PLAYER MODE': 'โหมด 2 คน', 'VERSUS': 'แข่งกัน', 'CO-OP': 'ร่วมทีม',
   'P1 TEAM': 'ทีมของ P1', 'DIFFICULTY': 'ความยาก', 'EASY': 'ง่าย', 'NORMAL': 'ปกติ', 'HARD': 'ยาก', 'GAME LENGTH': 'เวลาแข่ง',
@@ -1064,12 +1077,46 @@ function buildHoop(scene, side, out) {
   const netGeo = new THREE.CylinderGeometry(RIM_R, RIM_R * 0.58, 0.44, 14, 3, true); netGeo.translate(0, -0.22, 0);
   const net = new THREE.Mesh(netGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.85 }));
   net.position.x = off; rimGroup.add(net);
-  out.rims.push({ side, group: rimGroup, net, tilt: 0, netAnim: 0 });
+  out.rims.push({ side, group: rimGroup, net, tilt: 0, netAnim: 0, glass });
 }
 
 /* =====================================================================
    PARTICLES (pooled)
    ===================================================================== */
+/* backboard glass that shatters (blue-fire dunks): shards fly, bounce on the floor and fade; a new glass drops in */
+class Shards {
+  constructor(scene, rims) {
+    this.rims = rims; this.list = [];
+    this.mat = new THREE.MeshPhysicalMaterial({ color: 0xe6f4ff, transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, emissive: 0x335577, depthWrite: false });
+    const geos = [0, 1, 2].map(() => { const g = new THREE.BufferGeometry(), s = () => rand(0.05, 0.2);
+      g.setAttribute('position', new THREE.Float32BufferAttribute([0, s(), 0, -s(), -s() * 0.6, 0, s(), -s() * 0.5, 0], 3)); g.computeVertexNormals(); return g; });
+    for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(geos[i % 3], this.mat); m.visible = false; scene.add(m); this.list.push({ m, v: new THREE.Vector3(), w: new THREE.Vector3(), t: 0 }); }
+  }
+  burst(side) {
+    const r = this.rims.find(q => q.side === side); if (!r) return;
+    r.glass.visible = false; r.broken = 5.5;
+    const x0 = side * (BOARD_X + BOARD.thick / 2);
+    for (const s of this.list) {
+      s.t = rand(2.2, 3.4); s.m.visible = true; s.m.scale.setScalar(rand(0.6, 1.5));
+      s.m.position.set(x0, rand(BOARD.bottom, BOARD.top), rand(-BOARD.halfW, BOARD.halfW));
+      s.v.set(-side * rand(1, 6), rand(0, 4), (s.m.position.z) * rand(1.5, 4) + rand(-1.5, 1.5));
+      s.w.set(rand(-14, 14), rand(-14, 14), rand(-14, 14)); s.m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+    }
+  }
+  update(dt) {
+    for (const r of this.rims) if (r.broken > 0 && (r.broken -= dt) <= 0) r.glass.visible = true;
+    for (const s of this.list) {
+      if (!s.m.visible) continue;
+      s.t -= dt; if (s.t <= 0) { s.m.visible = false; continue; }
+      s.v.y -= 11 * dt; s.m.position.addScaledVector(s.v, dt);
+      if (s.m.position.y < 0.02) { s.m.position.y = 0.02; s.v.y *= -0.25; s.v.x *= 0.6; s.v.z *= 0.6; s.w.multiplyScalar(0.5); }
+      s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; s.m.rotation.z += s.w.z * dt;
+      if (s.t < 0.6) s.m.scale.multiplyScalar(Math.exp(-dt * 4));
+    }
+  }
+  reset() { for (const r of this.rims) { r.broken = 0; r.glass.visible = true; } for (const s of this.list) s.m.visible = false; }
+}
+
 class Particles {
   constructor(scene, max, { size, additive, gravity, tex }) {
     this.max = max; this.g = gravity; this.i = 0;
@@ -1322,6 +1369,18 @@ class Player {
         break;
       case 'steal': rArmX = -1.55; rEl = -0.1; rArmZ = 0; spine = 0.6; lLeg = -0.8; lKnee = 0.4; rLeg = 0.45; break;
       case 'pass': lArmX = rArmX = -1.5; lEl = rEl = -0.05; lArmZ = -0.1; rArmZ = 0.1; spine = 0.25; break;
+      case 'shove': { // two-hand shove: lean in, arms thrust out
+        const f = Math.min(1, t / 0.08);
+        lArmX = rArmX = -1.2 - 0.35 * f; lEl = rEl = -1.3 + 1.25 * f; lArmZ = -0.15; rArmZ = 0.15; spine = 0.2 + 0.4 * f; lLeg = -0.7; lKnee = 0.5; rLeg = 0.5; rKnee = 0.2; break;
+      }
+      case 'down': { // knocked flat on the back, then up again
+        const D = SHOVE.down, fall = smooth(0, 0.28, t), up = smooth(D - 0.38, D, t), k = fall * (1 - up);
+        hipX = -1.5 * k; hipDrop = -0.78 * k; spine = 0.25 * k - 0.15 * fall * (1 - k); headX = 0.5 * k;
+        lArmX = -2.2 * k; rArmX = -2.4 * k; lArmZ = 0.9 * k + 0.12; rArmZ = -0.9 * k - 0.12; lEl = rEl = -0.5 * k - 0.2;
+        lLeg = -0.55 * k; rLeg = -0.2 * k; lKnee = 0.9 * k + 0.08; rKnee = 0.3 * k + 0.08;
+        if (up > 0) { lLeg -= 0.6 * up * (1 - up) * 4; lKnee += 1.2 * up * (1 - up) * 4; }
+        break;
+      }
       case 'celebrate': lArmX = rArmX = -2.8 + Math.sin(t * 14) * 0.35; lEl = rEl = -0.2; lArmZ = 0.45; rArmZ = -0.45; break;
       case 'dunk': {
         const D = this.dunk; if (!D) break;
@@ -1343,14 +1402,38 @@ class Player {
           if (ty === 'two') { lArmX = rArmX = -2.6 - 0.6 * f; lEl = rEl = -1.2 - 0.7 * f; lArmZ = 0.2; rArmZ = -0.2; spine = -0.15 - 0.15 * f; hipX = -0.12 * f; }
           else if (ty === 'tomahawk') { rArmX = -3.1 - 0.6 * f; rEl = -1.3 - 0.7 * f; rArmZ = -0.1; lArmX = -1.7; lEl = -0.3; lArmZ = 0.75; spine = -0.2 - 0.25 * f; hipX = -0.18 * f; }
           else if (ty === 'windmill') { rArmX = -0.6 - f * Math.PI * 2; rEl = -0.12; rArmZ = -0.18; lArmX = -1.4; lEl = -0.4; lArmZ = 1.1; spine = -0.05; }
-          else { // 360: tucked spin with the ball hugged in, opening up at the end
+          else if (ty === 'between') { // ball swept under the tucked legs, then up for a one-hand slam
+            if (u < 0.48) { const g = smooth(0.15, 0.36, u); lLeg = rLeg = -1.25; lKnee = rKnee = 1.7; rLeg -= 0.25 * g;
+              rArmX = -0.55 + 0.5 * g; rEl = -0.5; rArmZ = -0.05 + 0.25 * g; lArmX = -0.4; lEl = -0.6; lArmZ = 0.3; spine = 0.45; headX = 0.3; }
+            else { const g = smooth(0.48, 0.76, u); lLeg = -0.95; rLeg = 0.45; lKnee = 1.4; rKnee = 0.6;
+              rArmX = -0.05 - 3.15 * g; rEl = -0.4 - 0.9 * g; rArmZ = -0.1; lArmX = -1.4; lEl = -0.4; lArmZ = 0.8; spine = 0.45 - 0.65 * g; headX = -0.2; }
+          } else if (ty === 'reverse') { // turns his back to the rim, ball cocked behind the head, back arched
+            lArmX = rArmX = -2.9 - 0.5 * f; lEl = rEl = -1.6; lArmZ = 0.25; rArmZ = -0.25; spine = -0.1 - 0.3 * f; headX = -0.35; hipX = -0.15 * f;
+          } else if (ty === 'cradle') { // ball rocked in the arm, then swung up in a big arc
+            const rock = Math.sin(smooth(0.12, 0.5, u) * Math.PI * 4) * 0.5 * (1 - smooth(0.45, 0.55, u)), g = smooth(0.5, 0.76, u);
+            spineY = rock; lArmX = -1.1; lEl = -2.0; lArmZ = 0.3; rArmX = -1.1 - 2.3 * g; rEl = -1.9 + 1.3 * g; rArmZ = -0.3; lLeg = -1.1; lKnee = 1.5; rLeg = -0.3; rKnee = 0.9;
+          } else if (ty === 'double') { // double pump: ball pulled down to the waist twice before the slam
+            const w = u < 0.2 ? 1 : u < 0.6 ? 0.5 + 0.5 * Math.cos((u - 0.2) / 0.2 * Math.PI * 2) : 1;
+            lArmX = rArmX = -0.6 - 2.5 * w; lEl = rEl = -1.9 + 1.3 * w; lArmZ = 0.25; rArmZ = -0.25;
+            lLeg = rLeg = -0.5 - 0.7 * (1 - w); lKnee = rKnee = 0.8 + 0.9 * (1 - w); spine = 0.3 * (1 - w) - 0.1;
+          } else if (ty === 'flip') { // front somersault: tuck round the ball, open up with it behind the head
+            const g = smooth(0.52, 0.66, u); hipX = Math.PI * 2 * smooth(0.18, 0.62, u);
+            lLeg = rLeg = -1.9 + 1.6 * g; lKnee = rKnee = 2.2 - 1.6 * g; lArmX = rArmX = -0.7 - 2.6 * g; lEl = rEl = -1.3 - 0.4 * g; lArmZ = 0.2; rArmZ = -0.2; spine = 0.6 - 0.8 * g; headX = 0.4 - 0.7 * g;
+          } else if (ty === 'backflip') { // laid-out backflip, arms spread, ball in the right hand
+            const g = smooth(0.55, 0.7, u); hipX = -Math.PI * 2 * smooth(0.18, 0.62, u);
+            lLeg = rLeg = 0.05; lKnee = rKnee = 0.15 + 0.5 * g; lArmX = -1.5; lArmZ = 1.35 - 0.6 * g; rArmX = -1.6 - 1.6 * g; rArmZ = -1.35 + 1.2 * g; lEl = rEl = -0.1; spine = -0.15; headX = -0.3;
+          } else if (ty === 'superman') { // flies flat out, ball held out in front
+            const g = smooth(0.15, 0.45, u) * (1 - 0.7 * smooth(0.6, 0.78, u)); hipX = 1.2 * g;
+            rArmX = -3.05; rEl = -0.05; rArmZ = -0.05; lArmX = 0.5 * g - 0.3; lEl = -0.1; lArmZ = 0.5; lLeg = rLeg = 0.12; lKnee = rKnee = 0.1; spine = -0.1; headX = -0.6 * g;
+          }
+          else { // 360 / 540 / 720: tucked spin with the ball hugged in, opening up at the end
             lArmX = rArmX = -1.3; lEl = rEl = -1.9; lArmZ = 0.3; rArmZ = -0.3; lLeg = rLeg = -1.0; lKnee = rKnee = 1.7; spine = 0.15;
             if (u > 0.6) { const g = smooth(0.6, 0.78, u); lArmX = rArmX = -1.3 - 1.9 * g; lEl = rEl = -1.9 + 0.7 * g; lLeg = rLeg = -1.0 + 0.6 * g; spine = 0.15 - 0.3 * g; }
           }
         } else {
           // slam: arms whip down through the rim, body snaps forward, legs kick back
           const f = smooth(0.78, 1, u);
-          if (ty === 'tomahawk' || ty === 'windmill') { rArmX = -3.5 + 1.5 * f; rEl = -0.6 * (1 - f); rArmZ = -0.1; lArmX = -1.6; lArmZ = 0.6; lEl = -0.3; }
+          if (DUNK_ONE.has(ty)) { rArmX = -3.5 + 1.5 * f; rEl = -0.6 * (1 - f); rArmZ = -0.1; lArmX = -1.6; lArmZ = 0.6; lEl = -0.3; }
           else { lArmX = rArmX = -3.2 + 1.1 * f; lEl = rEl = -1.0 * (1 - f); lArmZ = 0.15; rArmZ = -0.15; }
           spine = -0.2 + 0.75 * f; headX = 0.25 * f; hipX = 0.2 * f; lLeg = -0.6 + 0.9 * f; lKnee = 1.2 + 0.4 * f; rLeg = 0.5; rKnee = 1.3;
         }
@@ -1366,7 +1449,7 @@ class Player {
     J(this.spine, spine); J(this.head, headX);
     this.spine.rotation.y += (spineY - this.spine.rotation.y) * k;
     if (this.hipsRestX === undefined) this.hipsRestX = this.hips.rotation.x;
-    this.hips.rotation.x += (this.hipsRestX + hipX - this.hips.rotation.x) * k;
+    this.hips.rotation.x += wrapAngle(this.hipsRestX + hipX - this.hips.rotation.x) * k;   // wrapped: flips end where they began
     this.hips.position.y += (this.baseHipY + hipDrop - this.hips.position.y) * k;
   }
 }
@@ -1478,13 +1561,13 @@ class CameraRig {
 class Announcer {
   constructor(audio) { this.audio = audio; this.bigEl = $('msgBig'); this.smallEl = $('msgSmall'); }
   big(text, color = '#ffd23f', speak = true) {
-    const el = this.bigEl; el.textContent = text; el.style.setProperty('--c', color);
+    const el = this.bigEl; el.textContent = tr(text); el.style.setProperty('--c', color);
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     this.audio.blip(660); if (speak) this.audio.speak(text);
   }
   small(text, color = '#ffffff') {
     this.audio.playClip(text);
-    const el = this.smallEl; el.textContent = text; el.style.setProperty('--c', color);
+    const el = this.smallEl; el.textContent = tr(text); el.style.setProperty('--c', color);
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
   clear() { this.bigEl.classList.remove('show'); this.smallEl.classList.remove('show'); }
@@ -1506,6 +1589,7 @@ class Game {
     const dot = makeDotTexture();
     this.confetti = new Particles(this.scene, 700, { size: 0.16, additive: false, gravity: 6, tex: dot });
     this.flames = new Particles(this.scene, 600, { size: 0.42, additive: true, gravity: -2.5, tex: dot });
+    this.shards = new Shards(this.scene, this.arena.rims);
     this.ball = new Ball(this.scene);
     const usedModels = new Set();
     this.players = ROSTER.map((d, i) => {
@@ -1621,6 +1705,7 @@ class Game {
     };
     wrap('a', this.audio, ['bounce', 'step', 'squeak', 'shoot', 'pass', 'swish', 'rim', 'board', 'dunk', 'whistle', 'buzzer', 'blip', 'fire', 'steal', 'block', 'jump', 'cheer', 'speak', 'playClip']);
     wrap('n', this.ann, ['big', 'small', 'clear']);
+    wrap('s', this.shards, ['burst']);
     wrap('c', this.camRig, ['shake']);
     wrap('f', this.confetti, ['emit']); wrap('l', this.flames, ['emit']);
     $('btnHost').onclick = e => { e.currentTarget.blur(); this.audio.init(); this.netStart('host'); };
@@ -1714,7 +1799,7 @@ class Game {
   }
   netPlay(e) {
     if (!Array.isArray(e)) return;
-    const [tag, k, ...a] = e, o = { a: this.audio, n: this.ann, c: this.camRig, f: this.confetti, l: this.flames }[tag];
+    const [tag, k, ...a] = e, o = { a: this.audio, n: this.ann, c: this.camRig, f: this.confetti, l: this.flames, s: this.shards }[tag];
     if (o && this.net.allow[tag] && this.net.allow[tag].has(k)) try { o[k](...a); } catch (er) { /* bad packet */ }
   }
   netSendInput() {
@@ -1853,7 +1938,7 @@ class Game {
     this.state = 'playing'; this.showOverlay(null); $('hud').classList.remove('hidden'); $('btnPause').classList.remove('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden');
     this.camRig.snap(); this.hudCache = {}; this.drawJumbo();
-    this.hideHot(rand(9, 13)); this.hotMade = 0; applyLang();
+    this.hideHot(rand(9, 13)); this.hotMade = 0; this.shards.reset(); applyLang();
     this.ann.big('TIP-OFF!', '#00e0ff'); this.audio.whistle(); this.audio.cheer(0.6);
     this.last = performance.now();
   }
@@ -2067,7 +2152,7 @@ class Game {
       if (p.hasBall && p.state === 'normal') this.passBall(p, this.humanPass(p));
       else if (!p.hasBall && b.holder && b.holder.team === p.team) { this.passReq[p.team] = 0.8; this.passReqBy[p.team] = p; this.ann.small(this.multi ? `${c.id}: HERE!` : 'HERE! HERE!', c.color); }
     }
-    if (c.hit('steal')) this.trySteal(p);
+    if (c.hit('steal')) { if (c.sprint && !p.hasBall) this.tryShove(p); else this.trySteal(p); }
     if (c.hit('swap')) { const bp = b.holder || b, m = this.mates(p).filter(q => !q.isHuman && q.state !== 'dunk').sort((a, q) => hdist(a.pos.x, a.pos.z, bp.pos.x, bp.pos.z) - hdist(q.pos.x, q.pos.z, bp.pos.x, bp.pos.z))[0]; if (m) { this.switchHuman(m, p); this.ann.small(`${this.multi ? c.id + ' ' : ''}CONTROL: #${m.num} ${m.name}`, c.color); } }
     if (c.hit('dunk') && p.hasBall && (p.state === 'normal' || p.state === 'block')) {
       if (this.canDunk(p)) this.startDunk(p); else this.ann.small('TOO FAR TO DUNK!', '#ff8a8f');
@@ -2088,6 +2173,7 @@ class Game {
     const canMove = p.state === 'normal' || p.state === 'block' || p.state === 'steal' || p.state === 'pass';
     if (p.state === 'steal') speed *= 0.55;
     let tx = 0, tz = 0; if (canMove && this.state !== 'over') { tx = p.input.move.x * speed; tz = p.input.move.z * speed; }
+    if (p.state === 'down') { const k = Math.exp(-dt * 3.5); tx = p.vel.x * k; tz = p.vel.z * k; }   // knocked down: slide to a stop
     if (p.state === 'shoot' && !p.onGround) { tx = p.vel.x; tz = p.vel.z; }
     const acc = (p.onGround ? 42 : 9) * dt;
     const dvx = tx - p.vel.x, dvz = tz - p.vel.z, dv = Math.hypot(dvx, dvz);
@@ -2101,6 +2187,7 @@ class Game {
     let face = null; const hs = Math.hypot(p.vel.x, p.vel.z);
     if (p.state === 'shoot') face = Math.atan2(attackSide(p.team) * HOOP_X - p.pos.x, -p.pos.z);
     else if (p.state === 'steal' && p.faceTarget) face = Math.atan2(p.faceTarget.pos.x - p.pos.x, p.faceTarget.pos.z - p.pos.z);
+    else if (p.state === 'down' || p.state === 'shove') face = null;
     else if (hs > 0.8) face = Math.atan2(p.vel.x, p.vel.z);
     else { const bp = this.ball.pos; if (!p.hasBall && hdist(bp.x, bp.z, p.pos.x, p.pos.z) > 0.3) face = Math.atan2(bp.x - p.pos.x, bp.z - p.pos.z); }
     if (face !== null) p.facing = angleLerp(p.facing, face, 1 - Math.exp(-dt * 12));
@@ -2113,6 +2200,32 @@ class Game {
     // timed states
     if ((p.state === 'steal' && p.stateTime > 0.32) || (p.state === 'pass' && p.stateTime > 0.28) || (p.state === 'celebrate' && p.stateTime > 1.4 && this.state !== 'over')) p.setState('normal');
     if (p.state === 'block' && p.onGround && p.stateTime > 0.1) p.setState('normal');
+    if ((p.state === 'shove' && p.stateTime > 0.35) || (p.state === 'down' && p.stateTime > SHOVE.down)) p.setState('normal');
+  }
+
+  /* ---------- shove (turbo + steal): knocks the man in front flat, the ball goes loose ---------- */
+  tryShove(p) {
+    if (p.shoveCd > this.time || p.hasBall || p.state !== 'normal' || !p.onGround || this.state !== 'playing' || p.turbo < SHOVE.cost) return this.trySteal(p);
+    p.shoveCd = this.time + SHOVE.cd; p.turbo -= SHOVE.cost; p.setState('shove');
+    const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
+    let best = null, bd = SHOVE.reach;
+    for (const q of this.opponents(p)) {
+      if (!q.onGround || q.state === 'down' || q.state === 'dunk' || q.inbounding) continue;
+      const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.25) { best = q; bd = d; }
+    }
+    this.audio.squeak(1);
+    if (!best) return;
+    const q = best, dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+    p.facing = Math.atan2(dx, dz);
+    q.setState('down'); q.vel.set(dx / d * SHOVE.push, 0, dz / d * SHOVE.push); q.facing = Math.atan2(-dx, -dz); q.charge = 0;
+    const b = this.ball;
+    if (b.holder === q) {
+      b.holder = null; q.hasBall = false; b.lastTeam = p.team; b.lastToucher = p; b.noGrabP = q; b.noGrabT = 0.6;
+      b.vel.set(dx / d * 2.5 + rand(-1, 1), 3.2, dz / d * 2.5 + rand(-1, 1));
+    }
+    this.audio.block(); this.audio.cheer(0.5); this.camRig.shake(0.22);
+    this.ann.small(pick(['SHOVED!', 'KNOCKED DOWN!', 'GET OUTTA HERE!']), TEAMS[p.team].css);
   }
   onLand(p) {
     p.landT = 0.22; p.landK = p.dunk && p.state === 'normal' ? 1.3 : p.state === 'shoot' ? 0.8 : 1; p.dunk = p.state === 'dunk' ? p.dunk : null;
@@ -2146,7 +2259,7 @@ class Game {
     const b = this.ball, p = b.holder; if (!p) return;
     b.vel.set(0, 0, 0);
     const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
-    const oneHand = p.state === 'shoot' || (p.state === 'dunk' && p.dunk && (p.dunk.type === 'tomahawk' || p.dunk.type === 'windmill'));
+    const oneHand = p.state === 'shoot' || (p.state === 'dunk' && p.dunk && DUNK_ONE.has(p.dunk.type));
     if (oneHand) {
       // ball sits in the palm of the shooting hand, just past the fingers (guide hand beside it on a jump shot)
       p.rHand.getWorldPosition(_v2); p.rElbow.getWorldPosition(_v1);
@@ -2174,7 +2287,7 @@ class Game {
     const b = this.ball; if (b.holder) return; if (b.shot && b.shot.live) return;
     let best = null, bd = 1e9;
     for (const p of this.players) {
-      if (p.state === 'dunk') continue; if (b.noGrabT > 0 && b.noGrabP === p) continue;
+      if (p.state === 'dunk' || p.state === 'down') continue; if (b.noGrabT > 0 && b.noGrabP === p) continue;
       if (b.pass && b.pass.inbound && b.pass.to !== p) continue;   // throw-ins can't be picked off
       const h = hdist(b.pos.x, b.pos.z, p.pos.x, p.pos.z), r = b.pass && b.pass.to === p ? 1.15 : 0.8;
       if (h > r) continue;
@@ -2282,10 +2395,14 @@ class Game {
     let ux = p.pos.x - hx, uz = p.pos.z; const ul = Math.hypot(ux, uz);
     if (ul < 0.3) { ux = -side; uz = 0; } else { ux /= ul; uz /= ul; }
     if (side * ux > -0.2) { ux = -side * 0.6; uz = Math.sign(uz || 1) * 0.8; } // never dunk from behind the glass
-    const hangY = RIM_Y + 0.22 - p.reach, peak = Math.max(hangY + 0.55, 1.1 + d * 0.17);
-    const type = d > 4.6 || p.onFire ? pick(['360', 'windmill', 'tomahawk']) : d > 2.6 ? pick(['tomahawk', 'windmill', 'two']) : 'two';
+    const hangY = RIM_Y + 0.22 - p.reach; let peak = Math.max(hangY + 0.55, 1.1 + d * 0.17);
+    const fire = p.onFire || p.blue;
+    const type = fire && d > 2.6 ? pick(d > 4 ? ['flip', 'backflip', 'superman', '720', 'flip', 'windmill'] : ['flip', 'backflip', '540', 'reverse'])
+      : d > 4.6 ? pick(['360', '540', 'windmill', 'tomahawk', 'reverse', 'cradle', 'between'])
+      : d > 2.6 ? pick(['tomahawk', 'windmill', 'two', 'between', 'reverse', 'double', 'cradle']) : pick(['two', 'two', 'double', 'reverse']);
+    if (type === 'flip' || type === 'backflip' || type === 'double' || type === '720') peak += 0.5;   // tricks need hang time
     p.setState('dunk'); p.onGround = false; p.vy = 0;
-    p.dunk = { t: 0, u: 0, dur: 0.55 + d * 0.085, sx: p.pos.x, sz0: p.pos.z, ex: hx + ux * 0.42, ez: uz * 0.42, hangY, peak, type, side, d, phase: 'air', pose: 'rise', hang: 0,
+    p.dunk = { t: 0, u: 0, dur: (0.55 + d * 0.085) * (type === 'flip' || type === 'backflip' || type === '720' || type === 'double' ? 1.25 : 1), sx: p.pos.x, sz0: p.pos.z, ex: hx + ux * 0.42, ez: uz * 0.42, hangY, peak, type, side, d, phase: 'air', pose: 'rise', hang: 0,
       sz: Math.sign(p.pos.z || 1), spin: Math.random() < 0.5 ? 1 : -1, face0: Math.atan2(-ux, -uz) };
     p.facing = p.dunk.face0;
     this.cine = { p }; this.audio.jump(); this.audio.cheer(0.5);
@@ -2301,7 +2418,7 @@ class Game {
       const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
       p.pos.x = lerp(D.sx, D.ex, e); p.pos.z = lerp(D.sz0, D.ez, e);
       p.pos.y = D.hangY * u + 4 * (D.peak - D.hangY * 0.5) * u * (1 - u);
-      let rot = D.face0; if (D.type === '360') rot += D.spin * Math.PI * 2 * smooth(0.15, 0.85, u);
+      let rot = D.face0 + dunkTurn(D, u);
       p.root.rotation.y = rot; p.facing = D.face0;
       D.pose = u < 0.78 ? 'rise' : 'slam';
       if (D.d > 3 && u > 0.62 && u < 0.98) this.slowmo = Math.max(this.slowmo, 0.06);
@@ -2315,7 +2432,7 @@ class Game {
       }
       if (u >= 1) { this.slam(p); D.phase = 'hang'; D.pose = 'hang'; }
     } else {
-      D.hang += dt; p.pos.y = D.hangY; p.root.rotation.y = D.face0;
+      D.hang += dt; p.pos.y = D.hangY; p.root.rotation.y = D.face0 + dunkTurn(D, 1);
       if (D.hang > 0.45) { p.setState('normal'); p.onGround = false; p.vy = 0; this.cine = null; }
     }
     p.vel.set(0, 0, 0);
@@ -2328,6 +2445,12 @@ class Game {
     b.noGrabP = p; b.noGrabT = 0.8; b.scored = false; b.lastTeam = p.team; b.lastToucher = p;
     const r = this.arena.rims.find(r => r.side === D.side); r.tilt = 0.45; r.netAnim = 1;
     this.camRig.shake(0.35 + D.d * 0.06); this.audio.dunk(); this.slowmo = 0.3;
+    if (DUNK_NAMES[D.type]) this.ann.small(DUNK_NAMES[D.type], TEAMS[p.team].css);
+    if (p.blue) {   // max fire: the slam blows the glass out
+      this.shards.burst(D.side); this.audio.block(); this.audio.board(); this.audio.cheer(1);
+      this.camRig.shake(0.9); this.slowmo = 0.7; r.tilt = 0.8;
+      setTimeout(() => this.ann.small('GLASS SHATTERED!!', '#9fe0ff'), 650);
+    }
     for (let i = 0; i < 60; i++) this.confetti.emit(b.pos.x, RIM_Y, 0, rand(-4, 4), rand(1, 6), rand(-4, 4), 1, rand(0.6, 1), 0.2, rand(0.5, 1.1));
   }
   blockShot(q, shooter) {
@@ -2655,7 +2778,9 @@ class Game {
     ai.sprint = hdist(p.pos.x, p.pos.z, ai.target.x, ai.target.z) > 2.5;
     if (mark.hasBall && hdist(p.pos.x, p.pos.z, mark.pos.x, mark.pos.z) < 1.6 && this.time > ai.stealT && p.state === 'normal') {
       ai.stealT = this.time + rand(0.9, 1.6);
-      if (Math.random() < 0.5) this.trySteal(p);
+      const shove = SHOVE.ai * (this.teamHasHuman(p.team) ? 0.5 : this.diff.shove || 1);
+      if (Math.random() < shove && p.turbo > SHOVE.cost + 0.15) this.tryShove(p);
+      else if (Math.random() < 0.5) this.trySteal(p);
     }
     // jump to contest a dunk that is happening near us
     if (mark.state === 'dunk' && p.onGround && ai.jumpAt === 0 && hdist(p.pos.x, p.pos.z, mark.pos.x, mark.pos.z) < 1.4 && Math.random() < this.aiStats(p).block * 0.3) { p.jump(1); p.setState('block'); }
@@ -2685,7 +2810,7 @@ class Game {
         this.flames.emit(p.pos.x + rand(-0.25, 0.25), 0.1, p.pos.z + rand(-0.25, 0.25), rand(-0.2, 0.2), rand(0.8, 2), rand(-0.2, 0.2), 0.04, 0.35, 1, 0.45);
       } else { p.rHand.getWorldPosition(_v1); this.flames.emit(_v1.x, _v1.y, _v1.z, rand(-0.3, 0.3), rand(0.5, 1.5), rand(-0.3, 0.3), 1, 0.45, 0.05, 0.35); }
     }
-    this.confetti.update(dt); this.flames.update(dt);
+    this.confetti.update(dt); this.flames.update(dt); this.shards.update(dt);
     // rims / nets
     for (const r of A.rims) {
       r.tilt *= Math.exp(-dt * 6); r.group.rotation.z = r.side * r.tilt * Math.cos(t * 40);
