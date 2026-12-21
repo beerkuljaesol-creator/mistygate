@@ -1627,8 +1627,13 @@ class Game {
     });
     // order players: [blue0 (human), blue1, red0, red1] -> idx%2 is team index
     for (const p of this.players) { this.scene.add(p.root, p.ring); if (p.label) this.scene.add(p.label); }
-    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    this.arrow.rotation.x = Math.PI; this.scene.add(this.arrow);
+    // ball-holder marker: big arrow drawn over everything + a pulsing team-coloured ring on the floor
+    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
+    this.arrow.rotation.x = Math.PI; this.arrow.renderOrder = 10; this.scene.add(this.arrow);
+    const ringM = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.holdRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.95, 40), ringM()); this.holdRing.rotation.x = -Math.PI / 2;
+    this.holdPulse = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.04, 40), ringM()); this.holdPulse.rotation.x = -Math.PI / 2;
+    this.scene.add(this.holdRing, this.holdPulse);
     this.makeHotSpot();
     this.replay = new Replay(); this.camRig = new CameraRig(this.camera);
     this.drawJumbo();
@@ -2681,7 +2686,7 @@ class Game {
     const [t0, t1] = this.replay.range();
     this.replayFrom = Math.max(t0, this.scoreTime - 2.6); this.replayTo = Math.min(t1, this.scoreTime + 0.9); this.replayT = this.replayFrom;
     this.state = 'replay'; $('replayBadge').classList.remove('hidden'); $('replayFrame').classList.remove('hidden');
-    this.arrow.visible = false; this.camRig.snap(); this.audio.cheer(0.8);
+    this.arrow.visible = this.holdRing.visible = this.holdPulse.visible = false; this.camRig.snap(); this.audio.cheer(0.8);
   }
   updateReplay(dt) {
     this.replayT += dt * 0.45;
@@ -2867,7 +2872,12 @@ class Game {
       this.arrow.visible = true; this.arrow.material.color.setHex(TEAMS[h.team].color);
       this.arrow.position.set(h.root.position.x, h.root.position.y + h.headTop + (h.isHuman ? 0.85 : 0.45) + Math.sin(t * 6) * 0.06, h.root.position.z);
       this.arrow.rotation.y = t * 3;
-    } else this.arrow.visible = false;
+      const tc = TEAMS[h.team].color, mine = this.human && h.team === this.human.team;
+      for (const m of [this.holdRing, this.holdPulse]) { m.visible = true; m.material.color.setHex(tc); m.position.set(h.pos.x, 0.03, h.pos.z); }
+      const pu = (t * 1.6) % 1; this.holdPulse.scale.setScalar(1 + pu * 0.9); this.holdPulse.material.opacity = 0.9 * (1 - pu);
+      this.holdRing.material.opacity = 0.8 + 0.2 * Math.sin(t * 8);
+      this.arrow.material.opacity = mine ? 0.9 : 1;
+    } else this.arrow.visible = this.holdRing.visible = this.holdPulse.visible = false;
     if (this.jumboT === undefined || t - this.jumboT > 0.5) { this.jumboT = t; if (this.isLive()) this.drawJumbo(); }
   }
   drawJumbo() {
