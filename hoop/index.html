@@ -173,8 +173,8 @@
   #tPass  { width: 64px; height: 64px; right: calc(128px + env(safe-area-inset-right)); bottom: 22px; }
   #tSteal { width: 64px; height: 64px; right: calc(122px + env(safe-area-inset-right)); bottom: 98px; }
   #tJump  { width: 64px; height: 64px; right: calc(44px + env(safe-area-inset-right)); bottom: 140px; }
-  #tDunk  { width: 54px; height: 54px; right: calc(196px + env(safe-area-inset-right)); bottom: 120px; background: rgba(227,38,46,.45); }
-  #tSwap  { width: 50px; height: 50px; right: calc(206px + env(safe-area-inset-right)); bottom: 46px; font-size: 10px; }
+  #tShoot { line-height: 1.25; }
+  #tSwap  { width: 54px; height: 54px; right: calc(200px + env(safe-area-inset-right)); bottom: 74px; font-size: 10px; }
   #tTurbo { width: 58px; height: 58px; left: calc(22px + env(safe-area-inset-left)); bottom: 96px; font-size: 10px; background: rgba(0,200,255,.3); }
   #joy { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
     background: rgba(255,255,255,.08); display: none; }
@@ -231,11 +231,10 @@
 <div id="replayFrame" class="hidden"></div>
 <div id="touch">
   <div id="joy"><i></i></div><div id="joyHint">MOVE: DRAG ON THE LEFT</div>
-  <div class="tb" id="tShoot" data-k="KeyJ">SHOOT</div>
+  <div class="tb" id="tShoot" data-k="KeyJ">SHOOT<br>DUNK</div>
   <div class="tb" id="tPass" data-k="KeyK">PASS</div>
   <div class="tb" id="tSteal" data-k="KeyL">STEAL</div>
   <div class="tb" id="tJump" data-k="Space">JUMP</div>
-  <div class="tb" id="tDunk" data-k="KeyI">DUNK</div>
   <div class="tb" id="tSwap" data-k="KeyQ">SWAP</div>
   <div class="tb" id="tTurbo" data-k="ShiftLeft">TURBO</div>
 </div>
