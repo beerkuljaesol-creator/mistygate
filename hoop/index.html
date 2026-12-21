@@ -190,7 +190,7 @@
   body.touch #scoreboard .tname, body.touch #scoreboard .players { display: none; }
   body.touch #scoreboard .team { width: 96px; } body.touch .team.blue .score, body.touch .team.red .score { left: 0; right: 0; text-align: center; }
   body.touch #topButtons { top: 8px; right: calc(8px + env(safe-area-inset-right)); }
-  body.touch #possession { top: 86px; }
+  body.touch #possession { top: 8px; font-size: 11px; opacity: .6; padding: 3px 10px; letter-spacing: 0; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #0a0e2e; color: #fff; align-items: center; justify-content: center;
     flex-direction: column; gap: 14px; font-family: 'Bungee', Impact, sans-serif; text-align: center; padding: 30px; }
   #rotate .ph { font-size: 64px; animation: rot 2s ease-in-out infinite; }
@@ -1455,7 +1455,8 @@ class CameraRig {
       const mw = hs.length > 1 ? 0.6 : 0.42, fx = lerp(hx, bx, mw) + vx * 0.25, fz = lerp(hz, bz, mw) + vz * 0.15;
       spread = hs.length > 1 ? spread * 0.8 : spread; const zoom = clamp((spread - 4) * 0.5, 0, 6) + clamp((ball.mesh.position.y - 4) * 0.4, 0, 2);
       this.yaw += (clamp(-fx * 0.012 - vx * 0.006, -0.2, 0.2) - this.yaw) * (1 - Math.exp(-dt * 1.5));
-      const R = 12 + zoom, H = 8.2 + zoom * 0.55;
+      const mob = document.body.classList.contains('touch');   // phones: closer camera, players read bigger on a small screen
+      const R = mob ? 8.4 + zoom * 0.55 : 12 + zoom, H = mob ? 5.7 + zoom * 0.35 : 8.2 + zoom * 0.55;
       dp.set(clamp(fx + Math.sin(this.yaw) * R, -CL - 2, CL + 2), H, Math.min(fz * 0.5 + Math.cos(this.yaw) * R, CW + 13));
       dl.set(fx, 0.9, fz * 0.75);
     }
