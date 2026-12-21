@@ -396,6 +396,7 @@ const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 
 const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
   flip: 'SOMERSAULT SLAM!!', backflip: 'BACKFLIP JAM!!', superman: 'SUPERMAN!!', windmill: 'WINDMILL!', '360': '360 JAM!', tomahawk: 'TOMAHAWK!' };
 const DUNK_ONE = new Set(['tomahawk', 'windmill', 'between', 'cradle', 'backflip', 'superman']);   // one-hand slams
+const buzz = (p, ms) => { if (p && p.isHuman && document.body.classList.contains('touch') && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 // how far a dunk has turned round the vertical by u (0..1): spins and reverses (these end facing away from the rim)
 function dunkTurn(D, u) {
   const turns = { '360': 1, '540': 1.5, '720': 2, reverse: 0.5 }[D.type] || 0;
@@ -599,6 +600,11 @@ class AudioFX {
   fire() { this.noise('lowpass', 300, 3000, 0.7, 0.9, 0.35, 0, 0.5, 0.1, true); this.tone('sawtooth', 90, 360, 0.7, 0.07, 0, 0.5); this.cheer(1); }
   steal() { this.noise('bandpass', 2500, 1200, 2, 0.06, 0.15, 0, 0.2, 0.001); this.squeak(1); this.tone('square', 660, 990, 0.06, 0.05, 0.02, 0.2); }
   block() { this.tone('sine', 140, 70, 0.22, 0.6, 0, 0.4, 0.002); this.noise('lowpass', 2200, 300, 1, 0.12, 0.5, 0, 0.4, 0.001); this.cheer(0.8); }
+  shatter() { // glass burst + tinkling shards
+    this.noise('highpass', 3000, 6000, 0.7, 0.5, 0.9, 0, 0.5, 0.001); this.noise('bandpass', 1500, 700, 1.2, 0.3, 0.6, 0, 0.4, 0.001); this.tone('sine', 90, 40, 0.35, 0.7, 0, 0.3, 0.002);
+    for (let i = 0; i < 14; i++) this.tone('triangle', rand(2600, 5200), rand(2400, 5000), rand(0.05, 0.14), rand(0.1, 0.25), 0.08 + i * rand(0.03, 0.09), 0.5, 0.001);
+  }
+  thud() { this.tone('sine', 110, 45, 0.3, 0.8, 0, 0.3, 0.002); this.noise('lowpass', 900, 150, 1, 0.22, 0.6, 0.02, 0.3, 0.002); this.tone('square', 220, 160, 0.06, 0.12, 0, 0.2, 0.001); }
   jump() { if (this.throttle('jump', 120)) return; this.noise('lowpass', 500, 250, 0.8, 0.06, 0.12, 0, 0.15); if (Math.random() < 0.5) this.squeak(0.8); }
   claps(n, spread, vol) { for (let i = 0; i < n; i++) this.noise('bandpass', rand(1200, 2600), rand(1000, 2200), 1.5, 0.025, vol * rand(0.4, 1), Math.random() * spread, 0.6, 0.001); }
   ambientClaps() { if (!this.on) return; this.excite *= 0.93; if (Math.random() < 0.1 + this.excite * 0.9) this.claps(1 + Math.floor(this.excite * 6), 0.18, 0.03 + this.excite * 0.05); }
@@ -2224,7 +2230,7 @@ class Game {
       b.holder = null; q.hasBall = false; b.lastTeam = p.team; b.lastToucher = p; b.noGrabP = q; b.noGrabT = 0.6;
       b.vel.set(dx / d * 2.5 + rand(-1, 1), 3.2, dz / d * 2.5 + rand(-1, 1));
     }
-    this.audio.block(); this.audio.cheer(0.5); this.camRig.shake(0.22);
+    this.audio.block(); this.audio.thud(); this.audio.cheer(0.5); this.camRig.shake(0.22); buzz(q, [60, 40, 120]); buzz(p, 30);
     this.ann.small(pick(['SHOVED!', 'KNOCKED DOWN!', 'GET OUTTA HERE!']), TEAMS[p.team].css);
   }
   onLand(p) {
@@ -2446,8 +2452,9 @@ class Game {
     const r = this.arena.rims.find(r => r.side === D.side); r.tilt = 0.45; r.netAnim = 1;
     this.camRig.shake(0.35 + D.d * 0.06); this.audio.dunk(); this.slowmo = 0.3;
     if (DUNK_NAMES[D.type]) this.ann.small(DUNK_NAMES[D.type], TEAMS[p.team].css);
+    if (!p.blue) buzz(p, 70);
     if (p.blue) {   // max fire: the slam blows the glass out
-      this.shards.burst(D.side); this.audio.block(); this.audio.board(); this.audio.cheer(1);
+      this.shards.burst(D.side); this.audio.shatter(); this.audio.board(); this.audio.cheer(1); buzz(p, [80, 50, 200]);
       this.camRig.shake(0.9); this.slowmo = 0.7; r.tilt = 0.8;
       setTimeout(() => this.ann.small('GLASS SHATTERED!!', '#9fe0ff'), 650);
     }
