@@ -171,15 +171,17 @@
   #touch .tb.on { background: rgba(255,225,74,.55); border-color: #ffe14a; transform: scale(.94); }
   #tShoot { width: 92px; height: 92px; right: calc(26px + env(safe-area-inset-right)); bottom: 34px; font-size: 15px; background: rgba(255,122,0,.5); border-color: #ffb14a; }
   #tPass  { width: 64px; height: 64px; right: calc(128px + env(safe-area-inset-right)); bottom: 22px; }
-  #tSteal { width: 64px; height: 64px; right: calc(122px + env(safe-area-inset-right)); bottom: 98px; }
   #tJump  { width: 64px; height: 64px; right: calc(44px + env(safe-area-inset-right)); bottom: 140px; }
   #tShoot { line-height: 1.25; }
-  #tSwap  { width: 54px; height: 54px; right: calc(200px + env(safe-area-inset-right)); bottom: 74px; font-size: 10px; }
-  #tTurbo { width: 58px; height: 58px; left: calc(22px + env(safe-area-inset-left)); bottom: 96px; font-size: 10px; background: rgba(0,200,255,.3); }
-  #joy { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+  #tSwap  { width: 54px; height: 54px; right: calc(122px + env(safe-area-inset-right)); bottom: 100px; font-size: 10px; }
+  #tPass { font-size: 11px; line-height: 1.25; }
+  #joy { position: absolute; width: 164px; height: 164px; margin: -82px 0 0 -82px; border-radius: 50%; border: 2px dashed rgba(255,225,74,.55);
     background: rgba(255,255,255,.08); display: none; }
   #joy i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.55); }
-  #joy.run i { background: #ffe14a; }
+  #joy b { position: absolute; left: 50%; top: 50%; width: 108px; height: 108px; margin: -54px 0 0 -54px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(255,255,255,.06); }
+  #joy u { position: absolute; left: 0; right: 0; top: -20px; text-align: center; font-size: 10px; text-decoration: none; color: #ffe14a; opacity: .8; font-family: Bungee, Impact, sans-serif; }
+  html[lang=th] #joy u { font-family: Tahoma, sans-serif; font-weight: 700; }
+  #joy.run i { background: #ffe14a; box-shadow: 0 0 16px #ffb14a; } #joy.run { border-style: solid; background: rgba(255,225,74,.12); }
   #joyHint { position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: 170px; font-size: 11px; opacity: .55; }
   body.touch #turboWrap { bottom: 10px; left: 50%; transform: translateX(-50%); width: 200px; }
   body.touch #heroCard { display: none; }
@@ -231,13 +233,11 @@
 </div>
 <div id="replayFrame" class="hidden"></div>
 <div id="touch">
-  <div id="joy"><i></i></div><div id="joyHint">MOVE: DRAG ON THE LEFT</div>
+  <div id="joy"><b></b><u>TURBO</u><i></i></div><div id="joyHint">MOVE: DRAG ON THE LEFT</div>
   <div class="tb" id="tShoot" data-k="KeyJ">SHOOT<br>DUNK</div>
-  <div class="tb" id="tPass" data-k="KeyK">PASS</div>
-  <div class="tb" id="tSteal" data-k="KeyL">STEAL</div>
+  <div class="tb" id="tPass" data-k="KeyK" data-k2="KeyL">PASS<br>STEAL</div>
   <div class="tb" id="tJump" data-k="Space">JUMP</div>
   <div class="tb" id="tSwap" data-k="KeyQ">SWAP</div>
-  <div class="tb" id="tTurbo" data-k="ShiftLeft">TURBO</div>
 </div>
 <div id="rotate"><div class="ph">📱</div><div>TURN YOUR PHONE SIDEWAYS</div></div>
 <div id="replayBadge" class="hidden">● INSTANT REPLAY<span>press SPACE / ENTER to skip</span></div>
@@ -654,7 +654,7 @@ class Input {
     const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
     const mark = () => document.body.classList.add('touch');
     if (coarse) mark(); addEventListener('touchstart', mark, { once: true, passive: true });
-    const joy = document.getElementById('joy'), knob = joy.firstElementChild, R = 52;
+    const joy = document.getElementById('joy'), knob = joy.querySelector('i'), R = 52;
     let jid = null, ox = 0, oy = 0;
     const hudOn = () => !document.getElementById('hud').classList.contains('hidden');
     addEventListener('pointerdown', e => {
@@ -667,20 +667,26 @@ class Input {
     addEventListener('pointermove', e => {
       if (e.pointerId !== jid) return;
       let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy);
-      if (d > R) { dx *= R / d; dy *= R / d; }
+      // inner ring (R) = walk, pushed out into the dashed ring (past RUN) = turbo, so the same thumb runs
+      const T = 82, RUN = R * 1.18;
+      if (d > T) { dx *= T / d; dy *= T / d; }
       const k = Math.min(1, d / R), dead = 0.18;
       const m = k < dead ? 0 : (k - dead) / (1 - dead);
-      this.tx = d ? dx / Math.min(d, R) * m : 0; this.tz = d ? dy / Math.min(d, R) * m : 0;
-      if (d > R * 1.6) { ox += (dx / R) * (d - R * 1.6); oy += (dy / R) * (d - R * 1.6); joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; }
-      knob.style.transform = `translate(${dx}px,${dy}px)`; joy.classList.toggle('run', m > 0.95);
+      this.tx = d ? dx / Math.max(1, Math.hypot(dx, dy)) * m : 0; this.tz = d ? dy / Math.max(1, Math.hypot(dx, dy)) * m : 0;
+      if (d > T * 1.35) { const s = (d - T * 1.35) / d; ox += (e.clientX - ox) * s; oy += (e.clientY - oy) * s; joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; }
+      this.tRun = d > RUN;
+      knob.style.transform = `translate(${dx}px,${dy}px)`; joy.classList.toggle('run', this.tRun);
     }, { passive: true });
-    const end = e => { if (e.pointerId !== jid) return; jid = null; this.tx = this.tz = 0; this.tOn = false; joy.style.display = 'none'; joy.classList.remove('run'); };
+    const end = e => { if (e.pointerId !== jid) return; jid = null; this.tx = this.tz = 0; this.tOn = false; this.tRun = false; joy.style.display = 'none'; joy.classList.remove('run'); };
     addEventListener('pointerup', end); addEventListener('pointercancel', end);
     for (const b of document.querySelectorAll('#touch .tb')) {
-      const code = b.dataset.k;
+      let code = b.dataset.k;
       const off = () => { b.classList.remove('on'); this.down.delete(code); };
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { }
+        // PASS / STEAL: pass (or call for the ball) while my team has it, steal otherwise
+        if (b.dataset.k2) { const g = window.__game, me = g && g.human, h = g && g.ball && g.ball.holder;
+          code = me && h && h.team === me.team ? b.dataset.k : b.dataset.k2; }
         b.classList.add('on'); if (!this.down.has(code)) this.pressed.add(code); this.down.add(code);
         if (navigator.vibrate) navigator.vibrate(8);
       });
@@ -806,7 +812,7 @@ class Controller {
       this.mx = (i.isDown(...s.right) ? 1 : 0) - (i.isDown(...s.left) ? 1 : 0);
       this.mz = (i.isDown(...s.down) ? 1 : 0) - (i.isDown(...s.up) ? 1 : 0);
       this.sprint = i.isDown(...s.sprint);
-      if (i.tOn && s !== KB_SCHEMES.kb2) { this.mx = i.tx; this.mz = i.tz; if (Math.hypot(i.tx, i.tz) > 0.95) this.sprint = true; }
+      if (i.tOn && s !== KB_SCHEMES.kb2) { this.mx = i.tx; this.mz = i.tz; if (i.tRun) this.sprint = true; }
       return;
     }
     this.prev = this.cur; this.cur = new Set(); this.mx = this.mz = 0; this.sprint = false;
