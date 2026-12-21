@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0e2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hoop Frenzy">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 <title>Hoop Frenzy 3D – Arcade Basketball</title>
 <meta name="claude:search" content="A 3D four-on-four arcade basketball game played in the browser, for one to four players on keyboard or gamepads. Players run, pass, steal, shoot and dunk on a neon-lit indoor court with a cheering crowd, flaming on-fire streaks, slow-motion dunk replays and a voiced announcer. An over-the-top arcade sports game in the spirit of classic 90s arcade hoops games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -151,6 +159,44 @@
   html[lang=th] .subtitle { letter-spacing: 2px; font-size: 18px; }
   html[lang=th] .opt .lbl, html[lang=th] #period, html[lang=th] #turboWrap .label, html[lang=th] #shotMeter .label { letter-spacing: 0; }
   html[lang=th] body { font-family: 'Russo One', 'Leelawadee UI', 'Tahoma', 'Arial Black', sans-serif; }
+  /* ---------- touch controls (phones / tablets) ---------- */
+  #touch { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  body.touch #touch { display: block; }
+  body.touch #hud.hidden ~ #touch { display: none; }
+  body.touch, body.touch canvas { touch-action: none; -webkit-touch-callout: none; }
+  #touch .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.55);
+    background: rgba(10,14,46,.45); color: #fff; font-family: 'Bungee', Impact, sans-serif; font-size: 12px; letter-spacing: 1px;
+    display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1; text-shadow: 0 1px 2px #000; }
+  html[lang=th] #touch .tb { font-family: 'Leelawadee UI', Tahoma, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0; }
+  #touch .tb.on { background: rgba(255,225,74,.55); border-color: #ffe14a; transform: scale(.94); }
+  #tShoot { width: 92px; height: 92px; right: calc(26px + env(safe-area-inset-right)); bottom: 34px; font-size: 15px; background: rgba(255,122,0,.5); border-color: #ffb14a; }
+  #tPass  { width: 64px; height: 64px; right: calc(128px + env(safe-area-inset-right)); bottom: 22px; }
+  #tSteal { width: 64px; height: 64px; right: calc(122px + env(safe-area-inset-right)); bottom: 98px; }
+  #tJump  { width: 64px; height: 64px; right: calc(44px + env(safe-area-inset-right)); bottom: 140px; }
+  #tDunk  { width: 54px; height: 54px; right: calc(196px + env(safe-area-inset-right)); bottom: 120px; background: rgba(227,38,46,.45); }
+  #tSwap  { width: 50px; height: 50px; right: calc(206px + env(safe-area-inset-right)); bottom: 46px; font-size: 10px; }
+  #tTurbo { width: 58px; height: 58px; left: calc(22px + env(safe-area-inset-left)); bottom: 96px; font-size: 10px; background: rgba(0,200,255,.3); }
+  #joy { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+    background: rgba(255,255,255,.08); display: none; }
+  #joy i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #joy.run i { background: #ffe14a; }
+  #joyHint { position: absolute; left: calc(26px + env(safe-area-inset-left)); bottom: 170px; font-size: 11px; opacity: .55; }
+  body.touch #turboWrap { bottom: 10px; left: 50%; transform: translateX(-50%); width: 200px; }
+  body.touch #heroCard { display: none; }
+  body.touch #shotMeter { bottom: 64px; width: 220px; }
+  body.touch #scoreboard { left: calc(10px + env(safe-area-inset-left)); transform: scale(.62); transform-origin: top left; top: 6px; }
+  @media (max-width: 820px) { body.touch #scoreboard .players { display: none; } }
+  body.touch #topButtons { top: 8px; right: calc(8px + env(safe-area-inset-right)); }
+  body.touch #possession { top: 86px; }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #0a0e2e; color: #fff; align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px; font-family: 'Bungee', Impact, sans-serif; text-align: center; padding: 30px; }
+  #rotate .ph { font-size: 64px; animation: rot 2s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+  @media (orientation: portrait) { body.touch #rotate { display: flex; } }
+  @media (max-height: 520px) { body.touch .overlay { justify-content: flex-start; overflow-y: auto; padding-top: 12px; padding-bottom: 20px; } }
+  body.touch #menu .keys, body.touch #menu .keys.mpkeys, body.touch #ctrlInfo, body.touch #menu .opt:first-child { display: none; }
+  @media (max-height: 520px) { body.touch #menu .title { font-size: 34px; } body.touch #menu .title br { display: none; } body.touch #menu .subtitle { display: none; }
+    body.touch #menu .matchup { display: none; } body.touch #menu .options { gap: 8px 14px; margin: 8px 0; } body.touch #menu .btn { margin: 6px 0; padding: 10px 40px; } }
 </style>
 <script type="importmap">
 {
@@ -183,6 +229,17 @@
   <div id="msgSmall"></div>
 </div>
 <div id="replayFrame" class="hidden"></div>
+<div id="touch">
+  <div id="joy"><i></i></div><div id="joyHint">MOVE: DRAG ON THE LEFT</div>
+  <div class="tb" id="tShoot" data-k="KeyJ">SHOOT</div>
+  <div class="tb" id="tPass" data-k="KeyK">PASS</div>
+  <div class="tb" id="tSteal" data-k="KeyL">STEAL</div>
+  <div class="tb" id="tJump" data-k="Space">JUMP</div>
+  <div class="tb" id="tDunk" data-k="KeyI">DUNK</div>
+  <div class="tb" id="tSwap" data-k="KeyQ">SWAP</div>
+  <div class="tb" id="tTurbo" data-k="ShiftLeft">TURBO</div>
+</div>
+<div id="rotate"><div class="ph">📱</div><div>TURN YOUR PHONE SIDEWAYS</div></div>
 <div id="replayBadge" class="hidden">● INSTANT REPLAY<span>press SPACE / ENTER to skip</span></div>
 
 <div id="topButtons">
@@ -192,7 +249,7 @@
 </div>
 
 <div id="menu" class="overlay hidden">
-  <div class="title">HOOP<br>FRENZY 3D</div>
+  <div class="title">HOOP<br> FRENZY 3D</div>
   <div class="subtitle">4 ON 4 ARCADE BASKETBALL</div>
   <div class="matchup">
     <div class="card blue"><h3>SKYLINE SURGE</h3><p>#7 ZIP MORALES<br>#33 BIG DAWSON<br>#11 NEON CRUZ<br>#3 ACE HOLLOWAY</p></div>
@@ -370,6 +427,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
+  'SHOOT': 'ชู้ต', 'PASS': 'ส่ง', 'STEAL': 'แย่ง', 'JUMP': 'กระโดด', 'DUNK': 'ดั๊งค์', 'SWAP': 'สลับ', 'MOVE: DRAG ON THE LEFT': 'เดิน: ลากนิ้วที่จอซ้าย', 'TURN YOUR PHONE SIDEWAYS': 'หมุนโทรศัพท์เป็นแนวนอน',
   '4 ON 4 ARCADE BASKETBALL': 'บาสเกตบอลอาร์เคด 4 ต่อ 4', 'PLAYERS': 'ผู้เล่น', '2 PLAYER MODE': 'โหมด 2 คน', 'VERSUS': 'แข่งกัน', 'CO-OP': 'ร่วมทีม',
   'P1 TEAM': 'ทีมของ P1', 'DIFFICULTY': 'ความยาก', 'EASY': 'ง่าย', 'NORMAL': 'ปกติ', 'HARD': 'ยาก', 'GAME LENGTH': 'เวลาแข่ง',
   '2 MIN': '2 นาที', '3 MIN': '3 นาที', '5 MIN': '5 นาที', 'REPLAYS': 'รีเพลย์', 'ON': 'เปิด', 'OFF': 'ปิด', 'ANNOUNCER VOICE': 'เสียงผู้บรรยาย',
@@ -588,6 +646,47 @@ class Input {
     });
     addEventListener('keyup', e => this.down.delete(e.code));
     addEventListener('blur', () => this.down.clear());
+    this.tx = 0; this.tz = 0; this.tOn = false; this.setupTouch();
+  }
+  /* touch: a floating stick on the left half (analog move, pushed to the rim = turbo) and buttons that press the
+     solo keyboard keys (SHOOT = J, so holding it charges like the key) */
+  setupTouch() {
+    const coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    const mark = () => document.body.classList.add('touch');
+    if (coarse) mark(); addEventListener('touchstart', mark, { once: true, passive: true });
+    const joy = document.getElementById('joy'), knob = joy.firstElementChild, R = 52;
+    let jid = null, ox = 0, oy = 0;
+    const hudOn = () => !document.getElementById('hud').classList.contains('hidden');
+    addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || jid !== null || !hudOn() || e.target.closest('.tb,button,input,.overlay')) return;
+      if (e.clientX > innerWidth * 0.5) return;
+      jid = e.pointerId; ox = e.clientX; oy = e.clientY; this.tOn = true;
+      joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; joy.style.display = 'block'; knob.style.transform = '';
+      document.getElementById('joyHint').style.display = 'none';
+    }, { passive: true });
+    addEventListener('pointermove', e => {
+      if (e.pointerId !== jid) return;
+      let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      const k = Math.min(1, d / R), dead = 0.18;
+      const m = k < dead ? 0 : (k - dead) / (1 - dead);
+      this.tx = d ? dx / Math.min(d, R) * m : 0; this.tz = d ? dy / Math.min(d, R) * m : 0;
+      if (d > R * 1.6) { ox += (dx / R) * (d - R * 1.6); oy += (dy / R) * (d - R * 1.6); joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`; joy.classList.toggle('run', m > 0.95);
+    }, { passive: true });
+    const end = e => { if (e.pointerId !== jid) return; jid = null; this.tx = this.tz = 0; this.tOn = false; joy.style.display = 'none'; joy.classList.remove('run'); };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    for (const b of document.querySelectorAll('#touch .tb')) {
+      const code = b.dataset.k;
+      const off = () => { b.classList.remove('on'); this.down.delete(code); };
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { }
+        b.classList.add('on'); if (!this.down.has(code)) this.pressed.add(code); this.down.add(code);
+        if (navigator.vibrate) navigator.vibrate(8);
+      });
+      b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    }
+    addEventListener('contextmenu', e => { if (document.body.classList.contains('touch')) e.preventDefault(); });
   }
   isDown(...c) { for (const k of c) if (this.down.has(k)) return true; return false; }
   hit(...c) { for (const k of c) if (this.pressed.has(k)) return true; return false; }
@@ -706,7 +805,9 @@ class Controller {
       const i = this.input, s = this.scheme;
       this.mx = (i.isDown(...s.right) ? 1 : 0) - (i.isDown(...s.left) ? 1 : 0);
       this.mz = (i.isDown(...s.down) ? 1 : 0) - (i.isDown(...s.up) ? 1 : 0);
-      this.sprint = i.isDown(...s.sprint); return;
+      this.sprint = i.isDown(...s.sprint);
+      if (i.tOn && s !== KB_SCHEMES.kb2) { this.mx = i.tx; this.mz = i.tz; if (Math.hypot(i.tx, i.tz) > 0.95) this.sprint = true; }
+      return;
     }
     this.prev = this.cur; this.cur = new Set(); this.mx = this.mz = 0; this.sprint = false;
     let gp = null; try { gp = navigator.getGamepads ? navigator.getGamepads()[this.pad] : null; } catch (e) { }
