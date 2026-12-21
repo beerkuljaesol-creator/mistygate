@@ -133,6 +133,19 @@
   #recNew { font-family: 'Bungee', Impact, sans-serif; color: var(--gold); font-size: 18px; margin: -6px 0 14px; line-height: 1.5;
     text-align: center; text-shadow: 0 0 12px #ff7a00, 0 3px 0 #000; }
   #recNew:empty { display: none; }
+  /* ---------- online 1v1 ---------- */
+  #online { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: min(860px, 94vw); margin: -8px 0 16px;
+    background: rgba(0,40,80,.55); border: 1px solid #3cf0ff88; border-radius: 12px; padding: 7px 16px; font-size: 13px; letter-spacing: 1px; }
+  #online .rt { font-family: 'Bungee', Impact, sans-serif; color: #3cf0ff; margin-right: 4px; }
+  #online .mini { font-family: 'Bungee', Impact, sans-serif; font-size: 13px; padding: 6px 14px; border-radius: 9px; border: 2px solid #3cf0ff; background: #062a44; color: #fff; cursor: pointer; }
+  #online .mini:hover { background: #0b4a72; } #online .mini.alt { border-color: #ff8a8f; background: #3a0c14; }
+  #online input { font-family: 'Bungee', Impact, sans-serif; font-size: 15px; width: 92px; padding: 5px 8px; border-radius: 9px; border: 2px solid #3cf0ff;
+    background: #000a; color: var(--gold); text-align: center; letter-spacing: 3px; text-transform: uppercase; }
+  #online .hidden { display: none; }
+  #netMsg { flex-basis: 100%; text-align: center; min-height: 0; }
+  #netMsg:empty { display: none; }
+  #netMsg b { font-family: 'Bungee', Impact, sans-serif; font-weight: normal; color: var(--gold); font-size: 20px; letter-spacing: 4px; }
+  #btnStart.wait { opacity: .45; pointer-events: none; }
   #recSum { font-size: 13px; opacity: .85; margin: -8px 0 16px; text-align: center; }
   #topButtons button.lang { font-family: 'Bungee', Impact, sans-serif; font-size: 15px; }
   html[lang=th] .subtitle { letter-spacing: 2px; font-size: 18px; }
@@ -187,6 +200,13 @@
     <div class="card red"><h3>MAGMA KINGS</h3><p>#23 BLAZE OKORO<br>#50 TANK RIVERS<br>#9 RICO VANCE<br>#44 MOOSE KAYODE</p></div>
   </div>
   <div id="records"></div>
+  <div id="online"><span class="rt">ONLINE 1V1</span>
+    <button class="mini" id="btnHost">CREATE ROOM</button>
+    <input id="roomCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
+    <button class="mini" id="btnJoin">JOIN</button>
+    <button class="mini alt hidden" id="btnLeave">LEAVE ROOM</button>
+    <div id="netMsg"></div>
+  </div>
   <div class="options">
     <div class="opt"><div class="lbl">PLAYERS</div><div class="seg" data-opt="players">
       <button data-v="1" class="on">1P</button><button data-v="2">2P</button><button data-v="3">3P</button><button data-v="4">4P</button></div></div>
@@ -365,6 +385,13 @@ const TH = {
   'BIGGEST WIN': 'ชนะขาดสุด', 'HOT SPOTS': 'จุดร้อน', 'PTS BY': 'แต้ม โดย', 'NO GAMES YET. WIN ONE!': 'ยังไม่มีเกม ลองชนะสักเกม!',
   'BLUE FIRE!': 'ไฟสีฟ้า!', 'EVERY BASKET +1': 'ลงทุกลูก +1 แต้ม', 'BLUE FIRE': 'ไฟสีฟ้า',
   'NEW RECORD!': 'สถิติใหม่!', 'WIN STREAK': 'ชนะติดกัน', 'MOST POINTS': 'แต้มสูงสุด', 'GAMES': 'เกม',
+  'ONLINE 1V1': 'ออนไลน์ 1 ต่อ 1', 'CREATE ROOM': 'สร้างห้อง', 'JOIN': 'เข้าห้อง', 'LEAVE ROOM': 'ออกจากห้อง',
+  'CONNECTING…': 'กำลังเชื่อมต่อ…', 'ROOM CODE': 'รหัสห้อง', 'SEND THIS CODE TO YOUR FRIEND': 'ส่งรหัสนี้ให้เพื่อน',
+  'FRIEND JOINED! PRESS START GAME': 'เพื่อนเข้ามาแล้ว! กดเริ่มเกมได้เลย', 'CONNECTED! WAITING FOR THE HOST TO START': 'เชื่อมต่อแล้ว! รอเจ้าของห้องกดเริ่มเกม',
+  'WAITING FOR HOST…': 'รอเจ้าของห้อง…', 'NO ROOM WITH THIS CODE': 'ไม่พบห้องที่ใช้รหัสนี้', 'TYPE THE 5-LETTER CODE': 'พิมพ์รหัส 5 ตัว',
+  'COULD NOT CONNECT (YOUR NETWORK BLOCKS IT)': 'เชื่อมต่อไม่ได้ (เครือข่ายบล็อกไว้)', 'ONLINE SERVICE UNREACHABLE': 'ติดต่อเซิร์ฟเวอร์ออนไลน์ไม่ได้',
+  'YOUR FRIEND LEFT': 'เพื่อนออกจากห้องแล้ว', 'THE HOST LEFT': 'เจ้าของห้องออกไปแล้ว', 'FRIEND LEFT!': 'เพื่อนออกไปแล้ว!',
+  'YOU ARE': 'คุณคือ', 'VS': 'ปะทะ',
 };
 let LANG = (() => { try { return localStorage.getItem('hoopFrenzyLang') || 'en'; } catch (e) { return 'en'; } })();
 const tr = s => (LANG === 'th' && TH[s]) || s;
@@ -581,6 +608,92 @@ const PAD_MAP = { shoot: [0], steal: [1], pass: [2], jump: [3], swap: [4], sprin
 const labelTexCache = {};
 function playerLabelTex(c) { return labelTexCache[c.id] || (labelTexCache[c.id] = makeLabelTexture(c.id, c.color)); }
 function connectedPads() { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected).map(g => g.index); } catch (e) { return []; } }
+/* ---------- ONLINE 1V1: WebRTC between two browsers. The public PeerJS broker only introduces them (its JSON spoken by hand,
+   PeerJS's own payload fields); the host's broker id is PREFIX + room code. The host runs the game; the guest sends its
+   input and draws the host's snapshots. ---------- */
+const NET = { broker: 'wss://0.peerjs.com/peerjs', prefix: 'hoopfrenzy-v1-', ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
+  rate: 1 / 30, delay: 0.1, joinWait: 15 };
+const NET_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const netRnd = n => { const u = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const b of u) s += NET_ABC[b % NET_ABC.length]; return s; };
+const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const NET_ACTS = ['shoot', 'pass', 'steal', 'jump', 'swap', 'dunk'];
+class NetLink {
+  constructor(on) { this.on = on; this.gen = 0; this.role = null; this.code = ''; this.ws = null; this.pc = null; this.dc = null; this.open = false; }
+  host() { this.start('host', netRnd(5)); }
+  join(code) { this.start('guest', code); }
+  start(role, code) {
+    this.stop(); this.role = role; this.code = code; const g = ++this.gen;
+    const id = role === 'host' ? NET.prefix + code : NET.prefix + 'g-' + netRnd(10);
+    let w; try { w = new WebSocket(`${NET.broker}?key=peerjs&id=${id}&token=${netRnd(12)}&version=1.5.4`); } catch (e) { this.on('status', 'broker'); return; }
+    this.ws = w; this.on('status', 'connecting');
+    w.onmessage = e => {
+      if (g !== this.gen) return; let m; try { m = JSON.parse(e.data); } catch (er) { return; }
+      if (m.type === 'OPEN') { if (role === 'host') this.on('status', 'waiting'); else this.call(); }
+      else if (m.type === 'ID-TAKEN') { if (role === 'host') this.start('host', netRnd(5)); else this.start('guest', code); }
+      else if (m.type === 'EXPIRE') { if (role === 'guest' && !this.open) { this.on('status', 'nohost'); this.stop(); } }
+      else if (m.type === 'OFFER' || m.type === 'ANSWER' || m.type === 'CANDIDATE') this.signal(m);
+    };
+    w.onerror = () => { if (g === this.gen && !this.open) this.on('status', 'broker'); };
+    this.beat = setInterval(() => { if (w.readyState === 1) w.send('{"type":"HEARTBEAT"}'); }, 5000);
+    if (role === 'guest') this.joinT = setTimeout(() => { if (g === this.gen && !this.open) { this.on('status', 'blocked'); this.stop(); } }, NET.joinWait * 1000);
+  }
+  sig(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
+  makePc(dst, sid) {
+    this.dropPc();
+    const pc = this.pc = new RTCPeerConnection({ iceServers: NET.ice }); this.sid = sid; this.q = []; this.ready = false;
+    pc.onicecandidate = e => { if (e.candidate && this.pc === pc) this.sig({ type: 'CANDIDATE', dst, payload: { candidate: e.candidate.toJSON(), type: 'data', connectionId: sid } }); };
+    pc.onconnectionstatechange = () => { if (this.pc === pc && pc.connectionState === 'failed') this.lost(this.open ? 'lost' : 'blocked'); };
+    return pc;
+  }
+  channel(dc) {
+    this.dc = dc;
+    dc.onopen = () => { if (this.dc !== dc) return; this.open = true; clearTimeout(this.joinT); this.on('open'); };
+    dc.onclose = () => { if (this.dc === dc) this.lost('lost'); };
+    dc.onmessage = e => { if (this.dc !== dc || typeof e.data !== 'string' || e.data.length > 200000) return; let m; try { m = JSON.parse(e.data); } catch (er) { return; } if (m && typeof m === 'object') this.on('msg', m); };
+  }
+  async call() {
+    const sid = netRnd(8), dst = NET.prefix + this.code, pc = this.makePc(dst, sid);
+    this.channel(pc.createDataChannel('hf', { ordered: true }));
+    try {
+      const o = await pc.createOffer(); await pc.setLocalDescription(o);
+      if (this.pc === pc) this.sig({ type: 'OFFER', dst, payload: { sdp: { type: o.type, sdp: o.sdp }, type: 'data', connectionId: sid, label: sid, reliable: true, serialization: 'json' } });
+    } catch (e) { console.warn('net offer', e); }
+  }
+  async signal(m) {
+    const p = m.payload; if (!p || typeof p.connectionId !== 'string' || typeof m.src !== 'string' || !m.src.startsWith(NET.prefix)) return;
+    try {
+      if (m.type === 'OFFER' && this.role === 'host' && p.sdp) {
+        if (this.open) return; // one friend at a time
+        const pc = this.makePc(m.src, p.connectionId); pc.ondatachannel = e => { if (this.pc === pc) this.channel(e.channel); };
+        await pc.setRemoteDescription(p.sdp); await this.flush(); const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+        if (this.pc === pc) this.sig({ type: 'ANSWER', dst: m.src, payload: { sdp: { type: a.type, sdp: a.sdp }, type: 'data', connectionId: p.connectionId } });
+        return;
+      }
+      if (!this.pc || p.connectionId !== this.sid) return;
+      if (m.type === 'ANSWER' && this.role === 'guest' && p.sdp && !this.ready) { await this.pc.setRemoteDescription(p.sdp); await this.flush(); }
+      else if (m.type === 'CANDIDATE' && p.candidate) { if (this.ready) await this.pc.addIceCandidate(p.candidate); else if (this.q.length < 40) this.q.push(p.candidate); }
+    } catch (e) { console.warn('net signal', m.type, e); }
+  }
+  async flush() { this.ready = true; for (const c of this.q.splice(0)) try { await this.pc.addIceCandidate(c); } catch (e) { /* stale */ } }
+  send(o) { const dc = this.dc; if (dc && dc.readyState === 'open' && dc.bufferedAmount < 1e6) try { dc.send(JSON.stringify(o)); } catch (e) { /* closed */ } }
+  dropPc() { const pc = this.pc, dc = this.dc; this.pc = null; this.dc = null; try { dc && dc.close(); } catch (e) { } try { pc && pc.close(); } catch (e) { } }
+  lost(why) {
+    const was = this.open; this.open = false; this.dropPc();
+    if (this.role === 'host') { this.on('close', why); this.on('status', 'waiting'); } // the room stays open for a new friend
+    else { this.on('close', was ? 'lost' : why); this.stop(); }
+  }
+  stop() { this.gen++; this.open = false; clearInterval(this.beat); clearTimeout(this.joinT); const w = this.ws; this.ws = null; try { w && w.close(); } catch (e) { } this.dropPc(); this.role = null; }
+}
+// the friend's controller on the host: fed by their input packets (move already in world space, presses counted so none is lost)
+class NetController {
+  constructor(slot) { this.slot = slot; this.id = 'P' + (slot + 1); this.color = PCOLORS[slot]; this.kind = 'net'; this.wx = 0; this.wz = 0; this.mx = 0; this.mz = 0; this.sprint = false;
+    this.held = new Set(); this.n = {}; this.seen = {}; this.pressed = new Set(); }
+  get desc() { return 'ONLINE FRIEND'; }
+  feed(m) { this.wx = clamp(+m.x || 0, -1, 1); this.wz = clamp(+m.z || 0, -1, 1); this.sprint = !!m.s; this.held = new Set(Array.isArray(m.d) ? m.d : []); if (m.n && typeof m.n === 'object') this.n = m.n; }
+  poll() { this.pressed = new Set(); for (const a of NET_ACTS) { const v = +this.n[a] || 0; if (v > (this.seen[a] || 0)) this.pressed.add(a); this.seen[a] = v; } }
+  down(a) { return this.held.has(a) || this.pressed.has(a); }
+  hit(a) { return this.pressed.has(a); }
+}
 class Controller {
   constructor(slot, kind, arg, input) {
     this.slot = slot; this.id = 'P' + (slot + 1); this.color = PCOLORS[slot]; this.kind = kind; this.input = input;
@@ -1301,6 +1414,7 @@ class Game {
     this.replay = new Replay(); this.camRig = new CameraRig(this.camera);
     this.drawJumbo();
     this.bindUI();
+    this.netSetup();
     this.placeForTipoff();
     this.last = performance.now();
     requestAnimationFrame(t => this.loop(t));
@@ -1350,7 +1464,7 @@ class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.isLive()) this.pause(); });
     $('nameBlue').textContent = TEAMS[0].name; $('nameRed').textContent = TEAMS[1].name;
     $('btnLang').onclick = e => { e.currentTarget.blur(); LANG = LANG === 'th' ? 'en' : 'th'; try { localStorage.setItem('hoopFrenzyLang', LANG); } catch (er) { /* ok */ }
-      applyLang(); this.renderRecords(); this.hudCache = {}; if (this.state === 'over') this.fillGameOver(); };
+      applyLang(); this.renderRecords(); this.netUI(); this.hudCache = {}; if (this.state === 'over') this.fillGameOver(); };
     this.renderRecords(); applyLang();
   }
   // records strip on the main menu
@@ -1383,6 +1497,173 @@ class Game {
     return r;
   }
 
+  /* ---------- ONLINE 1V1 (see NetLink): host = authority, guest = input + snapshots ---------- */
+  netSetup() {
+    const N = this.net = { link: null, role: null, status: '', note: '', open: false, live: false, inner: 0, quiet: false, ev: [], snaps: [], sendT: 0, cnt: {}, me: null, friend: null, saved: null, allow: {} };
+    // whatever the host's game plays or shows goes into the next snapshot, so the guest gets it too
+    const wrap = (tag, obj, names) => {
+      N.allow[tag] = new Set(names);
+      for (const k of names) {
+        const f = obj[k]; if (typeof f !== 'function') continue;
+        obj[k] = (...a) => {
+          if (N.role === 'host' && N.live && !N.inner) N.ev.push([tag, k, ...a.map(v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : typeof v === 'string' || typeof v === 'boolean' ? v : null)]);
+          if (N.quiet) return; N.inner++; try { return f.apply(obj, a); } finally { N.inner--; }
+        };
+      }
+    };
+    wrap('a', this.audio, ['bounce', 'step', 'squeak', 'shoot', 'pass', 'swish', 'rim', 'board', 'dunk', 'whistle', 'buzzer', 'blip', 'fire', 'steal', 'block', 'jump', 'cheer', 'speak', 'playClip']);
+    wrap('n', this.ann, ['big', 'small', 'clear']);
+    wrap('c', this.camRig, ['shake']);
+    wrap('f', this.confetti, ['emit']); wrap('l', this.flames, ['emit']);
+    $('btnHost').onclick = e => { e.currentTarget.blur(); this.audio.init(); this.netStart('host'); };
+    $('btnJoin').onclick = e => {
+      e.currentTarget.blur(); this.audio.init(); const c = cleanCode($('roomCode').value); $('roomCode').value = c;
+      if (c.length !== 5) { N.status = 'bad'; this.netUI(); return; } this.netStart('guest', c);
+    };
+    $('roomCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('btnJoin').click(); });
+    $('roomCode').addEventListener('keyup', e => e.stopPropagation());
+    $('btnLeave').onclick = e => { e.currentTarget.blur(); this.netLeave(); };
+    addEventListener('beforeunload', () => { if (N.link) N.link.send({ t: 'bye' }); });
+    this.netUI();
+  }
+  netStart(role, code) {
+    const N = this.net; if (N.link) N.link.stop();
+    Object.assign(N, { role, open: false, live: false, status: 'connecting', note: '', snaps: [] });
+    N.link = new NetLink((type, d) => this.netEvent(type, d));
+    if (role === 'host') N.link.host(); else N.link.join(code);
+    this.netUI();
+  }
+  netLeave() {
+    const N = this.net, l = N.link;
+    if (l) { l.send({ t: 'bye' }); setTimeout(() => l.stop(), 200); }
+    Object.assign(N, { link: null, role: null, open: false, live: false, status: '', note: '', me: null, friend: null });
+    this.netUI();
+  }
+  netEvent(type, d) {
+    const N = this.net;
+    if (type === 'status') N.status = d;
+    else if (type === 'open') { N.open = true; N.status = 'open'; N.note = ''; this.audio.blip(880); }
+    else if (type === 'close') {
+      const was = N.live; N.open = false; N.live = false; N.snaps = [];
+      if (N.role === 'host') { N.note = 'YOUR FRIEND LEFT'; if (was && this.isLive()) this.netDropFriend(); }
+      else { N.status = d === 'lost' ? 'hostleft' : d; N.role = null; N.link = null; N.me = null; if (this.state !== 'menu') this.showMenu(); }
+    } else if (type === 'msg') this.netIn(d);
+    this.netUI();
+  }
+  netIn(m) {
+    const N = this.net;
+    if (m.t === 'snap' && N.role === 'guest' && N.live && Array.isArray(m.pl)) { N.snaps.push({ at: performance.now() / 1000, s: m }); if (N.snaps.length > 40) N.snaps.shift(); }
+    else if (m.t === 'in' && N.role === 'host' && N.friend) N.friend.feed(m);
+    else if (m.t === 'start' && N.role === 'guest' && m.s) {
+      if (!N.saved) N.saved = Object.assign({}, this.settings);
+      const s = m.s; Object.assign(this.settings, { players: 2, mode: 'vs', replays: false, team: s.team === 1 ? 1 : 0,
+        minutes: [2, 3, 5].includes(s.minutes) ? s.minutes : 3, difficulty: DIFFICULTY[s.difficulty] ? s.difficulty : 'normal' });
+      N.live = true; N.snaps = []; N.cnt = {}; N.quiet = true;
+      try { this.startGame(); } finally { N.quiet = false; }
+    } else if (m.t === 'over' && N.role === 'guest' && N.live) this.netGuestOver(m);
+    else if (m.t === 'menu' && N.role === 'guest') { if (this.state !== 'menu') this.showMenu(); }
+    else if (m.t === 'bye' && N.link) N.link.lost('lost');
+  }
+  netUI() {
+    const N = this.net, code = N.link ? N.link.code : '', host = N.role === 'host', guest = N.role === 'guest';
+    for (const id of ['btnHost', 'btnJoin', 'roomCode']) $(id).classList.toggle('hidden', !!N.role);
+    $('btnLeave').classList.toggle('hidden', !N.role);
+    const T = s => tr(s);
+    let m = '';
+    if (host) m = N.status === 'open' ? T('FRIEND JOINED! PRESS START GAME')
+      : N.status === 'waiting' ? `${T('ROOM CODE')}: <b>${code}</b> · ${T('SEND THIS CODE TO YOUR FRIEND')}${N.note ? ' · ' + T(N.note) : ''}`
+      : N.status === 'broker' ? T('ONLINE SERVICE UNREACHABLE') : T('CONNECTING…');
+    else if (guest) m = N.status === 'open' ? `${T('CONNECTED! WAITING FOR THE HOST TO START')} · ${T('ROOM CODE')} <b>${code}</b>` : N.status === 'broker' ? T('ONLINE SERVICE UNREACHABLE') : T('CONNECTING…');
+    else { const k = { nohost: 'NO ROOM WITH THIS CODE', blocked: 'COULD NOT CONNECT (YOUR NETWORK BLOCKS IT)', broker: 'ONLINE SERVICE UNREACHABLE', hostleft: 'THE HOST LEFT', bad: 'TYPE THE 5-LETTER CODE' }[N.status]; m = k ? T(k) : ''; }
+    $('netMsg').innerHTML = m;
+    $('btnStart').classList.toggle('wait', guest);
+    $('btnStart').textContent = guest ? T('WAITING FOR HOST…') : T('START GAME');
+    for (const id of ['btnAgain', 'btnRestart']) $(id).classList.toggle('hidden', guest);
+  }
+  netDropFriend() {
+    const N = this.net, c = N.friend; N.friend = null;
+    const i = this.controllers.indexOf(c);
+    if (i >= 0) { this.controllers[i] = null; const p = this.players.find(q => q.ctrl === c); if (p) p.setCtrl(null); this.buildPlayerHUD(); }
+    this.ann.small(tr('FRIEND LEFT!'), '#ff8a8f');
+  }
+  netHostFrame(dt) {
+    const N = this.net; N.sendT -= dt; if (N.sendT > 0) return; N.sendT = NET.rate;
+    const r = v => Math.round(v * 1000) / 1000, b = this.ball, H = this.hot, A = this.arena;
+    const pl = this.players.map(p => {
+      const a = [r(p.root.position.x), r(p.root.position.y), r(p.root.position.z), r(p.root.rotation.y), r(p.hips.position.y)];
+      for (const j of p.joints) a.push(r(j.rotation.x), r(j.rotation.y), r(j.rotation.z));
+      a.push(p.state, (p.onFire ? 1 : 0) | (p.blue ? 2 : 0) | (p.released ? 4 : 0), r(p.charge), r(p.turbo), p.points, p.ctrl ? p.ctrl.slot : -1,
+        p.state === 'dunk' && p.dunk ? [p.dunk.side, p.dunk.sz, r(p.dunk.u || 0)] : 0);
+      return a;
+    });
+    N.link.send({ t: 'snap', T: r(this.time), pl,
+      b: [r(b.mesh.position.x), r(b.mesh.position.y), r(b.mesh.position.z), r(b.mesh.rotation.x), r(b.mesh.rotation.y), r(b.mesh.rotation.z)],
+      bh: b.holder ? this.players.indexOf(b.holder) : -1, bs: b.shot && !b.holder ? [b.shot.fire ? 1 : 0, b.shot.blue ? 1 : 0] : 0,
+      sc: this.score, ck: r(this.clock), pe: this.period, gs: this.state === 'paused' ? this.prevState : this.state, ts: r(this.timeScale),
+      ci: this.cine && this.cine.p ? this.players.indexOf(this.cine.p) : -1, hot: H.on ? [r(H.x), r(H.z), r(H.t), H.side] : 0,
+      rim: A.rims.map(x => [x.side, r(x.tilt), r(x.netAnim)]), ce: r(A.crowd.excite), ev: N.ev });
+    N.ev = [];
+  }
+  netPlay(e) {
+    if (!Array.isArray(e)) return;
+    const [tag, k, ...a] = e, o = { a: this.audio, n: this.ann, c: this.camRig, f: this.confetti, l: this.flames }[tag];
+    if (o && this.net.allow[tag] && this.net.allow[tag].has(k)) try { o[k](...a); } catch (er) { /* bad packet */ }
+  }
+  netSendInput() {
+    const N = this.net, c = N.me; if (!c || !N.link) return;
+    const yaw = this.camRig.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+    let x = rx * c.mx + fx * -c.mz, z = rz * c.mx + fz * -c.mz; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    for (const a of NET_ACTS) if (c.hit(a)) N.cnt[a] = (N.cnt[a] || 0) + 1;
+    const d = NET_ACTS.filter(a => c.down(a)), now = performance.now();
+    const key = `${x.toFixed(2)}|${z.toFixed(2)}|${c.sprint}|${d}|${JSON.stringify(N.cnt)}`;
+    if (key === N.lastIn && now - N.inT < 250) return;
+    N.lastIn = key; N.inT = now;
+    N.link.send({ t: 'in', x: +x.toFixed(2), z: +z.toFixed(2), s: !!c.sprint, d, n: N.cnt });
+  }
+  // the guest draws the host's game a little in the past (NET.delay), between the two snapshots around that moment
+  netGuestFrame(dt) {
+    const N = this.net, S = N.snaps; this.netSendInput(); if (!S.length) return;
+    const at = performance.now() / 1000 - NET.delay, k = S.findIndex(x => x.at >= at);
+    let A, B, f;
+    if (k < 0) { A = B = S[S.length - 1]; f = 1; } else if (k === 0) { A = B = S[0]; f = 0; } else { A = S[k - 1]; B = S[k]; f = clamp((at - A.at) / Math.max(1e-3, B.at - A.at), 0, 1); }
+    for (const x of S) if (!x.done && x.at <= at) { x.done = true; for (const e of x.s.ev || []) this.netPlay(e); }
+    while (S.length > 3 && S[1].at < at - 0.5) S.shift();
+    const a = A.s, s = B.s, L = (u, v) => u + (v - u) * f, span = Math.max(0.016, (s.T - a.T) || 0);
+    this.players.forEach((p, i) => {
+      const pa = a.pl[i], pb = s.pl[i]; if (!pa || !pb) return;
+      p.root.position.set(L(pa[0], pb[0]), L(pa[1], pb[1]), L(pa[2], pb[2])); p.root.rotation.y = angleLerp(pa[3], pb[3], f); p.hips.position.y = L(pa[4], pb[4]);
+      let q = 5; for (const j of p.joints) { j.rotation.set(L(pa[q], pb[q]), L(pa[q + 1], pb[q + 1]), L(pa[q + 2], pb[q + 2])); q += 3; }
+      p.pos.copy(p.root.position); p.facing = p.root.rotation.y;
+      p.vel.set(A === B ? 0 : (pb[0] - pa[0]) / span, 0, A === B ? 0 : (pb[2] - pa[2]) / span);
+      const fl = pb[q + 1]; p.state = pb[q]; p.onFire = !!(fl & 1); p.blue = !!(fl & 2); p.released = !!(fl & 4);
+      p.charge = +pb[q + 2] || 0; p.turbo = +pb[q + 3] || 0; p.points = +pb[q + 4] || 0; p.onGround = p.pos.y < 0.01;
+      const c = pb[q + 5] >= 0 ? this.controllers[pb[q + 5]] || null : null; if (p.ctrl !== c) p.setCtrl(c);
+      const dk = pb[q + 6]; if (Array.isArray(dk)) p.dunk = { side: dk[0], sz: dk[1], u: dk[2] };
+      const em = p.blue ? 0x0a3a8a : p.onFire ? 0x662200 : 0; if (p._em !== em) { p._em = em; p.jerseyMat.emissive.setHex(em); }
+      p.hasBall = false; p.ring.position.set(p.pos.x, 0.015, p.pos.z);
+      if (p.label) p.label.position.set(p.pos.x, p.pos.y + p.headTop + 0.35, p.pos.z);
+      p.root.updateMatrixWorld(true);
+    });
+    const b = this.ball, ba = a.b, bb = s.b;
+    b.mesh.position.set(L(ba[0], bb[0]), L(ba[1], bb[1]), L(ba[2], bb[2])); b.mesh.rotation.set(bb[3], bb[4], bb[5]); b.pos.copy(b.mesh.position);
+    b.holder = s.bh >= 0 ? this.players[s.bh] || null : null; if (b.holder) b.holder.hasBall = true;
+    b.shot = s.bs ? { fire: !!s.bs[0], blue: !!s.bs[1] } : null;
+    this.score = s.sc; this.clock = s.ck; this.period = s.pe; this.timeScale = s.ts; this.time = s.T;
+    if (this.state !== 'over' && ['playing', 'scored', 'dead', 'over'].includes(s.gs)) this.state = s.gs === 'over' ? 'dead' : s.gs;
+    const cp = s.ci >= 0 ? this.players[s.ci] : null; this.cine = cp && cp.state === 'dunk' && cp.dunk ? { p: cp } : null;
+    const H = this.hot;
+    if (s.hot) { [H.x, H.z, H.t, H.side] = s.hot; H.on = true; H.g.position.set(H.x, 0, H.z); H.g.visible = true; this.drawHot(); } else if (H.on) { H.on = false; H.g.visible = false; }
+    for (const [side, tilt, net] of s.rim || []) { const r = this.arena.rims.find(x => x.side === side); if (r) { r.tilt = tilt; r.netAnim = net; } }
+    this.arena.crowd.excite = s.ce;
+    if (this.state !== 'over') this.updateHUD();
+  }
+  netGuestOver(m) {
+    this.state = 'over'; this.cine = null; this.winner = m.w === 1 ? 1 : 0; if (Array.isArray(m.sc)) this.score = m.sc;
+    this.players.forEach((p, i) => { const x = Array.isArray(m.st) && m.st[i]; if (x) [p.points, p.dunks, p.blocks, p.steals] = x; });
+    this.rec = null; this.recNew = []; this.hideHot(1e9);
+    this.fillGameOver(); this.showOverlay('gameOver'); $('btnPause').classList.add('hidden'); this.netUI();
+  }
+
   /* ---------- hot spot: a ring of fire on the floor; a made shot from inside it is worth +2 ---------- */
   makeHotSpot() {
     const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
@@ -1408,7 +1689,10 @@ class Game {
     const H = this.hot;
     if (!H.on) { H.wait -= dt; if (H.wait <= 0 && this.state === 'playing' && this.clock > 6) this.spawnHot(); return; }
     H.t -= dt; if (H.t <= 0) { this.hideHot(rand(4, 8)); return; }
-    const h = this.ball.holder, inside = !!h && this.inHot(h, attackSide(h.team));
+    this.drawHot();
+  }
+  drawHot() {
+    const H = this.hot, h = this.ball.holder, inside = !!h && this.inHot(h, attackSide(h.team));
     H.ring.scale.setScalar(1 + 0.07 * Math.sin(this.time * 6) + (inside ? 0.08 : 0));
     H.ring.material.color.setHex(inside ? 0xffe14a : 0xff7a00); H.disc.material.opacity = inside ? 0.5 : 0.22;
     const blink = H.t < 4 ? (Math.sin(this.time * 18) > 0 ? 1 : 0.25) : 1;
@@ -1418,11 +1702,18 @@ class Game {
   toggleMute() { this.audio.setMuted(!this.audio.muted); $('btnMute').textContent = this.audio.muted ? '🔇' : '🔊'; }
   showOverlay(id) { for (const o of ['menu', 'pauseMenu', 'gameOver']) $(o).classList.toggle('hidden', o !== id); }
   showMenu() {
+    const N = this.net;
+    if (N) {
+      if (N.live && N.role === 'host' && N.link) N.link.send({ t: 'menu' });
+      N.live = false; N.snaps = []; N.me = null; N.friend = null;
+      if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; }
+      this.netUI();
+    }
     this.state = 'menu'; this.showOverlay('menu'); $('hud').classList.add('hidden'); $('btnPause').classList.add('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden'); this.ann.clear(); this.placeForTipoff();
     if (this.hot) this.hideHot(1e9); this.renderRecords(); applyLang();
   }
-  pause() { if (!this.isLive()) return; this.prevState = this.state; this.state = 'paused'; this.showOverlay('pauseMenu'); if (this.audio.ctx) this.audio.ctx.suspend(); }
+  pause() { if (!this.isLive() || this.net.live) return; this.prevState = this.state; this.state = 'paused'; this.showOverlay('pauseMenu'); if (this.audio.ctx) this.audio.ctx.suspend(); }
   resume() { if (this.state !== 'paused') return; this.state = this.prevState; this.showOverlay(null); if (this.audio.ctx) this.audio.ctx.resume(); this.last = performance.now(); }
   togglePause() { if (this.state === 'paused') this.resume(); else this.pause(); }
 
@@ -1437,6 +1728,13 @@ class Game {
     (this.controllers || []).forEach((c, s) => { if (c) sp[s].setCtrl(c); });
   }
   startGame() {
+    const N = this.net;
+    if (N.role === 'guest' && !N.quiet) return; // the host starts the online match
+    if (N.role === 'host' && N.open) {
+      if (!N.saved) N.saved = Object.assign({}, this.settings);
+      Object.assign(this.settings, { players: 2, mode: 'vs', replays: false }); N.live = true; N.ev = []; N.sendT = 0;
+      N.link.send({ t: 'start', s: { minutes: this.settings.minutes, team: this.settings.team, difficulty: this.settings.difficulty } });
+    } else if (N.role !== 'guest') { N.live = false; if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; } }
     this.audio.init(); if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume();
     this.diff = DIFFICULTY[this.settings.difficulty];
     this.humanTeam = this.settings.team; this.controllers = this.makeControllers(); this.buildPlayerHUD();
@@ -1459,6 +1757,11 @@ class Game {
     return vs ? [tp(T)[0], tp(O)[0], tp(T)[1], tp(O)[1]] : [tp(T)[0], tp(T)[1], tp(O)[0], tp(O)[1]];
   }
   makeControllers() {
+    const N = this.net;
+    if (N && N.live) {
+      if (N.role === 'host') { N.friend = new NetController(1); return [new Controller(0, 'kb', KB_SCHEMES.solo, this.input), N.friend]; }
+      N.me = new Controller(1, 'kb', KB_SCHEMES.solo, this.input); return [new NetController(0), N.me];
+    }
     const n = this.settings.players, pads = connectedPads(), out = [];
     if (n === 1) return [new Controller(0, 'kb', KB_SCHEMES.solo, this.input)];
     out.push(new Controller(0, 'kb', KB_SCHEMES.kb1, this.input));
@@ -1511,7 +1814,10 @@ class Game {
     return best;
   }
   humanPass(p) { const m = p.input.move; return this.passTarget(p, m.length() > 0.2 ? m.x : Math.sin(p.facing), m.length() > 0.2 ? m.z : Math.cos(p.facing)); }
-  get human() { return this.humans[0] || this.players[0]; }
+  get human() {
+    const N = this.net; if (N && N.live && N.role === 'guest' && N.me) { const p = this.players.find(q => q.ctrl === N.me); if (p) return p; }
+    return this.humans[0] || this.players[0];
+  }
   switchHuman(p, old) {   // hand a teammate's controller to p
     if (!old) { const hs = this.mates(p).filter(q => q.isHuman); if (hs.length !== 1) return; old = hs[0]; }
     if (p.isHuman || !old || !old.isHuman || old.team !== p.team) return;
@@ -1543,7 +1849,9 @@ class Game {
     this.pollMenuPads();
     if (this.input.hit('KeyM')) this.toggleMute();
     if (this.input.hit('KeyP', 'Escape') && this.state !== 'menu' && this.state !== 'over') this.togglePause();
-    if (this.state === 'playing' || this.state === 'scored' || this.state === 'dead') {
+    const N = this.net, guest = N.live && N.role === 'guest';
+    if (guest) this.netGuestFrame(dt);
+    else if (this.state === 'playing' || this.state === 'scored' || this.state === 'dead') {
       if (this.slowmo > 0) this.slowmo -= dt;
       const target = this.slowmo > 0 ? 0.3 : 1;
       this.timeScale += (target - this.timeScale) * (1 - Math.exp(-dt * 10));
@@ -1555,7 +1863,8 @@ class Game {
       for (const p of this.players) { p.vel.set(0, 0, 0); p.animate(dt, this); }
     }
     const fx = this.state === 'paused' ? 0 : dt * (this.state === 'replay' ? 0.45 : this.timeScale);
-    this.updateFX(fx, now / 1000);
+    N.inner++; try { this.updateFX(fx, now / 1000); } finally { N.inner--; }
+    if (N.live && N.role === 'host' && N.link) this.netHostFrame(dt);
     this.camRig.update(this.state === 'paused' ? 0 : dt, this);
     this.composer.render();
     this.input.endFrame();
@@ -1614,6 +1923,7 @@ class Game {
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
     for (const p of this.teamPlayers(w)) p.setState('celebrate');
     this.audio.cheer(1); this.audio.speak(`${TEAMS[w].name} WIN!`);
+    const N = this.net; if (N.live && N.role === 'host' && N.link) N.link.send({ t: 'over', w, sc: this.score, st: this.players.map(p => [p.points, p.dunks, p.blocks, p.steals]) });
   }
 
   fillGameOver() {
@@ -1634,7 +1944,7 @@ class Game {
     const mx = c.mx, mz = c.mz;
     // camera-relative movement
     const yaw = this.camRig.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
-    let x = rx * mx + fx * -mz, z = rz * mx + fz * -mz; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
+    let x = rx * mx + fx * -mz, z = rz * mx + fz * -mz; if (c.kind === 'net') { x = c.wx; z = c.wz; } const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.input.move.set(x, 0, z); p.input.sprint = c.sprint;
     if (this.state !== 'playing') return;
     const b = this.ball;
