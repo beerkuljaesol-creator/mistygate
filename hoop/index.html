@@ -113,6 +113,14 @@
   .subtitle { letter-spacing: 8px; font-size: 16px; color: #9fd0ff; margin: 10px 0 26px; text-shadow: 0 0 10px #00a2ff; }
   .matchup { display: flex; gap: 22px; align-items: center; margin-bottom: 26px; }
   .card { width: 250px; padding: 14px 18px; border-radius: 16px; text-align: center; border: 3px solid rgba(255,255,255,.35); }
+  #nicoBadge { display: flex; align-items: center; gap: 10px; margin: 8px auto 0; padding: 6px 14px 6px 8px; width: max-content; border-radius: 14px;
+    background: rgba(10,14,46,.55); border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 12px; text-align: left; }
+  #nicoBadge svg { width: 48px; height: 48px; flex: none; }
+  #nicoBadge b { display: block; font-family: 'Bungee', Impact, sans-serif; font-weight: 400; letter-spacing: 1px; }
+  #nicoBadge.locked svg { filter: grayscale(1) brightness(.5); }
+  #nicoBadge.locked b { opacity: .6; }
+  #nicoBadge.open { border-color: #7dffb0; box-shadow: 0 0 16px rgba(125,255,176,.45); }
+  #nicoBadge.open #nicoState { color: #7dffb0; }
   .card.blue { background: linear-gradient(160deg, #3d86ff, #0b2a6b); box-shadow: 0 0 30px rgba(31,107,255,.5); }
   .card.red { background: linear-gradient(160deg, #ff5359, #5c0a0e); box-shadow: 0 0 30px rgba(227,38,46,.5); }
   .card h3 { font-family: 'Bungee', Impact, sans-serif; font-size: 22px; margin-bottom: 6px; }
@@ -263,6 +271,14 @@
     <div class="card red"><h3>MAGMA KINGS</h3><p>#23 BLAZE OKORO<br>#50 TANK RIVERS<br>#9 RICO VANCE<br>#44 MOOSE KAYODE</p></div>
   </div>
   <div id="records"></div>
+  <div id="nicoBadge"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <g transform="rotate(-24 30 30)"><ellipse cx="30" cy="28" rx="11" ry="22" fill="#8f7d6c"/><ellipse cx="30" cy="29" rx="7" ry="16" fill="#f0a3a8"/><circle cx="39" cy="14" r="4" fill="#0a0e2e"/></g>
+      <g transform="rotate(24 70 30)"><ellipse cx="70" cy="28" rx="11" ry="22" fill="#8f7d6c"/><ellipse cx="70" cy="29" rx="7" ry="16" fill="#f0a3a8"/><circle cx="61" cy="14" r="4" fill="#0a0e2e"/></g>
+      <path d="M24 56 Q24 34 50 34 Q76 34 76 56 Q76 70 58 84 Q50 92 42 84 Q24 70 24 56 Z" fill="#8f7d6c"/><rect x="24" y="40" width="52" height="8" rx="3" fill="#00a8e8"/>
+      <circle cx="40" cy="58" r="5" fill="#fff"/><circle cx="60" cy="58" r="5" fill="#fff"/><circle cx="41" cy="59" r="2.6" fill="#111"/><circle cx="59" cy="59" r="2.6" fill="#111"/>
+      <ellipse cx="50" cy="74" rx="12" ry="9" fill="#9c8a78"/><circle cx="50" cy="69" r="4" fill="#2a1a1c"/><rect x="46" y="80" width="3.5" height="5" fill="#fff8e8"/><rect x="50.5" y="80" width="3.5" height="5" fill="#fff8e8"/>
+      <path d="M36 72 L18 68 M36 75 L18 77 M64 72 L82 68 M64 75 L82 77" stroke="#3a302a" stroke-width="1.2"/></svg>
+    <div><b>NICO NIBBLES #8</b><span id="nicoState"></span></div></div>
   <div id="online"><span class="rt">ONLINE 1V1</span>
     <button class="mini" id="btnHost">CREATE ROOM</button>
     <input id="roomCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
@@ -477,7 +493,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
-  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES',
+  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES', 'points to unlock': 'แต้มเพื่อปลดล็อก', 'UNLOCKED · on your team': 'ปลดล็อกแล้ว · อยู่ในทีมคุณ',
   '1ST': 'ครึ่งแรก', '2ND': 'ครึ่งหลัง', 'HALFTIME': 'พักครึ่ง', '2ND HALF': 'ครึ่งหลัง!',
   'ASSIST': 'แอสซิสต์', 'AST': 'แอสซิสต์',
   'ANKLE BREAKER!': 'ข้อเท้าหัก!',
@@ -2017,6 +2033,8 @@ class Game {
       if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; }
       this.netUI();
     }
+    { const mp = mousePts(), open = mp >= MOUSE_PTS, nb = $('nicoBadge'); nb.className = open ? 'open' : 'locked';
+      $('nicoState').textContent = open ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${mp}/${MOUSE_PTS} ${tr('points to unlock')}`; }
     this.state = 'menu'; this.showOverlay('menu'); $('hud').classList.add('hidden'); $('btnPause').classList.add('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden'); this.ann.clear(); this.placeForTipoff();
     if (this.hot) this.hideHot(1e9); this.renderRecords(); applyLang();
