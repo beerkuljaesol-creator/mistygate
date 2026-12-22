@@ -1586,6 +1586,11 @@ class CameraRig {
       const p = game.cine.p, side = p.dunk.side, sz = p.dunk.sz, u = p.dunk.u || 0;
       dp.set(side * (HOOP_X - 6.2 + u * 1.4), 2.0 + u * 1.2, sz * (5.2 - u * 1.2));
       dl.set(lerp(p.pos.x, side * HOOP_X, 0.5), 2.4, p.pos.z * 0.4); lambda = 3.2;
+    } else if (game.emoteFx && game.emoteFx.p && game.state === 'scored') {
+      // emote close-up: in front of the scorer, a little to the side, slowly circling
+      const p = game.emoteFx.p, a = p.facing + 0.35 + game.emoteFx.t * 0.18, R = 3.9;
+      dp.set(clamp(p.pos.x + Math.sin(a) * R, -CL - 2, CL + 2), p.pos.y + 1.95, clamp(p.pos.z + Math.cos(a) * R, -CW - 2.5, CW + 2.5));
+      dl.set(p.pos.x, p.pos.y + 1.9, p.pos.z); lambda = 3.5;
     } else if (game.state === 'over') {
       const a = this.t * 0.15; dp.set(Math.cos(a) * (CL - 2), 6.5, Math.sin(a) * (CW + 0.5)); dl.set(0, 1, 0); lambda = 1.5;
     } else {
