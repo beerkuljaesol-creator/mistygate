@@ -333,11 +333,11 @@
   <div id="keysBox">
   <div class="keys">
     <div><kbd>WASD</kbd>Move</div><div><kbd>SHIFT</kbd>Turbo sprint</div><div><kbd>SPACE</kbd>Jump / block</div><div><kbd>5</kbd><kbd>J</kbd>Shoot / dunk near rim</div>
-    <div><kbd>4</kbd><kbd>K</kbd>Pass / call for ball</div><div><kbd>6</kbd><kbd>L</kbd>Steal</div><div><kbd>I</kbd>Dunk near rim</div><div><kbd>Q</kbd><kbd>7</kbd>Switch player</div>
+    <div><kbd>4</kbd><kbd>K</kbd>Pass / call for ball · steal on defence</div><div><kbd>6</kbd><kbd>L</kbd>Steal</div><div><kbd>I</kbd>Dunk near rim</div><div><kbd>8</kbd><kbd>O</kbd>Alley-oop to a teammate under the rim</div><div><kbd>Q</kbd><kbd>7</kbd>Switch player</div>
   </div>
   <div class="keys mpkeys">
     <div class="mph">KEYBOARD 2</div><div><kbd>&larr;&uarr;&darr;&rarr;</kbd>Move</div><div><kbd>R-SHIFT</kbd>Turbo</div><div><kbd>NUM0</kbd><kbd>R-CTRL</kbd>Jump</div>
-    <div><kbd>NUM5</kbd><kbd>.</kbd>Shoot</div><div><kbd>NUM4</kbd><kbd>,</kbd>Pass</div><div><kbd>NUM6</kbd><kbd>/</kbd>Steal</div><div><kbd>NUM7</kbd><kbd>'</kbd>Switch</div>
+    <div><kbd>NUM5</kbd><kbd>.</kbd>Shoot</div><div><kbd>NUM4</kbd><kbd>,</kbd>Pass</div><div><kbd>NUM6</kbd><kbd>/</kbd>Steal</div><div><kbd>NUM9</kbd>Alley-oop</div><div><kbd>NUM7</kbd><kbd>'</kbd>Switch</div>
     <div class="mph">GAMEPAD</div><div><kbd>STICK</kbd>Move</div><div><kbd>A</kbd>Shoot</div><div><kbd>X</kbd>Pass</div><div><kbd>B</kbd>Steal</div><div><kbd>Y</kbd>Jump</div><div><kbd>RB</kbd><kbd>RT</kbd>Turbo</div><div><kbd>LB</kbd>Switch</div><div><kbd>START</kbd>Pause</div>
   </div>
   </div>
@@ -414,7 +414,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const COURT = { halfL: 17.5, halfW: 9.4 };   // bigger court for 4 on 4
 const CL = COURT.halfL, CW = COURT.halfW;
 // Action keys (number row + numpad, with the original letters kept as alternates)
-const KEYS = { pass: ['Digit4', 'Numpad4', 'KeyK'], shoot: ['Digit5', 'Numpad5', 'KeyJ'], steal: ['Digit6', 'Numpad6', 'KeyL'], swap: ['KeyQ', 'Digit7', 'Numpad7'] };
+const KEYS = { pass: ['Digit4', 'Numpad4', 'KeyK'], shoot: ['Digit5', 'Numpad5', 'KeyJ'], steal: ['Digit6', 'Numpad6', 'KeyL'], swap: ['KeyQ', 'Digit7', 'Numpad7'], oop: ['Digit8', 'Numpad8', 'KeyO'] };
 const HOOP_X = CL - 1.6;             // rim centre, distance from mid-court
 const RIM_Y = 3.05, RIM_R = 0.23, RIM_TUBE = 0.02, BALL_R = 0.12;
 const BOARD_X = HOOP_X + RIM_R + 0.15;     // front face of backboard
@@ -440,6 +440,7 @@ const OP = { speed: 1.2, turbo: 0.6, shot: 0.22, steal: 1.6 };
 // CAT (placeholder name, F8 test mode only for now): an original silver tabby, green eyes, forehead stripes
 const CAT_DEF = { op: true, name: 'SUKI STRIPES', num: 13, height: 1.12, width: 1.2, skin: 0x8b93a3, hair: 'cat', hairColor: 0x8b93a3, shoes: 0x9b5cff, headband: true };
 const CROWD = { bed: 0.32, bedUp: 0.45, swell: 0.75 };   // real crowd levels: bed base, bed rise per cheer level, applause peak
+const ALLEY = { r: 5, front: 0.75, up: 0.45, t0: 0.55, tPerM: 0.045, lead: 0.42, cut: 8 };   // teammate search radius, catch spot (m in front of / above the rim), flight time, jump lead (s), cut speed (m/s)
 const BLOCK_AIM = { r: 4.5, t: 0.38, max: 9 };   // search radius (m), lunge time (s), top speed (m/s)
 const DOG_DEF = { op: true, name: 'MARCO NIBBLES', num: 21, height: 1.12, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
 let TEST_MODE = !!sessionStorage.getItem('hoopTest');
@@ -551,7 +552,7 @@ const TH = {
   '2 MIN': '2 นาที', '3 MIN': '3 นาที', '5 MIN': '5 นาที', 'REPLAYS': 'รีเพลย์', 'ON': 'เปิด', 'OFF': 'ปิด', 'ANNOUNCER VOICE': 'เสียงผู้บรรยาย',
   'START GAME': 'เริ่มเกม', 'PAUSED': 'หยุดชั่วคราว', 'RESUME': 'เล่นต่อ', 'RESTART': 'เริ่มใหม่', 'MAIN MENU': 'เมนูหลัก', 'PLAY AGAIN': 'เล่นอีกครั้ง',
   'Move': 'เดิน', 'Turbo sprint': 'วิ่งเร็ว', 'Turbo': 'วิ่งเร็ว', 'Jump / block': 'กระโดด / บล็อก', 'Shoot / dunk near rim': 'ชู้ต / ดั๊งค์ใกล้ห่วง',
-  'Pass / call for ball': 'ส่ง / ขอบอล', 'Steal': 'แย่งบอล', 'Dunk near rim': 'ดั๊งค์ใกล้ห่วง', 'Switch player': 'สลับผู้เล่น', 'Mute': 'ปิดเสียง',
+  'Pass / call for ball': 'ส่ง / ขอบอล', 'Pass / call for ball · steal on defence': 'ส่ง / ขอบอล · ตอนตั้งรับ = แย่งบอล', 'Alley-oop to a teammate under the rim': 'อัลเลย์-อูป ให้เพื่อนใต้แป้น', 'Alley-oop': 'อัลเลย์-อูป', 'ALLEY-OOP!': 'อัลเลย์-อูป!', 'ALLEY...': 'อัลเลย์...', 'NO ONE UNDER THE RIM!': 'ไม่มีเพื่อนรอใต้แป้น!', 'Steal': 'แย่งบอล', 'Dunk near rim': 'ดั๊งค์ใกล้ห่วง', 'Switch player': 'สลับผู้เล่น', 'Mute': 'ปิดเสียง',
   'Shoot / dunk': 'ชู้ต / ดั๊งค์', 'Pass / inbound / call': 'ส่ง / ส่งเข้า / ขอบอล', 'TURBO': 'เทอร์โบ', 'SHOT POWER': 'แรงชู้ต',
   '● INSTANT REPLAY': '● รีเพลย์', 'press SPACE / ENTER to skip': 'กด SPACE / ENTER เพื่อข้าม', 'GAME': 'เกม', 'OT': 'ต่อเวลา',
   'PLAYER': 'ผู้เล่น', 'PTS': 'แต้ม', 'DUNKS': 'ดั๊งค์', 'BLK': 'บล็อก', 'STL': 'แย่ง', 'WIN!': 'ชนะ!', 'BALL:': 'บอล:', '(YOU)': '(คุณ)', 'YOU:': 'คุณ:',
@@ -844,11 +845,11 @@ class Input {
 const PCOLORS = ['#ffe14a', '#3cf0ff', '#6dff7a', '#ff6bd5'];
 const KB_SCHEMES = {
   solo: { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], sprint: ['ShiftLeft', 'ShiftRight'], jump: ['Space'],
-          shoot: KEYS.shoot, pass: KEYS.pass, steal: KEYS.steal, swap: KEYS.swap, dunk: ['KeyI'] },
+          shoot: KEYS.shoot, pass: KEYS.pass, steal: KEYS.steal, swap: KEYS.swap, dunk: ['KeyI'], oop: KEYS.oop },
   kb1:  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], sprint: ['ShiftLeft'], jump: ['Space'],
-          shoot: ['Digit5', 'KeyJ'], pass: ['Digit4', 'KeyK'], steal: ['Digit6', 'KeyL'], swap: ['KeyQ', 'Digit7'], dunk: ['KeyI'] },
+          shoot: ['Digit5', 'KeyJ'], pass: ['Digit4', 'KeyK'], steal: ['Digit6', 'KeyL'], swap: ['KeyQ', 'Digit7'], dunk: ['KeyI'], oop: ['Digit8', 'KeyO'] },
   kb2:  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], sprint: ['ShiftRight'], jump: ['Numpad0', 'ControlRight'],
-          shoot: ['Numpad5', 'Period'], pass: ['Numpad4', 'Comma'], steal: ['Numpad6', 'Slash'], swap: ['Numpad7', 'Quote'], dunk: ['Numpad8'] },
+          shoot: ['Numpad5', 'Period'], pass: ['Numpad4', 'Comma'], steal: ['Numpad6', 'Slash'], swap: ['Numpad7', 'Quote'], dunk: ['Numpad8'], oop: ['Numpad9'] },
 };
 const PAD_MAP = { shoot: [0], steal: [1], pass: [2], jump: [3], swap: [4], sprint: [5, 6, 7], pause: [9], dunk: [] };
 const labelTexCache = {};
@@ -862,7 +863,7 @@ const NET = { broker: 'wss://0.peerjs.com/peerjs', prefix: 'hoopfrenzy-v1-', ice
 const NET_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const netRnd = n => { const u = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const b of u) s += NET_ABC[b % NET_ABC.length]; return s; };
 const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-const NET_ACTS = ['shoot', 'pass', 'steal', 'jump', 'swap', 'dunk'];
+const NET_ACTS = ['shoot', 'pass', 'steal', 'jump', 'swap', 'dunk', 'oop'];
 class NetLink {
   constructor(on) { this.on = on; this.gen = 0; this.role = null; this.code = ''; this.ws = null; this.pc = null; this.dc = null; this.open = false; }
   host() { this.start('host', netRnd(5)); }
@@ -2372,7 +2373,7 @@ class Game {
     this.separatePlayers();
     for (const p of this.players) { p.syncMesh(); p.animate(dt, this); p.root.updateMatrixWorld(true); }
     this.updateHeldBall(dt);
-    this.updateBall(dt);
+    this.updateBall(dt); this.updateOop(dt);
     if (this.state === 'playing') this.checkPickups();
     this.updateHot(dt);
     this.replay.record(this.time, this.players, this.ball, this.ballOnFire());
@@ -2482,7 +2483,9 @@ class Game {
     if (c.hit('pass')) {
       if (p.hasBall && p.state === 'normal') this.passBall(p, this.humanPass(p));
       else if (!p.hasBall && b.holder && b.holder.team === p.team) { this.passReq[p.team] = 0.8; this.passReqBy[p.team] = p; this.ann.small(this.multi ? `${c.id}: HERE!` : 'HERE! HERE!', c.color); }
+      else if (!p.hasBall) { if (c.sprint) this.tryShove(p); else this.trySteal(p); }   // on defence 4 steals too (user's request)
     }
+    if (c.hit('oop') && p.hasBall && p.state === 'normal') this.alleyOop(p);
     if (c.hit('steal')) { if (c.sprint && !p.hasBall) this.tryShove(p); else this.trySteal(p); }
     if (c.hit('swap')) { const bp = b.holder || b, m = this.mates(p).filter(q => !q.isHuman && q.state !== 'dunk').sort((a, q) => hdist(a.pos.x, a.pos.z, bp.pos.x, bp.pos.z) - hdist(q.pos.x, q.pos.z, bp.pos.x, bp.pos.z))[0]; if (m) { this.switchHuman(m, p); this.ann.small(`${this.multi ? c.id + ' ' : ''}CONTROL: #${m.num} ${m.name}`, c.color); } }
     if (c.hit('dunk') && p.hasBall && (p.state === 'normal' || p.state === 'block')) {
@@ -2603,6 +2606,39 @@ class Game {
   }
 
   /* ---------- ball handling ---------- */
+  // ALLEY-OOP (key 8): a lob to the hoop for the teammate nearest the rim (within ALLEY.r); he cuts to the spot,
+  // leaps as it comes down and slams it in the air. Picked off or knocked loose = it's over (this.oop = null).
+  alleyOop(p) {
+    const b = this.ball, side = attackSide(p.team), hx = side * HOOP_X;
+    const m = this.mates(p).filter(q => q.state === 'normal' && side * q.pos.x < HOOP_X + 0.3 && this.hoopDist(q) < ALLEY.r)
+      .sort((a, q) => this.hoopDist(a) - this.hoopDist(q))[0];
+    if (!m) { this.ann.small('NO ONE UNDER THE RIM!', '#ff8a8f'); return; }
+    let ux = m.pos.x - hx, uz = m.pos.z, ul = Math.hypot(ux, uz); if (ul < 0.3 || side * ux > -0.2) { ux = -side; uz = 0; ul = 1; } ux /= ul; uz /= ul;
+    const P = new THREE.Vector3(hx + ux * ALLEY.front, RIM_Y + ALLEY.up, uz * ALLEY.front);
+    p.setState('pass'); p.passLob = true; p.facing = Math.atan2(P.x - p.pos.x, P.z - p.pos.z);
+    const start = _v1.set(p.pos.x + Math.sin(p.facing) * 0.2, p.pos.y + 2.15 * p.s, p.pos.z + Math.cos(p.facing) * 0.2);
+    const T = clamp(ALLEY.t0 + hdist(start.x, start.z, P.x, P.z) * ALLEY.tPerM, 0.75, 1.3);
+    b.holder = null; p.hasBall = false; b.pos.copy(start);
+    b.vel.set((P.x - start.x) / T, (P.y - start.y + 0.5 * BALL_G * T * T) / T, (P.z - start.z) / T);
+    b.pass = { from: p, to: m, t: 0, T, oop: true }; b.shot = null; b.noGrabP = p; b.noGrabT = 0.3; b.lastTeam = p.team; b.lastToucher = p;
+    this.oop = { p, m, P, t: 0, T, pass: b.pass, jumped: false };
+    this.ann.small('ALLEY...', TEAMS[p.team].css); this.audio.pass(); this.audio.cheer(0.35);
+  }
+  updateOop(dt) {
+    const o = this.oop; if (!o) return; const b = this.ball, m = o.m;
+    if (this.state !== 'playing' || (b.holder && b.holder !== m) || (!b.holder && b.pass !== o.pass) || (m.state !== 'normal' && m.state !== 'block')) { this.oop = null; return; }
+    o.t += dt;
+    if (!o.jumped) {   // cut to the spot under the lob
+      const dx = o.P.x - m.pos.x, dz = o.P.z - m.pos.z, d = Math.hypot(dx, dz), st = Math.min(d, ALLEY.cut * dt);
+      if (d > 0.01) { m.pos.x += dx / d * st; m.pos.z += dz / d * st; m.facing = Math.atan2(dx, dz); }
+      if (o.t >= o.T - ALLEY.lead && m.onGround) { m.jump(1.15); o.jumped = true; this.audio.jump(); }
+    }
+    if (b.holder === m || o.t >= o.T) {   // the catch: straight into the dunk
+      if (b.holder !== m) this.giveBall(m);
+      this.oop = null; m.state = 'normal'; this.startDunk(m);
+      this.ann.big('ALLEY-OOP!', '#00e0ff'); this.audio.cheer(1); m.alleyOop = true;
+    }
+  }
   giveBall(p) {
     const b = this.ball, prevTeam = b.lastTeam, from = b.pass && b.pass.from;
     b.holder = p; p.hasBall = true; b.shot = null; b.pass = null; b.scored = false; b.lastTeam = p.team; b.lastToucher = p;
