@@ -392,6 +392,7 @@ const DIFFICULTY = {
 // Blue fire: after `after` more baskets while on fire; each basket then scores +bonus, until `last` blue baskets or the other team scores.
 const BLUE = { after: 2, bonus: 1, last: 4 };
 // shove = steal while turbo is held: costs turbo, knocks the nearest opponent in front flat for SHOVE.down s
+const SWIPE = { r: 0.32, lunge: 3.2 };   // steal: hand-to-ball contact radius (m, plus the ball's), lunge speed (m/s)
 const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
 const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
   flip: 'SOMERSAULT SLAM!!', backflip: 'BACKFLIP JAM!!', superman: 'SUPERMAN!!', windmill: 'WINDMILL!', '360': '360 JAM!', tomahawk: 'TOMAHAWK!' };
@@ -2244,7 +2245,7 @@ class Game {
     // facing
     let face = null; const hs = Math.hypot(p.vel.x, p.vel.z);
     if (p.state === 'shoot') face = Math.atan2(attackSide(p.team) * HOOP_X - p.pos.x, -p.pos.z);
-    else if (p.state === 'steal' && p.faceTarget) face = Math.atan2(p.faceTarget.pos.x - p.pos.x, p.faceTarget.pos.z - p.pos.z);
+    else if (p.state === 'steal' && p.faceTarget) { const bp = p.swipe && !p.swipe.done ? this.ball.pos : p.faceTarget.pos; face = Math.atan2(bp.x - p.pos.x, bp.z - p.pos.z); }
     else if (p.state === 'down' || p.state === 'shove') face = null;
     else if (hs > 0.8) face = Math.atan2(p.vel.x, p.vel.z);
     else { const bp = this.ball.pos; if (!p.hasBall && hdist(bp.x, bp.z, p.pos.x, p.pos.z) > 0.3) face = Math.atan2(bp.x - p.pos.x, bp.z - p.pos.z); }
@@ -2255,6 +2256,7 @@ class Game {
       if (ex > 0) p.pos.x -= Math.sign(p.pos.x) * (ex > 1.2 ? Math.min(ex, back) : ex);
       if (ez > 0) p.pos.z -= Math.sign(p.pos.z) * (ez > 1.2 ? Math.min(ez, back) : ez);
     }
+    this.resolveSwipe(p, dt);
     // timed states
     if ((p.state === 'steal' && p.stateTime > 0.32) || (p.state === 'pass' && p.stateTime > 0.28) || (p.state === 'celebrate' && p.stateTime > 1.4 && this.state !== 'over')) p.setState('normal');
     if (p.state === 'block' && p.onGround && p.stateTime > 0.1) p.setState('normal');
@@ -2388,10 +2390,25 @@ class Game {
     }
     const h = b.holder; if (!h || h.team === p.team) return;
     p.faceTarget = h;
-    const d = hdist(p.pos.x, p.pos.z, h.pos.x, h.pos.z); if (d > 1.75) return;
-    if (h.protect > 0 || h.state === 'dunk') return;
-    let chance = p.isHuman ? 0.42 : (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28);
-    if (h.state === 'shoot') chance *= 0.5; if (Math.hypot(h.vel.x, h.vel.z) > 7) chance += 0.08;
+    const d = hdist(p.pos.x, p.pos.z, h.pos.x, h.pos.z); if (d > 2.2) return;
+    p.swipe = { h, done: false };   // decided by contact: resolveSwipe tests the reaching hand against the ball
+  }
+  // STEAL HITBOX: while the arm is out (stateTime .05-.28) the stealer lunges a little toward the ball; the steal
+  // happens only if the right hand gets within SWIPE.r of the ball itself (not the holder's body). Humans: a touch
+  // always takes it. AI: a touch still rolls (difficulty), so the computer isn't unbeatable.
+  resolveSwipe(p, dt) {
+    const S = p.swipe; if (!S || S.done) return;
+    const b = this.ball, h = S.h;
+    if (p.state !== 'steal' || b.holder !== h) { S.done = true; return; }
+    if (p.stateTime < 0.2) { const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z, l = Math.hypot(dx, dz); if (l > 0.55) { const k = Math.min(SWIPE.lunge * dt, l - 0.55) / l; p.pos.x += dx * k; p.pos.z += dz * k; } }
+    if (p.stateTime < 0.05) return;
+    if (p.stateTime > 0.28) { S.done = true; return; }   // the arm went past: a whiff
+    p.rHand.getWorldPosition(_v1);
+    if (_v1.distanceTo(b.pos) > SWIPE.r + BALL_R) return;
+    S.done = true;
+    if (h.protect > 0 || h.state === 'dunk') { this.audio.block(); return; }
+    let chance = p.isHuman ? 1 : Math.min(0.9, (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28) * 1.6);
+    if (h.state === 'shoot') chance *= 0.5;
     if (Math.random() < chance) {
       this.audio.steal(); p.steals++;
       if (Math.random() < 0.65) { this.giveBall(p); this.ann.small(pick(CALLS.steal), TEAMS[p.team].css); }
