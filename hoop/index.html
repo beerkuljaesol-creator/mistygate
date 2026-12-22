@@ -380,6 +380,10 @@ const TEAMS = [
   { name: 'MAGMA KINGS',   color: 0xe3262e, css: '#ff4d55', trim: 0xffd23f },
 ];
 const TEAM_SIZE = 4;
+// UNLOCKABLE: NICO NIBBLES, an original street-ball mouse (procedural, hair 'mouse'). Your team's points add up over games
+// (localStorage hoopMousePts); at MOUSE_PTS he joins YOUR team in place of its 3rd player (solo / same-screen games, not online).
+const MOUSE_DEF = { name: 'NICO NIBBLES', num: 8, height: 0.8, width: 1.12, skin: 0x8f7d6c, hair: 'mouse', hairColor: 0x8f7d6c, shoes: 0x00e0ff, headband: true };
+const MOUSE_PTS = 50, mousePts = () => +localStorage.getItem('hoopMousePts') || 0;
 const ROSTER = [
   { team: 0, model: 'zip_morales', name: 'ZIP MORALES', num: 7,  height: 0.95, width: 0.92, skin: 0x8d5a3b, hair: 'flattop', hairColor: 0x161616, shoes: 0xffffff, headband: true },
   { team: 0, model: 'big_dawson', name: 'BIG DAWSON',  num: 33, height: 1.10, width: 1.16, skin: 0xf1c27d, hair: 'buzz',    hairColor: 0xb5651d, shoes: 0x1b1b1b },
@@ -468,6 +472,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
+  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES',
   '1ST': 'ครึ่งแรก', '2ND': 'ครึ่งหลัง', 'HALFTIME': 'พักครึ่ง', '2ND HALF': 'ครึ่งหลัง!',
   'ASSIST': 'แอสซิสต์', 'AST': 'แอสซิสต์',
   'ANKLE BREAKER!': 'ข้อเท้าหัก!',
@@ -1226,8 +1231,9 @@ class Player {
     if (this.model) { try { this.buildFromModel(); return; } catch (e) { console.warn('Model failed, using procedural player:', e); this.model = null; } }
     const s = this.s, w = this.w, team = TEAMS[this.team], d = this.def;
     const G = this.root = new THREE.Group();
-    const jersey = this.jerseyMat = toon(team.color, { emissive: 0x000000 });
-    const trim = toon(team.trim), skin = toon(d.skin), hairM = toon(d.hairColor), shoeM = toon(d.shoes), sock = toon(0xffffff), dark = toon(0x111111);
+    const home = d.hair === 'mouse' && this.team === 0;   // the Surge's models wear white home kits: match them
+    const jersey = this.jerseyMat = toon(home ? 0xf2f4f8 : team.color, { emissive: 0x000000 });
+    const trim = toon(home ? team.color : team.trim), skin = toon(d.skin), hairM = toon(d.hairColor), shoeM = toon(d.shoes), sock = toon(0xffffff), dark = toon(0x111111);
     const add = (parent, geo, m, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me; };
     const hipY = this.baseHipY = 0.98 * s;
     const hips = this.hips = new THREE.Group(); hips.position.y = hipY; G.add(hips);
@@ -1283,11 +1289,28 @@ class Player {
       case 'flattop': add(head, new THREE.BoxGeometry(0.24, 0.17, 0.24), hairM, 0, 0.31, -0.01); break;
       case 'buzz': { const h = add(head, new THREE.SphereGeometry(0.132, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM, 0, 0.19, -0.005); h.rotation.x = -0.2; break; }
       case 'mohawk': add(head, new THREE.BoxGeometry(0.04, 0.13, 0.27), hairM, 0, 0.32, -0.01); break;
+      case 'mouse': {   // NICO NIBBLES: an original street-ball mouse (tall notched oval ears, long snout, whiskers, tail)
+        const inner = toon(0xf0a3a8), nose = toon(0x2a1a1c), tooth = toon(0xfff8e8), whisk = toon(0x3a302a);
+        for (const sx of [1, -1]) {
+          const ear = new THREE.Group(); ear.position.set(sx * 0.1, 0.31, -0.02); ear.rotation.set(-0.15, -sx * 0.25, -sx * 0.62); head.add(ear);
+          const o = add(ear, new THREE.SphereGeometry(0.085, 14, 10), skin, 0, 0.06, 0); o.scale.set(0.82, 1.08, 0.22);
+          const i = add(ear, new THREE.SphereGeometry(0.066, 12, 8), inner, 0, 0.058, 0.012); i.scale.set(0.7, 0.95, 0.12);
+          const notch = add(ear, new THREE.SphereGeometry(0.026, 8, 6), toon(0x6e5f52), sx * 0.07, 0.1, 0.006); notch.scale.set(1, 1, 0.3);   // a nick out of the rim
+        }
+        const snout = add(head, new THREE.ConeGeometry(0.07, 0.15, 12), skin, 0, 0.16, 0.16); snout.rotation.x = Math.PI / 2; snout.scale.set(1, 1, 0.78);
+        add(head, new THREE.SphereGeometry(0.024, 10, 8), nose, 0, 0.165, 0.238);
+        for (const sx of [1, -1]) { add(head, new THREE.BoxGeometry(0.016, 0.026, 0.008), tooth, sx * 0.009, 0.112, 0.17);
+          for (const k of [-1, 1]) { const wh = add(head, new THREE.BoxGeometry(0.13, 0.003, 0.003), whisk, sx * 0.09, 0.16 + k * 0.012, 0.19); wh.rotation.z = sx * k * 0.18; wh.rotation.y = -sx * 0.35; wh.castShadow = false; } }
+        mouth.visible = false; head.scale.setScalar(1.6);   // cartoon proportions, like the rest of the league
+        const tail = new THREE.CatmullRomCurve3([[0, -0.1, -0.14], [0, -0.3, -0.32], [0.05, -0.55, -0.42], [0.12, -0.62, -0.62], [0.08, -0.5, -0.8]].map(p => new THREE.Vector3(p[0] * s, p[1] * s, p[2] * s)));
+        this.tail = add(hips, new THREE.TubeGeometry(tail, 20, 0.018, 6, false), toon(0xd99aa0));
+        break;
+      }
     }
     if (d.headband) { const hb = add(head, new THREE.CylinderGeometry(0.128, 0.128, 0.04, 16, 1, true), trim, 0, 0.255, 0); hb.scale.z = 0.98; }
     // floor ring
     this.joints = [hips, spine, head, this.lArm, this.lElbow, this.rArm, this.rElbow, this.lLeg, this.lKnee, this.rLeg, this.rKnee];
-    this.headTop = 1.98 * s;
+    this.headTop = (d.hair === 'mouse' ? 2.3 : 1.98) * s;
     this.buildIndicators();
   }
   // Player built from a Blender-made glTF model (joint Empties named like the procedural rig)
@@ -2017,7 +2040,7 @@ class Game {
     } else if (N.role !== 'guest') { N.live = false; if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; } }
     this.audio.init(); if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume();
     this.diff = DIFFICULTY[this.settings.difficulty];
-    this.humanTeam = this.settings.team; this.controllers = this.makeControllers(); this.buildPlayerHUD();
+    this.humanTeam = this.settings.team; this.applyMouse(); this.controllers = this.makeControllers(); this.buildPlayerHUD();
     this.score = [0, 0]; this.clock = this.settings.minutes * 30; this.period = '1ST';   // two halves (HALFTIME between) this.time = 0; this.timeScale = 1; this.slowmo = 0;
     this.buzzerWait = false; this.cine = null; this.replayPending = false; this.passReq = [0, 0]; this.passReqBy = [null, null]; this.replay.clear(); this.lastReplay = -99;
     this.placeForTipoff();
@@ -2236,9 +2259,20 @@ class Game {
     this.state = 'countdown'; this.camRig.snap(); this.hideHot(rand(9, 13));
     this.ann.big('2ND HALF', '#00e0ff');
   }
+  applyMouse() {   // put NICO NIBBLES on your team once unlocked (or take him off); slot = your team's 3rd player
+    const want = mousePts() >= MOUSE_PTS && !this.net.live ? this.humanTeam : -1;
+    if (this.mouseTeam === want) return;
+    const swap = (i, np) => { const op = this.players[i]; this.scene.remove(op.root, op.ring); if (op.label) this.scene.remove(op.label); this.players[i] = np; this.scene.add(np.root, np.ring); if (np.label) this.scene.add(np.label); };
+    if (this.mouseOrig) { swap(this.mouseOrig.i, this.mouseOrig.p); this.mouseOrig = null; }
+    this.mouseTeam = want; if (want < 0) return;
+    const i = want * TEAM_SIZE + 2;
+    this.mouseOrig = { i, p: this.players[i] };
+    swap(i, new Player(Object.assign({ team: want }, MOUSE_DEF), i, null));
+  }
   gameOver() {
     this.state = 'over'; this.cine = null; this.slowmo = 0; this.timeScale = 1;
     const w = this.winner = this.score[0] > this.score[1] ? 0 : 1;
+    { const before = mousePts(), now = before + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopMousePts', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS; }
     this.rec = this.recordGame(w); this.hideHot(1e9);
     this.fillGameOver();
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
@@ -2257,7 +2291,9 @@ class Game {
     const mvp = this.players.reduce((a, q) => mv(q) > mv(a) ? q : a, this.players[0]);
     const rows = this.players.map(p => `<tr${p === mvp ? ' class="mvp"' : ''}><td style="color:${TEAMS[p.team].css}">${p === mvp ? '⭐ ' : ''}#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
     $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th><th>${tr('AST')}</th></tr>${rows}`;
-    $('recNew').innerHTML = `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
+    const mp = mousePts(), mouseLine = this.mouseNew ? `<div class="mvpLine" style="color:#7dffb0">🐭 ${tr('NICO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
+      : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('points to unlock NICO NIBBLES')}</div>` : '';
+    $('recNew').innerHTML = mouseLine + `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
   }
