@@ -392,6 +392,9 @@ const DIFFICULTY = {
 // Blue fire: after `after` more baskets while on fire; each basket then scores +bonus, until `last` blue baskets or the other team scores.
 const BLUE = { after: 2, bonus: 1, last: 4 };
 // shove = steal while turbo is held: costs turbo, knocks the nearest opponent in front flat for SHOVE.down s
+// EMOTES: the scorer celebrates once back on the floor (p.emoteNext → state 'celebrate' + p.emote, EMOTE_T s),
+// with an emoji bubble over the head (Game.emoteFx). Threes: goggles / three up; dunks: flex / chest / roar; else any.
+const EMOTES = { flex: '💪', chest: '🔥', roar: '😤', point: '☝️', dance: '🕺', shh: '🤫', goggles: '👌', three: '🎯' }, EMOTE_T = 2.0;
 const PASS = { t0: 0.28, tPerM: 0.052, lob: 8 };   // pass flight time = t0 + metres * tPerM (so it arcs); longer than lob m = overhead lob
 const SWIPE = { r: 0.32, lunge: 3.2 };   // steal: hand-to-ball contact radius (m, plus the ball's), lunge speed (m/s)
 const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
@@ -1414,7 +1417,28 @@ class Player {
         if (up > 0) { lLeg -= 0.6 * up * (1 - up) * 4; lKnee += 1.2 * up * (1 - up) * 4; }
         break;
       }
-      case 'celebrate': lArmX = rArmX = -2.8 + Math.sin(t * 14) * 0.35; lEl = rEl = -0.2; lArmZ = 0.45; rArmZ = -0.45; break;
+      case 'celebrate': {
+        const e = this.emote, w = Math.min(1, t / 0.15) * (1 - smooth(EMOTE_T - 0.25, EMOTE_T, t)), s8 = Math.sin(t * 8);
+        if (!e) { lArmX = rArmX = -2.8 + Math.sin(t * 14) * 0.35; lEl = rEl = -0.2; lArmZ = 0.45; rArmZ = -0.45; break; }
+        let P;
+        if (e === 'flex') P = { lArmX: -1.5, rArmX: -1.5, lArmZ: 1.15, rArmZ: -1.15, lEl: -2.3 - 0.15 * s8, rEl: -2.3 + 0.15 * s8, spine: -0.12, lKnee: 0.45, rKnee: 0.45, lLeg: -0.3, rLeg: -0.3, hipDrop: -0.1, headX: -0.2 };
+        else if (e === 'chest') P = { lArmX: -0.75 - 0.45 * Math.max(0, Math.sin(t * 11)), rArmX: -0.75 - 0.45 * Math.max(0, -Math.sin(t * 11)), lArmZ: -0.25, rArmZ: 0.25, lEl: -2.35, rEl: -2.35, spine: -0.15, headX: -0.3 };
+        else if (e === 'roar') P = { lArmX: -0.6, rArmX: -0.6, lArmZ: 0.9, rArmZ: -0.9, lEl: -1.3, rEl: -1.3, spine: 0.35 + 0.05 * s8, headX: -0.35, lKnee: 0.6, rKnee: 0.6, lLeg: -0.45, rLeg: -0.45, hipDrop: -0.14 };
+        else if (e === 'point') P = { rArmX: -2.95, rEl: -0.05, rArmZ: -0.25, lArmX: -0.25, lEl: -0.6, lArmZ: 0.2, headX: -0.5, spine: -0.15 };
+        else if (e === 'dance') P = { spineY: 0.35 * s8, lArmX: -1.0 + 0.6 * s8, rArmX: -1.0 - 0.6 * s8, lEl: -1.4, rEl: -1.4, lArmZ: 0.3, rArmZ: -0.3, lKnee: 0.3 + 0.2 * Math.abs(s8), rKnee: 0.3 + 0.2 * Math.abs(s8), hipDrop: -0.06 * Math.abs(s8) };
+        else if (e === 'shh') P = { rArmX: -1.85, rEl: -2.5, rArmZ: 0.35, lArmX: 0.1, lEl: -0.2, headX: 0.1, spine: 0.05 };
+        else if (e === 'goggles') P = { lArmX: -2.3, rArmX: -2.3, lEl: -2.4, rEl: -2.4, lArmZ: 0.4, rArmZ: -0.4, headX: -0.15 };
+        else P = { rArmX: -3.0 - 0.15 * s8, rEl: 0, rArmZ: -0.1, lArmX: 0, lEl: -0.3, headX: -0.3, spine: -0.1 };   // three
+        const m = (a, b) => a + (b - a) * w;
+        if (P.lArmX !== undefined) lArmX = m(lArmX, P.lArmX); if (P.rArmX !== undefined) rArmX = m(rArmX, P.rArmX);
+        if (P.lArmZ !== undefined) lArmZ = m(lArmZ, P.lArmZ); if (P.rArmZ !== undefined) rArmZ = m(rArmZ, P.rArmZ);
+        if (P.lEl !== undefined) lEl = m(lEl, P.lEl); if (P.rEl !== undefined) rEl = m(rEl, P.rEl);
+        if (P.spine !== undefined) spine = m(spine, P.spine); if (P.spineY !== undefined) spineY = m(spineY, P.spineY);
+        if (P.headX !== undefined) headX = m(headX, P.headX); if (P.hipDrop !== undefined) hipDrop = m(hipDrop, P.hipDrop);
+        if (P.lKnee !== undefined) lKnee = m(lKnee, P.lKnee); if (P.rKnee !== undefined) rKnee = m(rKnee, P.rKnee);
+        if (P.lLeg !== undefined) lLeg = m(lLeg, P.lLeg); if (P.rLeg !== undefined) rLeg = m(rLeg, P.rLeg);
+        break;
+      }
       case 'dunk': {
         const D = this.dunk; if (!D) break;
         const u = D.u, ty = D.type;
@@ -1623,6 +1647,9 @@ class Game {
     this.confetti = new Particles(this.scene, 700, { size: 0.16, additive: false, gravity: 6, tex: dot });
     this.flames = new Particles(this.scene, 600, { size: 0.42, additive: true, gravity: -2.5, tex: dot });
     this.shards = new Shards(this.scene, this.arena.rims);
+    { const c = document.createElement('canvas'); c.width = c.height = 128; const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })); sp.renderOrder = 11; sp.visible = false; sp.scale.setScalar(0.9); this.scene.add(sp);
+      this.emoteFx = { c, tex, sp, p: null, t: 0 }; }
     this.ball = new Ball(this.scene);
     const usedModels = new Set();
     this.players = ROSTER.map((d, i) => {
@@ -2259,7 +2286,11 @@ class Game {
     }
     this.resolveSwipe(p, dt);
     // timed states
-    if ((p.state === 'steal' && p.stateTime > 0.32) || (p.state === 'pass' && p.stateTime > 0.28) || (p.state === 'celebrate' && p.stateTime > 1.4 && this.state !== 'over')) p.setState('normal');
+    if ((p.state === 'steal' && p.stateTime > 0.32) || (p.state === 'pass' && p.stateTime > 0.28) || (p.state === 'celebrate' && p.stateTime > (p.emote ? EMOTE_T : 1.4) && this.state !== 'over')) { p.setState('normal'); p.emote = null; }
+    if (p.emoteNext) {
+      if (this.state !== 'scored') p.emoteNext = null;
+      else if (p.state === 'normal' && p.onGround && !p.hasBall) { p.setState('celebrate'); p.emote = p.emoteNext; p.emoteNext = null; this.emoteShow(p); }
+    }
     if (p.state === 'block' && p.onGround && p.stateTime > 0.1) p.setState('normal');
     if ((p.state === 'shove' && p.stateTime > 0.35) || (p.state === 'down' && p.stateTime > SHOVE.down)) p.setState('normal');
   }
@@ -2676,6 +2707,7 @@ class Game {
     }
     const r = this.arena.rims.find(r => r.side === side); r.netAnim = 1;
     if (scorer) { for (const mate of this.mates(scorer)) if (mate.state === 'normal' && Math.random() < 0.7) mate.setState('celebrate'); }
+    if (scorer) scorer.emoteNext = pick(isDunk ? ['flex', 'chest', 'roar'] : info && info.three ? ['goggles', 'three', 'shh'] : ['point', 'dance', 'chest', 'shh', 'flex']);
     this.replayPending = this.settings.replays && (buzzer || ((monster || (info && info.three && info.d > 8.5)) && this.time - (this.lastReplay ?? -99) > 30));
     if (this.replayPending) this.lastReplay = this.time;
     this.state = 'scored'; this.stateTimer = this.replayPending ? 1.6 : 2.4; this.scoreTime = this.time;
@@ -2871,7 +2903,17 @@ class Game {
   }
 
   /* ---------- visuals ---------- */
+  emoteShow(p) {   // emoji bubble over the scorer's head
+    const E = this.emoteFx; if (!E) return; const x = E.c.getContext('2d');
+    x.clearRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,255,255,.92)'; x.beginPath(); x.arc(64, 60, 52, 0, 7); x.fill();
+    x.beginPath(); x.moveTo(52, 104); x.lineTo(64, 124); x.lineTo(76, 104); x.fill();
+    x.font = '64px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(EMOTES[p.emote] || '🔥', 64, 64);
+    E.tex.needsUpdate = true; E.p = p; E.t = 0; E.sp.visible = true;
+  }
   updateFX(dt, t) {
+    { const E = this.emoteFx; if (E && E.p) { E.t += dt; const k = E.t < 0.2 ? E.t / 0.2 : E.t > EMOTE_T - 0.3 ? Math.max(0, (EMOTE_T - E.t) / 0.3) : 1;
+      E.sp.position.set(E.p.pos.x, E.p.pos.y + (E.p.headTop || 2) + 1.0 + 0.12 * Math.sin(E.t * 5), E.p.pos.z); E.sp.scale.setScalar(0.9 * (0.6 + 0.4 * k)); E.sp.material.opacity = k;
+      if (E.t > EMOTE_T || E.p.state !== 'celebrate') { E.p = null; E.sp.visible = false; } } }
     const b = this.ball, A = this.arena;
     // fire ball
     const fire = this.state === 'replay' ? this.replayFire : this.ballOnFire();
