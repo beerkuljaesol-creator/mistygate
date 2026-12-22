@@ -1721,8 +1721,8 @@ class Player {
         '  vec3 c = diffuseColor.rgb; float sat = mx - mn;\n' +
         '  if (mx > 0.3 && sat < 0.14) diffuseColor.rgb = mix(c, uKit * (0.3 + mx * 0.8), smoothstep(0.3, 0.45, mx) * (1.0 - smoothstep(0.08, 0.14, sat)));\n' +
         '  else if (c.b > c.r * 1.35 && c.b > c.g * 1.1) diffuseColor.rgb = uKit * (0.2 + mx * 0.55);\n' +
-        '  else if (c.r > 0.06 && c.g < c.r * 0.3 && c.b < c.r * 0.35) diffuseColor.rgb = uKit * (0.3 + mx * 0.8); }'); };
-      M.customProgramCacheKey = () => 'kit5'; M.needsUpdate = true; } }
+        '  else if (c.r > 0.1 && c.g < c.r * 0.2 && c.b < c.r * 0.28) diffuseColor.rgb = uKit * (0.3 + mx * 0.8); }'); };
+      M.customProgramCacheKey = () => 'kit6'; M.needsUpdate = true; } }
     if (!this.jerseyMat.emissive) this.jerseyMat.emissive = new THREE.Color(0);
     // hand markers at the centre of the hand meshes (used to hold the ball)
     for (const side of ['l', 'r']) {
