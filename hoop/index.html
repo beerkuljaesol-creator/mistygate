@@ -69,6 +69,8 @@
   #shotMeter .track { position: relative; height: 22px; background: rgba(0,0,0,.65); border: 2px solid #fff; border-radius: 11px; overflow: hidden; }
   #shotMeter .zone { position: absolute; top: 0; bottom: 0; left: 62%; width: 26%; background: rgba(40,255,120,.35); border-left: 2px solid #3dff8c; border-right: 2px solid #3dff8c; }
   #shotFill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: linear-gradient(90deg, #ffd23f, #ff7a00, #ff2a2a); }
+  #statsTable tr.mvp td { background: rgba(255,216,74,.16); }
+  .mvpLine { font-size: 18px; margin-bottom: 4px; color: #ffd84a; }
   #shotMeter.graded .label { font-size: 20px; color: #ffd84a; animation: gradePop .25s ease-out; }
   #shotMeter.graded.sweet .label { color: #3dff8c; }
   #shotMeter.graded[data-g="EARLY"] .label, #shotMeter.graded[data-g="LATE"] .label { color: #ff8a8f; }
@@ -2228,9 +2230,12 @@ class Game {
     $('winnerText').textContent = `${TEAMS[w].name} ${tr('WIN!')}`; $('winnerText').style.color = TEAMS[w].css;
     $('winnerText').style.textShadow = `0 0 30px ${TEAMS[w].css}, 0 5px 0 #000`;
     $('finalScore').innerHTML = `<span style="color:${TEAMS[0].css}">${this.score[0]}</span> - <span style="color:${TEAMS[1].css}">${this.score[1]}</span>`;
-    const rows = this.players.map(p => `<tr><td style="color:${TEAMS[p.team].css}">#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
+    // MVP: points + 1.5 per assist + 2 per block / steal, winners first on a tie
+    const mv = q => q.points + 1.5 * (q.assists || 0) + 2 * q.blocks + 2 * q.steals + (q.team === w ? 0.5 : 0);
+    const mvp = this.players.reduce((a, q) => mv(q) > mv(a) ? q : a, this.players[0]);
+    const rows = this.players.map(p => `<tr${p === mvp ? ' class="mvp"' : ''}><td style="color:${TEAMS[p.team].css}">${p === mvp ? '⭐ ' : ''}#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
     $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th><th>${tr('AST')}</th></tr>${rows}`;
-    $('recNew').innerHTML = (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
+    $('recNew').innerHTML = `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
   }
