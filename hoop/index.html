@@ -1778,6 +1778,9 @@ class Game {
     wrap('s', this.shards, ['burst']);
     wrap('c', this.camRig, ['shake']);
     wrap('f', this.confetti, ['emit']); wrap('l', this.flames, ['emit']);
+    // game-level moments the guest must see too (by player index: objects can't cross the wire)
+    this.netFx = { emote: (i, name) => { const p = this.players[i]; if (!p || !EMOTES[name]) return; p.emote = name; this.emoteShow(p); } };
+    wrap('e', this.netFx, ['emote']);
     $('btnHost').onclick = e => { e.currentTarget.blur(); this.audio.init(); this.netStart('host'); };
     $('btnJoin').onclick = e => {
       e.currentTarget.blur(); this.audio.init(); const c = cleanCode($('roomCode').value); $('roomCode').value = c;
@@ -1869,7 +1872,7 @@ class Game {
   }
   netPlay(e) {
     if (!Array.isArray(e)) return;
-    const [tag, k, ...a] = e, o = { a: this.audio, n: this.ann, c: this.camRig, f: this.confetti, l: this.flames, s: this.shards }[tag];
+    const [tag, k, ...a] = e, o = { a: this.audio, n: this.ann, c: this.camRig, f: this.confetti, l: this.flames, s: this.shards, e: this.netFx }[tag];
     if (o && this.net.allow[tag] && this.net.allow[tag].has(k)) try { o[k](...a); } catch (er) { /* bad packet */ }
   }
   netSendInput() {
@@ -2294,7 +2297,7 @@ class Game {
     if ((p.state === 'steal' && p.stateTime > 0.32) || (p.state === 'pass' && p.stateTime > 0.28) || (p.state === 'celebrate' && p.stateTime > (p.emote ? EMOTE_T : 1.4) && this.state !== 'over')) { p.setState('normal'); p.emote = null; }
     if (p.emoteNext) {
       if (this.state !== 'scored') p.emoteNext = null;
-      else if (p.state === 'normal' && p.onGround && !p.hasBall) { p.setState('celebrate'); p.emote = p.emoteNext; p.emoteNext = null; this.emoteShow(p); }
+      else if (p.state === 'normal' && p.onGround && !p.hasBall) { p.setState('celebrate'); const em = p.emoteNext; p.emoteNext = null; this.netFx.emote(this.players.indexOf(p), em); }
     }
     if (p.state === 'block' && p.onGround && p.stateTime > 0.1) p.setState('normal');
     if ((p.state === 'shove' && p.stateTime > 0.35) || (p.state === 'down' && p.stateTime > SHOVE.down)) p.setState('normal');
