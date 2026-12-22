@@ -59,6 +59,8 @@
   #heroCard b { color: var(--gold); }
   #ctrlInfo { margin: 4px 0 12px; font-size: 13px; line-height: 1.6; text-align: center; }
   #ctrlInfo .warn { color: #ff8a8f; }
+  #credits { max-width: 92%; margin: 4px auto 8px; text-align: center; font: 10px/1.3 system-ui, sans-serif; color: rgba(255,255,255,.45); }
+  #credits a { color: rgba(255,255,255,.65); }
   #btnKeys { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 16px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(10,14,46,.6); color: #fff; font: italic 700 20px Georgia, serif; cursor: pointer; z-index: 3; }
   #btnKeys.on { background: #ffe14a; color: #0a0e2e; border-color: #ffe14a; }
   #keysBox { display: none; position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 62px; z-index: 3; padding: 10px 14px; border-radius: 12px; background: rgba(10,14,46,.92); border: 2px solid rgba(255,255,255,.25); max-width: min(560px, 92vw); }
@@ -326,6 +328,7 @@
   </div>
   <div id="ctrlInfo"></div>
   <button class="btn" id="btnStart">START GAME</button>
+  <div id="credits">Crowd sound: <a href="https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav" target="_blank" rel="noopener">"Arrowhead Stadium crowd noise"</a> by Kj1595, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, cut and compressed · applause: <a href="https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg" target="_blank" rel="noopener">"slow starting applause"</a> by stephan, public domain</div>
   <button id="btnKeys" title="Controls">i</button>
   <div id="keysBox">
   <div class="keys">
