@@ -401,6 +401,7 @@ const BLUE = { after: 2, bonus: 1, last: 4 };
 const EMOTES = { flex: '💪', chest: '🔥', roar: '😤', point: '☝️', dance: '🕺', shh: '🤫', goggles: '👌', three: '🎯' }, EMOTE_T = 2.0;
 const PASS = { t0: 0.28, tPerM: 0.052, lob: 8 };   // pass flight time = t0 + metres * tPerM (so it arcs); longer than lob m = overhead lob
 const ANKLE = { dot: -0.35, tau: 0.22, reach: 1.9, chance: 0.4, cd: 4 };   // cut sharper than acos(dot), vs the direction of the last ~tau s
+const ASSIST_T = 5;
 const SWIPE = { r: 0.32, lunge: 3.2 };   // steal: hand-to-ball contact radius (m, plus the ball's), lunge speed (m/s)
 const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
 const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
@@ -464,6 +465,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
+  'ASSIST': 'แอสซิสต์', 'AST': 'แอสซิสต์',
   'ANKLE BREAKER!': 'ข้อเท้าหัก!',
   'PERFECT!': 'เป๊ะ!', 'EARLY': 'เร็วไป', 'LATE': 'ช้าไป', 'GOOD': 'ดี',
   'SHOVED!': 'ผลักล้ม!', 'KNOCKED DOWN!': 'ล้มคว่ำ!', 'GET OUTTA HERE!': 'หลบไป๊!', 'BETWEEN THE LEGS!': 'ลอดขา!', 'REVERSE JAM!': 'ดั๊งค์กลับหลัง!', 'ROCK THE CRADLE!': 'อุ้มกล่อมเด็ก!',
@@ -1211,7 +1213,7 @@ class Player {
   }
   reset() {
     this.state = 'normal'; this.stateTime = 0; this.released = false; this.charge = 0; this.hasBall = false;
-    this.turbo = 1; this.streak = 0; this.onFire = false; this.blue = false; this.fireCount = 0; this.points = 0; this.dunks = 0; this.blocks = 0; this.steals = 0;
+    this.turbo = 1; this.streak = 0; this.onFire = false; this.blue = false; this.fireCount = 0; this.points = 0; this.dunks = 0; this.blocks = 0; this.steals = 0; this.assists = 0; this.assistBy = null;
     this.stealCd = 0; this.protect = 0; this.grabTime = 0; this.dunk = null; this.dribblePhase = 0; this.runPhase = Math.random() * 6;
     this.vel.set(0, 0, 0); this.vy = 0; this.onGround = true; this.defending = false; this.lastStepSign = 0; this.inbounding = false;
   }
@@ -1932,7 +1934,7 @@ class Game {
   }
   netGuestOver(m) {
     this.state = 'over'; this.cine = null; this.winner = m.w === 1 ? 1 : 0; if (Array.isArray(m.sc)) this.score = m.sc;
-    this.players.forEach((p, i) => { const x = Array.isArray(m.st) && m.st[i]; if (x) [p.points, p.dunks, p.blocks, p.steals] = x; });
+    this.players.forEach((p, i) => { const x = Array.isArray(m.st) && m.st[i]; if (x) [p.points, p.dunks, p.blocks, p.steals, p.assists] = x; });
     this.rec = null; this.recNew = []; this.hideHot(1e9);
     this.fillGameOver(); this.showOverlay('gameOver'); $('btnPause').classList.add('hidden'); this.netUI();
   }
@@ -2218,7 +2220,7 @@ class Game {
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
     for (const p of this.teamPlayers(w)) p.setState('celebrate');
     this.audio.cheer(1); this.audio.speak(`${TEAMS[w].name} WIN!`);
-    const N = this.net; if (N.live && N.role === 'host' && N.link) N.link.send({ t: 'over', w, sc: this.score, st: this.players.map(p => [p.points, p.dunks, p.blocks, p.steals]) });
+    const N = this.net; if (N.live && N.role === 'host' && N.link) N.link.send({ t: 'over', w, sc: this.score, st: this.players.map(p => [p.points, p.dunks, p.blocks, p.steals, p.assists || 0]) });
   }
 
   fillGameOver() {
@@ -2226,8 +2228,8 @@ class Game {
     $('winnerText').textContent = `${TEAMS[w].name} ${tr('WIN!')}`; $('winnerText').style.color = TEAMS[w].css;
     $('winnerText').style.textShadow = `0 0 30px ${TEAMS[w].css}, 0 5px 0 #000`;
     $('finalScore').innerHTML = `<span style="color:${TEAMS[0].css}">${this.score[0]}</span> - <span style="color:${TEAMS[1].css}">${this.score[1]}</span>`;
-    const rows = this.players.map(p => `<tr><td style="color:${TEAMS[p.team].css}">#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td></tr>`).join('');
-    $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th></tr>${rows}`;
+    const rows = this.players.map(p => `<tr><td style="color:${TEAMS[p.team].css}">#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
+    $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th><th>${tr('AST')}</th></tr>${rows}`;
     $('recNew').innerHTML = (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
@@ -2377,6 +2379,7 @@ class Game {
   giveBall(p) {
     const b = this.ball, prevTeam = b.lastTeam, from = b.pass && b.pass.from;
     b.holder = p; p.hasBall = true; b.shot = null; b.pass = null; b.scored = false; b.lastTeam = p.team; b.lastToucher = p;
+    p.assistBy = from && from !== p && from.team === p.team ? { q: from, t: this.time } : null;   // a basket within ASSIST_T s = an assist
     if (!p.isHuman && this.state !== 'over') this.switchHuman(p, from && from.isHuman && from.team === p.team ? from : null); // control follows the ball on your team
     p.grabTime = this.time; p.dribblePhase = 0; p.ai.shootCharge = rand(0.5, 0.92);
     const spots = [[5.4, 3.2], [5.4, -3.2], [6.0, 0], [7.4, 3.6], [7.4, -3.6], [0.7, 6.85], [0.7, -6.85], [4.2, 1.5], [4.2, -1.5]];
@@ -2735,6 +2738,10 @@ class Game {
     if (!isDunk) this.audio.swish();
     this.audio.cheer(level); this.arena.crowd.excite = Math.max(this.arena.crowd.excite, level);
     if (isDunk && scorer) scorer.dunks++;
+    if (scorer && scorer.assistBy && this.time - scorer.assistBy.t < ASSIST_T) {
+      const q = scorer.assistBy.q; q.assists++; scorer.assistBy = null;
+      setTimeout(() => { if (this.state === 'scored') this.ann.small(`${tr('ASSIST')}: #${q.num} ${q.name}`, TEAMS[q.team].css); }, 1100);
+    }
     // particles
     const hx = side * HOOP_X, tc = new THREE.Color(TEAMS[team].color);
     for (let i = 0; i < (isDunk ? 150 : 90); i++) {
