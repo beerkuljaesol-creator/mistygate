@@ -83,6 +83,10 @@
   body.touch #btnKeys { display: none; }
   #btnSet { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: 16px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6);
     background: rgba(10,14,46,.8); color: #fff; font-size: 22px; cursor: pointer; z-index: 6; }
+  #setBox .mini { font-family: 'Bungee', Impact, sans-serif; font-size: 15px; padding: 8px 26px; border-radius: 10px; border: 2px solid var(--gold); background: #3a2600; color: #fff; cursor: pointer; }
+  #setBox .mini:hover { background: #5a3c00; }
+  @media (max-height: 880px) { #menu { justify-content: flex-start; overflow-y: auto; padding: 10px 0 24px; } #menu .title { font-size: clamp(34px, 8vh, 76px); } }
+  @media (max-width: 1180px) { #scoreboard .team { width: 200px; } }
   #btnSet:hover { border-color: var(--gold); color: var(--gold); }
   #setBox { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 40; width: min(560px, 94vw); max-height: 92vh; overflow: auto;
     background: linear-gradient(165deg, rgba(20,28,70,.97), rgba(6,8,28,.97)); border: 2px solid rgba(255,190,40,.6); border-radius: 18px 4px 18px 4px; padding: 14px 18px 16px;
@@ -1206,6 +1210,25 @@ function buildArena(scene, renderer) {
   for (const m of [body, head, arms]) m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(body, head, arms);
   out.crowd = { body, head, arms, data: cdata, n: N, excite: 0 };
+  // FAN SIGNS: a few fans in the long stands hold up hand-made boards (one canvas atlas, one InstancedMesh per design), raised and shaken when the crowd goes wild
+  {
+    const TXT = [['SURGE UP!', '#3d86ff', '#fff'], ['MAGMA 🔥', '#ff4d55', '#fff'], ['DEFENSE!', '#ffffff', '#111'], ['DUNK IT!', '#ffd23f', '#111'],
+      ['TURBO!', '#00e0ff', '#111'], ['NICO #8', '#f0a3a8', '#222'], ['เชียร์!', '#7dffb0', '#111'], ['FRENZY', '#ff7a00', '#fff']];
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 320; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    TXT.forEach(([t, bg, fg], i) => { const x = (i % 4) * 256, y = Math.floor(i / 4) * 160;
+      g.fillStyle = '#f4f0e6'; g.fillRect(x + 4, y + 4, 248, 152); g.fillStyle = bg; g.fillRect(x + 14, y + 14, 228, 132);
+      g.fillStyle = fg; g.font = `${t.length > 7 ? 42 : 52}px Bungee, Impact, sans-serif`; g.save(); g.translate(x + 128, y + 82); g.rotate((i % 3 - 1) * 0.04); g.fillText(t, 0, 0); g.restore(); });
+    const front = seats.filter(q => Math.abs(q.z) > CW + 2 && Math.abs(q.z) < CW + 2.7 + 3.5 * 0.9 && Math.abs(q.x) < CL);
+    const per = MOBILE ? 2 : 4, list = [];
+    out.signs = TXT.map((t, i) => {
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.repeat.set(0.25, 0.5); tex.offset.set((i % 4) * 0.25, i < 4 ? 0.5 : 0);
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 0.68), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), per);
+      m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
+      const seat = []; for (let k = 0; k < per && front.length; k++) seat.push(front.splice(Math.floor(Math.random() * front.length), 1)[0]);
+      m.count = seat.length; return { m, seat, ph: Math.random() * 6 };
+    });
+  }
+
 
   // LED ribbon boards
   const ledC = document.createElement('canvas'); ledC.width = 2048; ledC.height = 96; const lg = ledC.getContext('2d');
@@ -1235,6 +1258,21 @@ function buildArena(scene, renderer) {
   const jumbo = new THREE.Group(); jumbo.position.set(0, 13, 0); scene.add(jumbo);
   const shell = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.4, 6.4), new THREE.MeshStandardMaterial({ color: 0x111322, roughness: 0.6, metalness: 0.4 })); jumbo.add(shell);
   const scrMat = new THREE.MeshBasicMaterial({ map: jtex });
+  // COURTSIDE: scorer's table on the far sideline with two small score screens (the jumbotron's picture), and a row of seated VIPs
+  {
+    const z = -(CW + 1.55), tabMat = new THREE.MeshStandardMaterial({ color: 0x11132a, roughness: 0.5, metalness: 0.3 });
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(7, 0.82, 0.7), tabMat); tab.position.set(0, 0.41, z); scene.add(tab);
+    for (const x of [-2.4, 2.4]) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), scrMat); sc.position.set(x, 0.42, z + 0.36); scene.add(sc); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.05, 0.78), new THREE.MeshStandardMaterial({ color: 0xffbe28, emissive: 0xff8a00, emissiveIntensity: 0.6 })); top.position.set(0, 0.84, z); scene.add(top);
+    const chair = new THREE.MeshStandardMaterial({ color: 0x2a0d3a, roughness: 0.7 }), suit = [0x1a1a24, 0x3a3f58, 0x6a1020, 0xe8e2d6, 0x0f3a5c];
+    const n = MOBILE ? 8 : 16, cg = new THREE.BoxGeometry(0.5, 0.5, 0.5), bg = new THREE.CapsuleGeometry(0.17, 0.36, 3, 8), hg = new THREE.SphereGeometry(0.13, 10, 8);
+    for (let i = 0; i < n; i++) {
+      const x = -CL + 1.5 + i * (2 * CL - 3) / (n - 1); if (Math.abs(x) < 4) continue;
+      const c = new THREE.Mesh(cg, chair); c.position.set(x, 0.25, z - 0.25); scene.add(c);
+      const b = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: pick(suit) })); b.position.set(x, 0.85, z - 0.3); scene.add(b);
+      const h = new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ color: pick([0x8d5a3b, 0xf1c27d, 0x5a3825, 0xc68642, 0xe0ac69]) })); h.position.set(x, 1.3, z - 0.3); scene.add(h);
+    }
+  }
   for (let i = 0; i < 4; i++) {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), scrMat); const a = i * Math.PI / 2;
     s.position.set(Math.sin(a) * 3.21, 0, Math.cos(a) * 3.21); s.rotation.y = a; jumbo.add(s);
@@ -2290,7 +2328,8 @@ class Game {
     this.applyGfx();
   }
   applyGfx() { const pr = { low: 0.75, med: 1, high: MOBILE ? 1.25 : 1.5 }[this.settings.gfx] || 1;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); this.onResize(); }
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); this.onResize();
+    if (this.arena && this.arena.signs) for (const S of this.arena.signs) S.m.visible = this.settings.gfx !== 'low'; }
   showMenu() {
     const N = this.net;
     if (N) {
@@ -3423,6 +3462,11 @@ class Game {
       C.arms.setMatrixAt(i, _m4b);
     }
     C.body.instanceMatrix.needsUpdate = true; C.head.instanceMatrix.needsUpdate = true; C.arms.instanceMatrix.needsUpdate = true;
+    if (A.signs) for (const S of A.signs) { if (!S.m.visible) continue;
+      S.seat.forEach((q, i) => { const up = clamp(C.excite * 1.5, 0, 1), ph = S.ph + i * 1.7;
+        _m4.makeRotationY(q.yaw); _m4b.makeRotationZ(Math.sin(t * (3 + up * 7) + ph) * (0.05 + up * 0.25)); _m4.multiply(_m4b);
+        _m4.setPosition(q.x, q.y + 1.3 + up * 0.45 + Math.max(0, Math.sin(t * 6 + ph)) * up * 0.25, q.z); S.m.setMatrixAt(i, _m4); });
+      S.m.instanceMatrix.needsUpdate = true; }
     }
     for (const tx of A.leds) tx.offset.x = (tx.offset.x + dt * 0.04) % 1;
     // possession arrow
