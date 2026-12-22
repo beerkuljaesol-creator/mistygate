@@ -227,7 +227,28 @@
   .club i { font-style: normal; font-size: 18px; } .club b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: 13px; }
   .club.on { opacity: 1; border-color: var(--c); box-shadow: 0 0 14px var(--c); } .club.dis { opacity: .2; pointer-events: none; }
   .cphint { font-size: 12px; font-weight: 800; color: var(--gold); min-height: 16px; }
-  #pickGrid { flex-wrap: wrap; max-width: 760px; }
+  .club { position: relative; transform: skewX(-8deg); } .club > * { transform: skewX(8deg); }
+  .club em { position: absolute; top: -9px; right: -4px; font-style: normal; font-size: 9px; font-weight: 900; background: #05081a; border: 1px solid var(--c); border-radius: 6px; padding: 1px 5px; }
+  .club.locked { opacity: 1; filter: saturate(.6); } .club:disabled { opacity: .35; cursor: not-allowed; }
+  #clubSides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(1180px, 96vw); }
+  .side { position: relative; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 6px 22px 6px 22px; padding: 8px 10px 10px; cursor: pointer;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, #0a0e2e), rgba(10,14,46,.92) 60%); transition: box-shadow .2s, border-color .2s; }
+  .side.act { border-color: var(--c); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 60%, transparent); }
+  .sdH { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } .sdH i { font-style: normal; font-size: 22px; }
+  .sdH b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: 17px; flex: 1; text-align: left; }
+  .sdWho { font-weight: 900; font-size: 11px; letter-spacing: 1px; padding: 2px 8px; border-radius: 4px; background: var(--c); color: #05081a; transform: skewX(-8deg); }
+  .sdN { font-weight: 900; color: var(--gold); font-size: 13px; }
+  .sdGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .sdGrid .pl img { width: 56px; height: 56px; }
+  .sdGrid .pl { cursor: pointer; padding: 4px 2px; border-radius: 10px; border: 2px solid rgba(255,255,255,.22); background: rgba(10,14,46,.55); width: auto; position: relative; }
+  .sdGrid .pl.on { border-color: var(--gold); background: rgba(255,190,40,.12); }
+  .sdGrid .pl.on::after { content: '✓'; position: absolute; top: 2px; right: 6px; background: var(--gold); color: #1a0d00; border-radius: 50%; width: 18px; height: 18px; font-weight: 900; font-size: 12px; line-height: 18px; }
+  .sdBtn { margin-top: 8px; font-family: 'Bungee', Impact, sans-serif; font-size: 14px; padding: 7px 22px; border-radius: 4px 14px 4px 14px; border: 2px solid var(--c); background: #062a44; color: #fff; cursor: pointer; }
+  .sdBtn.lock { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #000), var(--c)); }
+  .sdReady { position: absolute; inset: 40px 6px 6px; border-radius: 6px 18px 6px 18px; background: rgba(5,8,26,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .sdReady b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: clamp(30px, 5vw, 56px); color: #fff; text-shadow: 0 0 18px var(--c), 0 0 4px var(--c); transform: skewX(-8deg); animation: rdy .35s ease-out; }
+  @keyframes rdy { from { transform: skewX(-8deg) scale(1.6); opacity: 0; } }
+  body.touch #clubSides { gap: 6px; } body.touch .sdGrid { grid-template-columns: repeat(3, 1fr); gap: 4px; } body.touch .sdGrid .pl { width: auto; }
+  body.touch .sdH b { font-size: 12px; } body.touch .sdGrid .st, body.touch .sdGrid .ab small { display: none; } body.touch .sdBtn { font-size: 11px; padding: 5px 12px; margin-top: 5px; }
   #pickGrid .pl { cursor: pointer; padding: 4px 2px; border-radius: 10px; border: 2px solid rgba(255,255,255,.22); background: rgba(10,14,46,.55); width: 92px; position: relative; }
   #pickGrid .pl.on { border-color: var(--gold); background: rgba(255,190,40,.12); }
   #pickGrid .pl.on::after { content: '✓'; position: absolute; top: 2px; right: 6px; background: var(--gold); color: #1a0d00; border-radius: 50%; width: 18px; height: 18px; font-weight: 900; font-size: 12px; line-height: 18px; }
@@ -441,11 +462,9 @@
   <button id="btnBack">◀ MENU</button>
   <div class="title tsel">TEAM SELECTION</div>
   <div id="clubPick">
-    <div class="cprow"><span class="cpl">YOUR TEAM</span><div id="clubsMe" class="clubs"></div></div>
-    <div class="cprow"><span class="cpl">OPPONENT</span><div id="clubsOpp" class="clubs"></div></div>
+    <div id="clubRow" class="clubs"></div>
     <div class="cphint"><span id="pickHint"></span></div>
-    <div id="pickGrid" class="roster"></div>
-    <button id="btnConfirm">CONFIRM TEAM</button>
+    <div id="clubSides"><div class="side" id="sideA" data-s="A"></div><div class="side" id="sideB" data-s="B"></div></div>
   </div>
   <div id="records"></div>
   <div id="nicoBadge"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -771,6 +790,7 @@ const TH = {
   'LOW = smoother on older phones': 'ต่ำ = ลื่นขึ้นบนมือถือรุ่นเก่า',
   'MATCH PREVIEW': 'ตัวอย่างแมตช์', 'COURT': 'สนาม', 'RULES': 'กติกา', 'MATCH TIME': 'เวลาแข่ง', 'GAME START': 'เริ่มเกม', '◀ BACK': '◀ กลับ', 'Indoor · 20,000 fans': 'ในร่ม · ผู้ชม 20,000 คน',
   '4 on 4, most points at the buzzer wins': '4 ต่อ 4 นำเมื่อหมดเวลาชนะ', 'Two halves, halftime break': 'แข่ง 2 ครึ่ง มีพักครึ่ง', '2 points inside, 3 from beyond the arc': 'ในเส้น 2 แต้ม นอกเส้นโค้ง 3 แต้ม', 'One player scores 3 in a row: ON FIRE': 'คนเดียวยิงลง 3 ลูกติด: ON FIRE', 'No fouls, no shot clock': 'ไม่มีฟาวล์ ไม่มีเวลาชู้ต', 'min halves': 'นาทีต่อครึ่ง',
+  'UNLOCK': 'ปลดล็อก', 'LOCK TEAM': 'ล็อกทีม', 'YOU': 'คุณ', 'Both teams ready! Press START MATCH': 'ทั้งสองทีมพร้อม! กด เริ่มแมตช์', 'pick a team and 4 players, then LOCK': 'เลือกทีมและผู้เล่น 4 คน แล้วกด ล็อกทีม', 'Lock both teams first': 'ล็อกทั้งสองทีมก่อน',
   'TEAM SELECTION': 'เลือกทีม', 'YOUR TEAM': 'ทีมของคุณ', 'OPPONENT': 'คู่แข่ง', 'CONFIRM TEAM': 'ยืนยันทีม', 'TEAM CONFIRMED ✓': 'ยืนยันทีมแล้ว ✓', 'START MATCH': 'เริ่มแมตช์',
   'Pick 4 players': 'เลือกผู้เล่น 4 คน', 'Team confirmed! Press START MATCH': 'ยืนยันแล้ว! กด เริ่มแมตช์', 'Press CONFIRM TEAM first': 'กด ยืนยันทีม ก่อน',
   '+7% speed': 'วิ่งเร็วขึ้น 7%', '+8% from three': 'ชู้ต 3 แต้มแม่นขึ้น 8%', 'steals more, reaches farther': 'แย่งบอลเก่ง เอื้อมไกล', 'dunks from 0.8 m farther': 'ดั๊งค์ได้ไกลขึ้น 0.8 ม.', '+15 cm block reach': 'บล็อกสูงขึ้น 15 ซม.', '+6% when guarded': 'โดนประกบยังแม่นขึ้น 6%',
@@ -2156,7 +2176,7 @@ class Game {
     addEventListener('gamepadconnected', e => { this.refreshCtrlInfo(); this.onPadConnected(e.gamepad.index); });
     addEventListener('gamepaddisconnected', () => this.refreshCtrlInfo());
     this.refreshCtrlInfo();
-    $('btnStart').onclick = () => { const N = this.net; if (!(N.role === 'host' && N.open) && this.club && !this.club.ok) { $('pickHint').textContent = tr('Press CONFIRM TEAM first'); $('btnConfirm').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], 400); return; } if (N.live || (N.role === 'host' && N.open)) this.startGame(); else this.showPreview(); };
+    $('btnStart').onclick = () => { const N = this.net; if (!(N.role === 'host' && N.open) && this.club && !this.clubOk) { $('pickHint').textContent = tr('Lock both teams first'); $('clubSides').animate([{ transform: 'scale(1.02)' }, { transform: 'none' }], 300); return; } if (N.live || (N.role === 'host' && N.open)) this.startGame(); else this.showPreview(); };
     $('clubPick').addEventListener('click', e => this.clubClick(e));
     $('pvBack').onclick = () => $('preview').classList.add('hidden');
     $('pvGo').onclick = () => { $('preview').classList.add('hidden'); this.startGame(); };
@@ -2428,14 +2448,19 @@ class Game {
   showOverlay(id) { for (const o of ['menu', 'pauseMenu', 'gameOver']) $(o).classList.toggle('hidden', o !== id); }
   // TEAM SELECT: who plays (unlocked animals swapped in on your side), a portrait each and 6 stats (STAT_KEYS, 1-10)
   // club choice + 4 picks, saved in localStorage hoopClub {me, opp, picks}
+  // two sides: A = your side (slot 0), B = the opponent (slot 1). Each picks a club + 4 players and LOCKS it (READY).
+  // A locked club can't be taken by the other side. 1P: A first, then B. Local versus: each side picks its own.
   loadClub() {
     let o = {}; try { o = JSON.parse(localStorage.getItem('hoopClub') || '{}') || {}; } catch (e) {}
     const ok = id => CLUBS.some(c => c.id === id), me = ok(o.me) ? o.me : 'surge', opp = ok(o.opp) && o.opp !== me ? o.opp : CLUBS.find(c => c.id !== me).id;
-    this.club = { me, opp, picks: Array.isArray(o.picks) ? o.picks.slice(0, 4) : [], ok: false };
-    const pool = this.myPool().map(d => d.name); this.club.picks = this.club.picks.filter(n => pool.includes(n));
-    if (this.club.picks.length !== 4) this.club.picks = pool.slice(0, 4);
+    this.club = { me, opp, picks: Array.isArray(o.picks) ? o.picks.slice(0, 4) : [], oppPicks: Array.isArray(o.oppPicks) ? o.oppPicks.slice(0, 4) : [], lockA: false, lockB: false, act: 'A' };
+    this.fixPicks('A'); this.fixPicks('B');
   }
-  saveClub() { const C = this.club; try { localStorage.setItem('hoopClub', JSON.stringify({ me: C.me, opp: C.opp, picks: C.picks })); } catch (e) {} }
+  get clubOk() { const C = this.club; return !!C && C.lockA && C.lockB; }
+  sideDefs(s) { return s === 'A' ? this.myPool() : clubDefs(this.club.opp); }
+  fixPicks(s) { const C = this.club, k = s === 'A' ? 'picks' : 'oppPicks', pool = this.sideDefs(s).map(d => d.name);
+    C[k] = C[k].filter(n => pool.includes(n)); if (C[k].length !== 4) C[k] = pool.slice(0, 4); }
+  saveClub() { const C = this.club; try { localStorage.setItem('hoopClub', JSON.stringify({ me: C.me, opp: C.opp, picks: C.picks, oppPicks: C.oppPicks })); } catch (e) {} }
   myPool() {
     const C = this.club, kit = CLUBS.find(c => c.id === C.me), list = clubDefs(C.me);
     const ani = []; if (mousePts() >= MOUSE_PTS) ani.push(MOUSE_DEF); if (dogPts() >= DOG_PTS) ani.push(DOG_DEF); if (TEST_MODE) ani.push(CAT_DEF);
@@ -2455,7 +2480,9 @@ class Game {
     for (const [t, id] of [[0, me], [1, opp]]) { const k = CLUBS.find(c => c.id === id); Object.assign(TEAMS[t], { name: k.name, color: k.color, css: k.css, trim: k.trim }); }
     const mine = live ? clubDefs('surge').slice(0, 4) : C.picks.map(n => this.myPool().find(d => d.name === n)).filter(Boolean);
     for (const d of clubDefs(me)) if (mine.length < 4 && !mine.some(x => x.name === d.name)) mine.push(d);
-    const defs = [...mine.slice(0, 4), ...clubDefs(opp).slice(0, 4)];
+    const theirs = live ? [] : C.oppPicks.map(n => clubDefs(opp).find(d => d.name === n)).filter(Boolean);
+    for (const d of clubDefs(opp)) if (theirs.length < 4 && !theirs.some(x => x.name === d.name)) theirs.push(d);
+    const defs = [...mine.slice(0, 4), ...theirs.slice(0, 4)];
     this.mouseOrig = this.dogOrig = this.catOrig = null; this.mouseTeam = -1; this.dogOn = this.catOn = false;
     const next = defs.map((d, i) => { const p = this.poolPlayer(d), t = i < TEAM_SIZE ? 0 : 1; p.idx = i; p.team = t; p.def.team = t; p.teamIdx = i % TEAM_SIZE; return p; });
     for (const p of this.players) if (!next.includes(p)) { p.setCtrl(null); this.scene.remove(p.root, p.ring); if (p.label) this.scene.remove(p.label); }
@@ -2471,7 +2498,7 @@ class Game {
       return `<div style="--c:${k.css}" class="pvIn"><h4><i>${k.emblem}</i>${k.name}</h4><p>${defs.map(d => '#' + d.num + ' ' + d.name).join('<br>')}</p></div>`; };
     const mine = C.picks.map(n => pool.find(d => d.name === n)).filter(Boolean);
     $('pvA').style.setProperty('--c', CLUBS.find(c => c.id === C.me).css); $('pvB').style.setProperty('--c', CLUBS.find(c => c.id === C.opp).css);
-    $('pvA').innerHTML = side(C.me, mine); $('pvB').innerHTML = side(C.opp, clubDefs(C.opp).slice(0, 4));
+    $('pvA').innerHTML = side(C.me, mine); $('pvB').innerHTML = side(C.opp, C.oppPicks.map(n => clubDefs(C.opp).find(d => d.name === n)).filter(Boolean));
     this.pvSync(); $('preview').classList.remove('hidden'); applyLang();
   }
   pvSync() {
@@ -2480,23 +2507,34 @@ class Game {
   }
   renderRoster() {
     if (this.net.live) return; if (!this.club) this.loadClub(); const C = this.club;
-    const tile = (c, r) => `<button class="club${C[r] === c.id ? ' on' : ''}${r === 'opp' && C.me === c.id ? ' dis' : ''}" data-c="${c.id}" data-r="${r}" style="--c:${c.css}"><i>${c.emblem}</i><b>${c.name}</b></button>`;
-    $('clubsMe').innerHTML = CLUBS.map(c => tile(c, 'me')).join(''); $('clubsOpp').innerHTML = CLUBS.map(c => tile(c, 'opp')).join('');
-    $('pickGrid').innerHTML = this.myPool().map(d => this.tileHTML(this.poolPlayer(d), true, C.picks.includes(d.name))).join('');
-    $('pickHint').textContent = C.ok ? tr('Team confirmed! Press START MATCH') : `${tr('Pick 4 players')}: ${C.picks.length}/4`;
-    $('btnConfirm').classList.toggle('ok', C.ok); $('btnConfirm').textContent = tr(C.ok ? 'TEAM CONFIRMED ✓' : 'CONFIRM TEAM');
-    $('btnStart').classList.toggle('off', !C.ok);
+    if (C[C.act === 'A' ? 'lockA' : 'lockB']) C.act = C.lockA ? 'B' : 'A';
+    const vs = this.settings.players > 1 && this.settings.mode !== 'coop', who = { A: vs ? 'P1' : tr('YOU'), B: vs ? 'P2' : 'CPU' };
+    const lockedBy = id => (C.lockA && C.me === id) ? 'A' : (C.lockB && C.opp === id) ? 'B' : '';
+    $('clubRow').innerHTML = CLUBS.map(c => { const l = lockedBy(c.id), mine = (C.act === 'A' ? C.me : C.opp) === c.id;
+      return `<button class="club${mine ? ' on' : ''}${l ? ' locked' : ''}" data-c="${c.id}" style="--c:${c.css}"${l && l !== C.act ? ' disabled' : ''}><i>${c.emblem}</i><b>${c.name}</b>${l ? `<em>🔒 ${who[l]}</em>` : ''}</button>`; }).join('');
+    for (const s of ['A', 'B']) {
+      const id = s === 'A' ? C.me : C.opp, k = CLUBS.find(c => c.id === id), picks = s === 'A' ? C.picks : C.oppPicks, lock = s === 'A' ? C.lockA : C.lockB, el = $('side' + s);
+      el.style.setProperty('--c', k.css); el.classList.toggle('act', C.act === s && !lock); el.classList.toggle('ready', lock);
+      el.innerHTML = `<div class="sdH"><span class="sdWho">${who[s]}</span><i>${k.emblem}</i><b>${k.name}</b><span class="sdN">${picks.length}/4</span></div>` +
+        `<div class="sdGrid">${this.sideDefs(s).map(d => this.tileHTML(this.poolPlayer(d), true, picks.includes(d.name))).join('')}</div>` +
+        (lock ? `<div class="sdReady"><b>READY!</b><button class="sdBtn" data-unlock="${s}">${tr('UNLOCK')}</button></div>` : `<button class="sdBtn lock" data-lock="${s}">${tr('LOCK TEAM')}</button>`);
+    }
+    const ok = this.clubOk;
+    $('pickHint').textContent = ok ? tr('Both teams ready! Press START MATCH') : C.act === 'A' ? `${who.A}: ${tr('pick a team and 4 players, then LOCK')}` : `${who.B}: ${tr('pick a team and 4 players, then LOCK')}`;
+    $('btnStart').classList.toggle('off', !ok);
   }
   clubClick(e) {
-    const C = this.club; if (!C) return; const c = e.target.closest('.club'), pl = e.target.closest('.pl[data-n]');
-    if (c) { const id = c.dataset.c;
-      if (c.dataset.r === 'me' && id !== C.me) { C.me = id; if (C.opp === id) C.opp = CLUBS.find(x => x.id !== id).id; C.picks = this.myPool().slice(0, 4).map(d => d.name); }
-      else if (c.dataset.r === 'opp' && id !== C.me) C.opp = id;
-      C.ok = false; }
-    else if (pl) { const n = pl.dataset.n, i = C.picks.indexOf(n);
-      if (i >= 0) C.picks.splice(i, 1); else if (C.picks.length < 4) C.picks.push(n); else { C.picks.shift(); C.picks.push(n); }
-      C.ok = false; }
-    else if (e.target.id === 'btnConfirm') { if (C.picks.length === 4) { C.ok = true; this.audio.init && this.audio.init(); } }
+    const C = this.club; if (!C) return; const t = e.target, c = t.closest('.club'), pl = t.closest('.pl[data-n]'), side = t.closest('.side');
+    if (t.dataset.lock) { const s = t.dataset.lock, k = s === 'A' ? 'picks' : 'oppPicks'; if (C[k].length === 4) { C['lock' + s] = true; C.act = s === 'A' ? 'B' : 'A'; this.audio.init && this.audio.init(); } }
+    else if (t.dataset.unlock) { const s = t.dataset.unlock; C['lock' + s] = false; C.act = s; }
+    else if (c) { const id = c.dataset.c, s = C.act, other = s === 'A' ? C.opp : C.me, otherLocked = s === 'A' ? C.lockB : C.lockA;
+      if (C['lock' + s] || (otherLocked && other === id)) return;
+      if (s === 'A' && id !== C.me) { if (C.opp === id) C.opp = C.me; C.me = id; C.picks = []; this.fixPicks('A'); this.fixPicks('B'); }
+      else if (s === 'B' && id !== C.opp) { if (C.me === id) C.me = C.opp; C.opp = id; C.oppPicks = []; this.fixPicks('B'); this.fixPicks('A'); } }
+    else if (pl && side) { const s = side.dataset.s, k = s === 'A' ? 'picks' : 'oppPicks', n = pl.dataset.n, i = C[k].indexOf(n);
+      if (C['lock' + s]) return; C.act = s;
+      if (i >= 0) C[k].splice(i, 1); else if (C[k].length < 4) C[k].push(n); else { C[k].shift(); C[k].push(n); } }
+    else if (side && !C['lock' + side.dataset.s]) C.act = side.dataset.s;
     else return;
     this.saveClub(); this.renderRoster();
   }
