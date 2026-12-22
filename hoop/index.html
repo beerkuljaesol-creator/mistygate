@@ -381,13 +381,13 @@ const TEAMS = [
 ];
 const TEAM_SIZE = 4;
 // UNLOCKABLE: NICO NIBBLES, an original street-ball mouse (procedural, hair 'mouse'). Your team's points add up over games
-// Your team's MADE BASKETS add up over games (localStorage hoopMouseMade, 1 per basket, any kind); at MOUSE_PTS he joins YOUR team in
-// place of its 3rd player (solo / same-screen games, not online). Old point saves (hoopMousePts): ≥ 30 stays unlocked, else points/2 baskets.
+// Your team's POINTS add up over games (localStorage hoopMousePts); at MOUSE_PTS he joins YOUR team in place of its 3rd player
+// (solo / same-screen games, not online). A save from the short-lived basket count (hoopMouseMade) is folded back in: max(points, baskets×2), ≥30 baskets = unlocked.
 const MOUSE_DEF = { name: 'NICO NIBBLES', num: 8, height: 1.12, width: 1.25, skin: 0x8f7d6c, hair: 'mouse', hairColor: 0x8f7d6c, shoes: 0x00e0ff, headband: true };
 const MOUSE_PTS = 30, mousePts = () => {
-  let v = localStorage.getItem('hoopMouseMade');
-  if (v === null) { const old = +localStorage.getItem('hoopMousePts') || 0; v = old >= 30 ? MOUSE_PTS : Math.floor(old / 2); localStorage.setItem('hoopMouseMade', v); }
-  return +v || 0;
+  const made = localStorage.getItem('hoopMouseMade');
+  if (made !== null) { const m = +made || 0, p = Math.max(+localStorage.getItem('hoopMousePts') || 0, m * 2, m >= 30 ? MOUSE_PTS : 0); localStorage.setItem('hoopMousePts', p); localStorage.removeItem('hoopMouseMade'); }
+  return +localStorage.getItem('hoopMousePts') || 0;
 };
 const ROSTER = [
   { team: 0, model: 'zip_morales', name: 'ZIP MORALES', num: 7,  height: 0.95, width: 0.92, skin: 0x8d5a3b, hair: 'flattop', hairColor: 0x161616, shoes: 0xffffff, headband: true },
@@ -477,7 +477,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
-  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'baskets to unlock NICO NIBBLES': 'ลูกที่ชู้ตลงเพื่อปลดล็อก NICO NIBBLES',
+  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES',
   '1ST': 'ครึ่งแรก', '2ND': 'ครึ่งหลัง', 'HALFTIME': 'พักครึ่ง', '2ND HALF': 'ครึ่งหลัง!',
   'ASSIST': 'แอสซิสต์', 'AST': 'แอสซิสต์',
   'ANKLE BREAKER!': 'ข้อเท้าหัก!',
@@ -2277,7 +2277,7 @@ class Game {
   gameOver() {
     this.state = 'over'; this.cine = null; this.slowmo = 0; this.timeScale = 1;
     const w = this.winner = this.score[0] > this.score[1] ? 0 : 1;
-    { const before = mousePts(), now = before + ((this.madeN || [0, 0])[this.humanTeam] || 0); localStorage.setItem('hoopMouseMade', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS; }
+    { const before = mousePts(), now = before + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopMousePts', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS; }
     this.rec = this.recordGame(w); this.hideHot(1e9);
     this.fillGameOver();
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
@@ -2297,7 +2297,7 @@ class Game {
     const rows = this.players.map(p => `<tr${p === mvp ? ' class="mvp"' : ''}><td style="color:${TEAMS[p.team].css}">${p === mvp ? '⭐ ' : ''}#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
     $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th><th>${tr('AST')}</th></tr>${rows}`;
     const mp = mousePts(), mouseLine = this.mouseNew ? `<div class="mvpLine" style="color:#7dffb0">🐭 ${tr('NICO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
-      : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('baskets to unlock NICO NIBBLES')}</div>` : '';
+      : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('points to unlock NICO NIBBLES')}</div>` : '';
     $('recNew').innerHTML = mouseLine + `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
