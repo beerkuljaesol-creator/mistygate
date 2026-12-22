@@ -424,10 +424,12 @@ const TEAM_SIZE = 4;
 // UNLOCKABLE: NICO NIBBLES, an original street-ball mouse (procedural, hair 'mouse'). Your team's points add up over games
 // Your team's POINTS add up over games (localStorage hoopMousePts); at MOUSE_PTS he joins YOUR team in place of its 3rd player
 // (solo / same-screen games, not online). A save from the short-lived basket count (hoopMouseMade) is folded back in: max(points, baskets×2), ≥30 baskets = unlocked.
-const MOUSE_DEF = { name: 'NICO NIBBLES', num: 8, height: 1.12, width: 1.25, skin: 0x8f7d6c, hair: 'mouse', hairColor: 0x8f7d6c, shoes: 0x00e0ff, headband: true };
+const MOUSE_DEF = { op: true, name: 'NICO NIBBLES', num: 8, height: 1.12, width: 1.25, skin: 0x8f7d6c, hair: 'mouse', hairColor: 0x8f7d6c, shoes: 0x00e0ff, headband: true };
 // MARCO NIBBLES (procedural dog): counts your team's points only in games that start with Nico already unlocked (hoopDogPts); at DOG_PTS he
 // joins your team in its 4th slot, beside Nico.
-const DOG_DEF = { name: 'MARCO NIBBLES', num: 21, height: 1.08, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
+// OP: Nico and Marco are deliberately overpowered (user's request): faster, slower turbo drain, better shooting, AI steals more.
+const OP = { speed: 1.2, turbo: 0.6, shot: 0.22, steal: 1.6 };
+const DOG_DEF = { op: true, name: 'MARCO NIBBLES', num: 21, height: 1.12, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
 const DOG_PTS = 35, dogPts = () => +localStorage.getItem('hoopDogPts') || 0;
 const MOUSE_PTS = 30, mousePts = () => {
   const made = localStorage.getItem('hoopMouseMade');
@@ -2409,10 +2411,10 @@ class Game {
     if (p.state === 'dunk') { this.updateDunk(p, dt); return; }
     if (p.state === 'shoot' && !p.released) p.charge = Math.min(1.2, p.charge + dt / 0.7);
     const st = p.isHuman ? DIFFICULTY.normal : this.aiStats(p);
-    let speed = 7.0 * (p.isHuman ? 1 : st.speed);
+    let speed = 7.0 * (p.isHuman ? 1 : st.speed) * (p.def.op ? OP.speed : 1);
     const moving = p.input.move.lengthSq() > 0.01;
     const sprint = p.input.sprint && p.turbo > 0.02 && moving;
-    if (sprint) { speed *= 1.45; p.turbo = Math.max(0, p.turbo - dt * 0.17); } else p.turbo = Math.min(1, p.turbo + dt * 0.2);
+    if (sprint) { speed *= 1.45; p.turbo = Math.max(0, p.turbo - dt * 0.17 * (p.def.op ? OP.turbo : 1)); } else p.turbo = Math.min(1, p.turbo + dt * 0.2);
     if (p.hasBall) speed *= 0.94; if (p.onFire) speed *= 1.08;
     const canMove = p.state === 'normal' || p.state === 'block' || p.state === 'steal' || p.state === 'pass';
     if (p.state === 'steal') speed *= 0.55;
@@ -2620,7 +2622,7 @@ class Game {
     if (_v1.distanceTo(b.pos) > SWIPE.r + BALL_R) return;
     S.done = true;
     if (h.protect > 0 || h.state === 'dunk') { this.audio.block(); return; }
-    let chance = p.isHuman ? 1 : Math.min(0.9, (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28) * 1.6);
+    let chance = p.isHuman ? 1 : Math.min(0.9, (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28) * 1.6 * (p.def.op ? OP.steal : 1));
     if (h.state === 'shoot') chance *= 0.5;
     if (Math.random() < chance) {
       this.audio.steal(); p.steals++;
@@ -2660,6 +2662,7 @@ class Game {
     if (c >= 0.62 && c <= 0.88) acc += 0.18; else if (p.charge > 0.98) acc -= 0.04; else if (c < 0.3) acc -= 0.06;
     if (p.onFire) acc += 0.35;
     if (!this.teamHasHuman(p.team)) acc += this.diff.shoot; if (p.isHuman) acc += 0.04;
+    if (p.def.op) acc += OP.shot;
     acc = clamp(acc, 0.03, 0.97);
     const make = Math.random() < acc;
     let tx = hx, tz = 0;
