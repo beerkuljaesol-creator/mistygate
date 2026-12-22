@@ -392,6 +392,7 @@ const DIFFICULTY = {
 // Blue fire: after `after` more baskets while on fire; each basket then scores +bonus, until `last` blue baskets or the other team scores.
 const BLUE = { after: 2, bonus: 1, last: 4 };
 // shove = steal while turbo is held: costs turbo, knocks the nearest opponent in front flat for SHOVE.down s
+const PASS = { t0: 0.28, tPerM: 0.052, lob: 8 };   // pass flight time = t0 + metres * tPerM (so it arcs); longer than lob m = overhead lob
 const SWIPE = { r: 0.32, lunge: 3.2 };   // steal: hand-to-ball contact radius (m, plus the ball's), lunge speed (m/s)
 const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
 const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
@@ -1400,7 +1401,7 @@ class Player {
         if (!this.hasBall) { lArmX = rArmX = -3.0; lEl = rEl = 0; lArmZ = 0.25; rArmZ = -0.25; headX = -0.3; }
         break;
       case 'steal': rArmX = -1.55; rEl = -0.1; rArmZ = 0; spine = 0.6; lLeg = -0.8; lKnee = 0.4; rLeg = 0.45; break;
-      case 'pass': lArmX = rArmX = -1.5; lEl = rEl = -0.05; lArmZ = -0.1; rArmZ = 0.1; spine = 0.25; break;
+      case 'pass': if (this.passLob) { lArmX = rArmX = -2.75; lEl = rEl = -0.35; lArmZ = -0.12; rArmZ = 0.12; spine = -0.12; headX = -0.25; } else { lArmX = rArmX = -1.5; lEl = rEl = -0.05; lArmZ = -0.1; rArmZ = 0.1; spine = 0.25; } break;
       case 'shove': { // two-hand shove: lean in, arms thrust out
         const f = Math.min(1, t / 0.08);
         lArmX = rArmX = -1.2 - 0.35 * f; lEl = rEl = -1.3 + 1.25 * f; lArmZ = -0.15; rArmZ = 0.15; spine = 0.2 + 0.4 * f; lLeg = -0.7; lKnee = 0.5; rLeg = 0.5; rKnee = 0.2; break;
@@ -2368,12 +2369,15 @@ class Game {
   passBall(p, to) {
     const b = this.ball; if (b.holder !== p || !to) return;
     p.setState('pass'); p.facing = Math.atan2(to.pos.x - p.pos.x, to.pos.z - p.pos.z);
-    const start = _v1.set(p.pos.x + Math.sin(p.facing) * 0.45, p.pos.y + 1.3 * p.s, p.pos.z + Math.cos(p.facing) * 0.45);
-    const d0 = hdist(start.x, start.z, to.pos.x, to.pos.z), T = clamp(d0 / 15 + 0.12, 0.25, 0.9);
+    // a real arc: flight time grows with distance (gravity then lifts it ~g*T*T/8 over the line: 0.3 m at 2 m, 2.3 m at 15 m);
+    // past PASS.lob m it is an overhead lob from both hands above the head (pose 'pass' + p.passLob)
+    const lob = p.passLob = hdist(p.pos.x, p.pos.z, to.pos.x, to.pos.z) > PASS.lob;
+    const start = _v1.set(p.pos.x + Math.sin(p.facing) * (lob ? 0.2 : 0.45), p.pos.y + (lob ? 2.15 : 1.3) * p.s, p.pos.z + Math.cos(p.facing) * (lob ? 0.2 : 0.45));
+    const d0 = hdist(start.x, start.z, to.pos.x, to.pos.z), T = clamp(PASS.t0 + d0 * PASS.tPerM, 0.36, 1.25);
     const tx = clamp(to.pos.x + to.vel.x * T, -CL + 0.2, CL - 0.2), tz = clamp(to.pos.z + to.vel.z * T, -CW + 0.3, CW - 0.3), ty = to.pos.y + 1.25 * to.s;
     b.holder = null; p.hasBall = false; b.pos.copy(start); const inbound = p.inbounding; if (p.inbounding) { p.inbounding = false; p.protect = 0; }
     b.vel.set((tx - start.x) / T, (ty - start.y + 0.5 * BALL_G * T * T) / T, (tz - start.z) / T);
-    b.pass = { from: p, to, t: 0, inbound }; b.shot = null; b.noGrabP = p; b.noGrabT = 0.3; b.lastTeam = p.team; b.lastToucher = p;
+    b.pass = { from: p, to, t: 0, T, inbound }; b.shot = null; b.noGrabP = p; b.noGrabT = 0.3; b.lastTeam = p.team; b.lastToucher = p;
     to.ai.passTarget = new THREE.Vector3(tx, 0, tz);
     this.audio.pass();
   }
@@ -2547,7 +2551,7 @@ class Game {
     const b = this.ball;
     if (b.noGrabT > 0) b.noGrabT -= dt;
     if (!b.holder) {
-      if (b.shot) b.shot.t += dt; if (b.pass) { b.pass.t += dt; if (b.pass.t > 1.4) b.pass = null; }
+      if (b.shot) b.shot.t += dt; if (b.pass) { b.pass.t += dt; if (b.pass.t > b.pass.T + 0.55) b.pass = null; }
       // blocks on jump shots
       if (b.shot && b.shot.live && !b.shot.dunk && b.shot.t < 0.5 && this.state === 'playing') {
         for (const q of this.players) {
