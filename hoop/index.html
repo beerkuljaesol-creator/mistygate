@@ -140,6 +140,33 @@
   .card.blue { background: linear-gradient(160deg, #3d86ff, #0b2a6b); box-shadow: 0 0 30px rgba(31,107,255,.5); }
   .card.red { background: linear-gradient(160deg, #ff5359, #5c0a0e); box-shadow: 0 0 30px rgba(227,38,46,.5); }
   .card h3 { font-family: 'Bungee', Impact, sans-serif; font-size: 22px; margin-bottom: 6px; }
+  /* TEAM SELECT: portrait tiles with 6 stat bars; the picked side glows */
+  .matchup .card { width: auto; min-width: 250px; cursor: pointer; transition: transform .2s, box-shadow .2s, opacity .2s; opacity: .72; }
+  .matchup .card.pick { opacity: 1; transform: scale(1.03); border-color: var(--gold); }
+  .matchup .card.pick h3::after { content: ' ★ P1'; color: var(--gold); font-size: 14px; }
+  .roster { display: flex; gap: 6px; justify-content: center; }
+  .pl { width: 76px; text-align: center; font-size: 10px; }
+  .pl img { width: 68px; height: 68px; border-radius: 12px; display: block; margin: 0 auto 3px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.35); object-fit: cover; }
+  .pl .nm { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .3px; }
+  .pl.op img { border-color: #7dffb0; box-shadow: 0 0 10px #7dffb0; }
+  .st { display: grid; grid-template-columns: 22px 1fr; gap: 1px 3px; font-size: 8px; text-align: left; margin-top: 3px; opacity: .95; }
+  .st i { display: block; height: 5px; margin-top: 2px; border-radius: 3px; background: linear-gradient(90deg, var(--gold) calc(var(--v) * 10%), rgba(255,255,255,.18) 0); }
+  /* VERSUS INTRO before the tip-off */
+  #vsIntro { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 3vw; cursor: pointer;
+    background: radial-gradient(ellipse at center, rgba(10,14,46,.55), rgba(0,0,0,.85)); }
+  #vsIntro.hidden { display: none; }
+  .vsSide { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: vsL .6s cubic-bezier(.2,1.4,.4,1) both; }
+  .vsSide.r { animation-name: vsR; }
+  @keyframes vsL { from { transform: translateX(-60vw); } to { transform: none; } }
+  @keyframes vsR { from { transform: translateX(60vw); } to { transform: none; } }
+  .vsTeam { font-family: 'Bungee', Impact, sans-serif; font-size: 34px; text-shadow: 0 4px 0 #000, 0 0 24px currentColor; }
+  .vsRow { display: flex; gap: 8px; }
+  .vsRow .pl { width: 92px; font-size: 12px; } .vsRow .pl img { width: 86px; height: 86px; } .vsRow .st { display: none; }
+  .vsMid { font-family: 'Bungee', Impact, sans-serif; font-size: 80px; color: var(--gold); text-shadow: 0 0 30px #ff7a00, 0 6px 0 #000; animation: vsPop .5s .45s cubic-bezier(.2,1.8,.4,1) both; }
+  @keyframes vsPop { from { transform: scale(3); opacity: 0; } to { transform: none; opacity: 1; } }
+  .vsSkip { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; opacity: .6; letter-spacing: 2px; }
+  body.touch .st { display: none; } body.touch .pl { width: 50px; font-size: 8px; } body.touch .pl img { width: 44px; height: 44px; }
+  body.touch .vsTeam { font-size: 20px; } body.touch .vsMid { font-size: 48px; } body.touch .vsRow .pl { width: 60px; font-size: 9px; } body.touch .vsRow .pl img { width: 56px; height: 56px; }
   .card p { font-size: 13px; opacity: .9; line-height: 1.6; }
   .vs { font-family: 'Bungee', Impact, sans-serif; font-size: 40px; color: var(--gold); text-shadow: 0 0 20px #ff7a00; }
   .options { display: flex; gap: 26px; margin-bottom: 22px; flex-wrap: wrap; justify-content: center; }
@@ -229,7 +256,7 @@
   @media (max-height: 520px) { body.touch .overlay { justify-content: flex-start; overflow-y: auto; padding-top: 12px; padding-bottom: 20px; } }
   body.touch #menu .keys, body.touch #menu .keys.mpkeys, body.touch #ctrlInfo, body.touch #menu .opt:first-child { display: none; }
   @media (max-height: 520px) { body.touch #menu .title { font-size: 34px; } body.touch #menu .title br { display: none; } body.touch #menu .subtitle { display: none; }
-    body.touch #menu .matchup { display: none; } body.touch #menu .options { gap: 8px 14px; margin: 8px 0; } body.touch #menu .btn { margin: 6px 0; padding: 10px 40px; } }
+    body.touch #menu .matchup { margin-bottom: 8px; gap: 8px; } body.touch #menu .matchup .card { min-width: 0; padding: 6px 8px; } body.touch #menu .matchup .card h3 { font-size: 13px; } body.touch #menu .vs { font-size: 22px; } body.touch #menu .options { gap: 8px 14px; margin: 8px 0; } body.touch #menu .btn { margin: 6px 0; padding: 10px 40px; } }
 </style>
 <script type="importmap">
 {
@@ -278,13 +305,15 @@
   <button id="btnPause" title="Pause (P / Esc)" class="hidden">⏸</button>
 </div>
 
+<div id="vsIntro" class="hidden"><div class="vsSide l"><div class="vsTeam" id="vsT0"></div><div class="vsRow" id="vsR0"></div></div>
+  <div class="vsMid">VS</div><div class="vsSide r"><div class="vsTeam" id="vsT1"></div><div class="vsRow" id="vsR1"></div></div><div class="vsSkip">TAP TO SKIP</div></div>
 <div id="menu" class="overlay hidden">
   <div class="title">HOOP<br> FRENZY 3D</div>
   <div class="subtitle">4 ON 4 ARCADE BASKETBALL</div>
   <div class="matchup">
-    <div class="card blue"><h3>SKYLINE SURGE</h3><p>#7 ZIP MORALES<br>#33 BIG DAWSON<br>#11 NEON CRUZ<br>#3 ACE HOLLOWAY</p></div>
+    <div class="card blue" data-t="0"><h3>SKYLINE SURGE</h3><div class="roster" id="roster0"></div></div>
     <div class="vs">VS</div>
-    <div class="card red"><h3>MAGMA KINGS</h3><p>#23 BLAZE OKORO<br>#50 TANK RIVERS<br>#9 RICO VANCE<br>#44 MOOSE KAYODE</p></div>
+    <div class="card red" data-t="1"><h3>MAGMA KINGS</h3><div class="roster" id="roster1"></div></div>
   </div>
   <div id="records"></div>
   <div id="nicoBadge"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -441,6 +470,15 @@ const OP = { speed: 1.2, turbo: 0.6, shot: 0.22, steal: 1.6 };
 const CAT_DEF = { op: true, name: 'SUKI STRIPES', num: 13, height: 1.12, width: 1.2, skin: 0x8b93a3, hair: 'cat', hairColor: 0x8b93a3, shoes: 0x9b5cff, headband: true };
 const CROWD = { bed: 0.32, bedUp: 0.45, swell: 0.75 };   // real crowd levels: bed base, bed rise per cheer level, applause peak
 const ALLEY = { r: 5, front: 0.75, up: 0.45, t0: 0.55, tPerM: 0.045, lead: 0.42, cut: 8 };   // teammate search radius, catch spot (m in front of / above the rim), flight time, jump lead (s), cut speed (m/s)
+const VS_T = 3.6;   // versus intro length (s)
+const STAT_KEYS = ['SPD', 'SHT', '3PT', 'DNK', 'STL', 'BLK'];
+// 1-10 ratings from body size (smaller = quicker hands and feet, bigger = dunks and blocks), a per-name twist so no two match, +2 for the OP animals
+function statsOf(d) {
+  let h = 0; for (const c of d.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const j = k => ((h >>> (k * 3)) & 7) / 7 - 0.5, s = d.height - 1, w = d.width - 1, op = d.op ? 2 : 0;
+  const v = [7 - s * 18 - w * 6 + j(0) * 2, 6.5 - w * 6 + j(1) * 3, 6 - s * 12 + j(2) * 3, 5.5 + s * 22 + w * 6 + j(3) * 2, 6.5 - s * 14 + j(4) * 2, 4.5 + s * 24 + w * 8 + j(5) * 2];
+  return v.map(x => Math.max(1, Math.min(10, Math.round(x + op))));
+}
 const BLOCK_AIM = { r: 4.5, t: 0.38, max: 9 };   // search radius (m), lunge time (s), top speed (m/s)
 const DOG_DEF = { op: true, name: 'MARCO NIBBLES', num: 21, height: 1.12, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
 let TEST_MODE = !!sessionStorage.getItem('hoopTest');
@@ -1867,12 +1905,13 @@ class Game {
     this.bloom.setSize(innerWidth / 2, innerHeight / 2);
   }
   bindUI() {
+    document.querySelectorAll('.matchup .card').forEach(c => c.addEventListener('click', () => { const b = document.querySelector(`.seg[data-opt="team"] button[data-v="${c.dataset.t}"]`); if (b) b.click(); }));
     document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       const k = seg.dataset.opt, v = b.dataset.v;
       this.settings[k] = (k === 'minutes' || k === 'team' || k === 'players') ? +v : (k === 'replays' || k === 'voice') ? v === '1' : v;
-      this.audio.voice = this.settings.voice; this.refreshCtrlInfo();
+      this.audio.voice = this.settings.voice; this.refreshCtrlInfo(); if (k === 'team' && this.state === 'menu') this.renderRoster();
     }));
     this.turboHTML = $('turboWrap').innerHTML;
     addEventListener('gamepadconnected', e => { this.refreshCtrlInfo(); this.onPadConnected(e.gamepad.index); });
@@ -2143,6 +2182,49 @@ class Game {
   isLive() { return ['playing', 'scored', 'dead', 'replay'].includes(this.state); }
   toggleMute() { this.audio.setMuted(!this.audio.muted); $('btnMute').textContent = this.audio.muted ? '🔇' : '🔊'; }
   showOverlay(id) { for (const o of ['menu', 'pauseMenu', 'gameOver']) $(o).classList.toggle('hidden', o !== id); }
+  // TEAM SELECT: who plays (unlocked animals swapped in on your side), a portrait each and 6 stats (STAT_KEYS, 1-10)
+  renderRoster() {
+    if (this.net.live) return; this.humanTeam = this.settings.team; this.applyMouse();
+    for (const t of [0, 1]) {
+      const el = $('roster' + t); if (!el) continue;
+      el.innerHTML = this.teamPlayers(t).map(p => this.tileHTML(p, true)).join('');
+      el.closest('.card').classList.toggle('pick', t === this.settings.team);
+    }
+  }
+  tileHTML(p, stats) {
+    const st = statsOf(p.def), img = this.portrait(p);
+    return `<div class="pl${p.def.op ? ' op' : ''}"><img src="${img}" alt=""><div class="nm">#${p.num} ${p.name.split(' ')[0]}</div>` +
+      (stats ? `<div class="st">${STAT_KEYS.map((k, i) => `<b>${k}</b><i style="--v:${st[i]}"></i>`).join('')}</div>` : '') + `</div>`;
+  }
+  // a head-and-shoulders shot of a player: render the scene with only him (and the lights) on the main canvas, crop the centre square
+  portrait(p) {
+    const key = p.name + '|' + p.team; this.portraits = this.portraits || {}; if (this.portraits[key]) return this.portraits[key];
+    const r = this.renderer, cv = r.domElement, sc = this.scene;
+    const cam = this.portCam || (this.portCam = new THREE.PerspectiveCamera(24, 1, 0.1, 30)); cam.aspect = cv.width / cv.height; cam.updateProjectionMatrix();
+    p.syncMesh && p.syncMesh(); p.root.updateMatrixWorld(true);
+    const f = p.root.rotation.y + 0.4, hy = p.root.position.y + p.headTop - 0.22 * p.s, d = 1.75 * p.s;
+    cam.position.set(p.root.position.x + Math.sin(f) * d, hy + 0.08, p.root.position.z + Math.cos(f) * d); cam.lookAt(p.root.position.x, hy - 0.05, p.root.position.z);
+    const hid = []; for (const o of sc.children) if (o !== p.root && !o.isLight && o.visible) { o.visible = false; hid.push(o); }
+    const bg = sc.background, fog = sc.fog; sc.background = new THREE.Color(p.team ? 0x3a0c0c : 0x0b1d4a); sc.fog = null;
+    r.render(sc, cam);
+    const out = document.createElement('canvas'); out.width = out.height = 128; const sz = Math.min(cv.width, cv.height) * 0.62;
+    out.getContext('2d').drawImage(cv, (cv.width - sz) / 2, (cv.height - sz) / 2, sz, sz, 0, 0, 128, 128);
+    sc.background = bg; sc.fog = fog; for (const o of hid) o.visible = true;
+    return (this.portraits[key] = out.toDataURL('image/jpeg', 0.82));
+  }
+  showVs() {
+    this.vsT = VS_T; const sp = t => this.teamPlayers(t).map(p => this.tileHTML(p, false)).join('');
+    for (const t of [0, 1]) { $('vsT' + t).textContent = TEAMS[t].name; $('vsT' + t).style.color = TEAMS[t].css; $('vsR' + t).innerHTML = sp(t); }
+    $('vsIntro').classList.remove('hidden'); this.audio.cheer(0.7); this.audio.speak(`${TEAMS[0].name}... versus... ${TEAMS[1].name}!`);
+    this.vsSkip = () => { this.vsT = Math.min(this.vsT, 0); };
+    $('vsIntro').onclick = this.vsSkip;
+  }
+  updateVs(dt) {
+    this.vsT -= dt; this.camRig.snap && 0;
+    if (this.input.pressed.size) this.vsT = 0;
+    if (this.vsT > 0) return;
+    $('vsIntro').classList.add('hidden'); this.state = 'countdown'; this.cdT = 3; this.ann.big('3', '#00e0ff'); this.audio.cheer(0.4);
+  }
   showMenu() {
     const N = this.net;
     if (N) {
@@ -2151,6 +2233,7 @@ class Game {
       if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; }
       this.netUI();
     }
+    requestAnimationFrame(() => { if (this.state === 'menu') this.renderRoster(); });
     { const mp = mousePts(), open = mp >= MOUSE_PTS, nb = $('nicoBadge'); nb.className = open ? 'open' : 'locked';
       $('nicoState').textContent = open ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${mp}/${MOUSE_PTS} ${tr('points to unlock')}`;
       const dp = dogPts(), dOpen = dp >= DOG_PTS, mb = $('marcoBadge'); mb.className = !open ? 'hidden' : dOpen ? 'open' : 'locked';
@@ -2188,11 +2271,11 @@ class Game {
     this.buzzerWait = false; this.cine = null; this.replayPending = false; this.passReq = [0, 0]; this.passReqBy = [null, null]; this.replay.clear(); this.lastReplay = -99;
     this.placeForTipoff();
     this.ball.pos.set(0, 1.5, 0); this.ball.vel.set(0, 0, 0); this.cdT = 3; this.tipT = -1;   // 3-2-1, then the jump ball (updateCountdown)
-    this.state = 'countdown'; this.showOverlay(null); $('hud').classList.remove('hidden'); $('btnPause').classList.remove('hidden');
+    this.state = N.live ? 'countdown' : 'vs'; this.showOverlay(null); $('hud').classList.remove('hidden'); $('btnPause').classList.remove('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden');
     this.camRig.snap(); this.hudCache = {}; this.drawJumbo();
     this.hideHot(rand(9, 13)); this.hotMade = 0; this.shards.reset(); applyLang();
-    this.ann.big('3', '#00e0ff'); this.audio.cheer(0.4);
+    if (this.state === 'vs') this.showVs(); else { this.ann.big('3', '#00e0ff'); this.audio.cheer(0.4); }
     this.last = performance.now();
   }
 
@@ -2337,6 +2420,8 @@ class Game {
       this.updateHUD();
     } else if (this.state === 'halftime') {
       this.updateHalftime(dt); this.updateHUD();
+    } else if (this.state === 'vs') {
+      this.updateVs(dt);
     } else if (this.state === 'countdown') {
       this.updateCountdown(dt); this.updateHUD();
     } else if (this.state === 'replay') {
