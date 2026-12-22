@@ -193,6 +193,15 @@
   #marcoBadge.locked b { opacity: .6; }
   #marcoBadge.open { border-color: #ffb14a; box-shadow: 0 0 16px rgba(255,177,74,.45); }
   #marcoBadge.open #marcoState { color: #ffb14a; }
+  #sukiBadge { display: flex; align-items: center; gap: 10px; margin: 6px auto 0; padding: 6px 14px 6px 8px; width: max-content; border-radius: 14px;
+    background: rgba(10,14,46,.55); border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 12px; text-align: left; }
+  #sukiBadge svg { width: 48px; height: 48px; flex: none; }
+  #sukiBadge b { display: block; font-family: 'Bungee', Impact, sans-serif; font-weight: 400; letter-spacing: 1px; }
+  #sukiBadge.locked svg { filter: grayscale(1) brightness(.5); }
+  #sukiBadge.locked b { opacity: .6; }
+  #sukiBadge.open { border-color: #c9a6ff; box-shadow: 0 0 16px rgba(201,166,255,.45); }
+  #sukiBadge.open #sukiState { color: #c9a6ff; }
+  #hPanel .locked svg { filter: grayscale(1) brightness(.5); }
   #nicoBadge { display: flex; align-items: center; gap: 10px; margin: 8px auto 0; padding: 6px 14px 6px 8px; width: max-content; border-radius: 14px;
     background: rgba(10,14,46,.55); border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 12px; text-align: left; }
   #nicoBadge svg { width: 48px; height: 48px; flex: none; }
@@ -217,7 +226,7 @@
   .st i { display: block; height: 5px; margin-top: 2px; border-radius: 3px; background: linear-gradient(90deg, var(--gold) calc(var(--v) * 10%), rgba(255,255,255,.18) 0); }
   /* TEAM SELECTION */
   .title.tsel { font-size: clamp(26px, 5.5vh, 54px); margin-top: 44px; }
-  #menu > #records, #menu > #nicoBadge, #menu > #marcoBadge { display: none; }
+  #menu > #records, #menu > #nicoBadge, #menu > #marcoBadge, #menu > #sukiBadge { display: none; }
   #clubPick { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 14px; max-width: 96vw; }
   .cprow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .cpl { font-weight: 900; letter-spacing: 2px; font-size: 12px; width: 92px; text-align: right; opacity: .8; }
@@ -483,6 +492,14 @@
       <ellipse cx="50" cy="62" rx="6" ry="4" fill="#1a1414"/><rect x="51" y="71" width="6" height="6" rx="2" fill="#e86a7a"/>
       <path d="M30 80 L70 80 L50 96 Z" fill="#d8362f"/></svg>
     <div><b>MARCO NIBBLES #21</b><span id="marcoState"></span></div></div>
+  <div id="sukiBadge" class="hidden"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M26 40 L30 14 L46 30 Z" fill="#8b93a3"/><path d="M74 40 L70 14 L54 30 Z" fill="#8b93a3"/><path d="M30 34 L32 22 L41 31 Z" fill="#f0b6c0"/><path d="M70 34 L68 22 L59 31 Z" fill="#f0b6c0"/>
+      <ellipse cx="50" cy="54" rx="26" ry="24" fill="#8b93a3"/><path d="M44 31 L46 40 M50 30 L50 41 M56 31 L54 40" stroke="#4a5060" stroke-width="3" stroke-linecap="round"/>
+      <path d="M25 52 L33 53 M25 60 L33 59 M75 52 L67 53 M75 60 L67 59" stroke="#4a5060" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="50" cy="64" rx="12" ry="9" fill="#e9eaee"/><ellipse cx="40" cy="50" rx="5" ry="6" fill="#d6f06a"/><ellipse cx="60" cy="50" rx="5" ry="6" fill="#d6f06a"/>
+      <ellipse cx="40" cy="50" rx="1.8" ry="5" fill="#111"/><ellipse cx="60" cy="50" rx="1.8" ry="5" fill="#111"/><path d="M47 60 L53 60 L50 64 Z" fill="#e8798b"/>
+      <path d="M30 80 L70 80 L50 96 Z" fill="#7a46e8"/></svg>
+    <div><b>SUKI STRIPES #13</b><span id="sukiState"></span></div></div>
   <div id="online"><span class="rt">ONLINE 1V1</span>
     <button class="mini" id="btnHost">CREATE ROOM</button>
     <input id="roomCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
@@ -679,6 +696,8 @@ const BLOCK_AIM = { r: 4.5, t: 0.38, max: 9 };   // search radius (m), lunge tim
 const DOG_DEF = { op: true, name: 'MARCO NIBBLES', num: 21, height: 1.12, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
 let TEST_MODE = !!sessionStorage.getItem('hoopTest');
 const DOG_PTS = 35, dogPts = () => +localStorage.getItem('hoopDogPts') || 0;
+// SUKI STRIPES: counts your team's points only in games that start with Marco already unlocked (hoopCatPts)
+const CAT_PTS = 40, catPts = () => +localStorage.getItem('hoopCatPts') || 0;
 const MOUSE_PTS = 30, mousePts = () => {
   const made = localStorage.getItem('hoopMouseMade');
   if (made !== null) { const m = +made || 0, p = Math.max(+localStorage.getItem('hoopMousePts') || 0, m * 2, m >= 30 ? MOUSE_PTS : 0); localStorage.setItem('hoopMousePts', p); localStorage.removeItem('hoopMouseMade'); }
@@ -791,6 +810,7 @@ const TH = {
   'MATCH PREVIEW': 'ตัวอย่างแมตช์', 'COURT': 'สนาม', 'RULES': 'กติกา', 'MATCH TIME': 'เวลาแข่ง', 'GAME START': 'เริ่มเกม', '◀ BACK': '◀ กลับ', 'Indoor · 20,000 fans': 'ในร่ม · ผู้ชม 20,000 คน',
   '4 on 4, most points at the buzzer wins': '4 ต่อ 4 นำเมื่อหมดเวลาชนะ', 'Two halves, halftime break': 'แข่ง 2 ครึ่ง มีพักครึ่ง', '2 points inside, 3 from beyond the arc': 'ในเส้น 2 แต้ม นอกเส้นโค้ง 3 แต้ม', 'One player scores 3 in a row: ON FIRE': 'คนเดียวยิงลง 3 ลูกติด: ON FIRE', 'No fouls, no shot clock': 'ไม่มีฟาวล์ ไม่มีเวลาชู้ต', 'min halves': 'นาทีต่อครึ่ง',
   'UNLOCK': 'ปลดล็อก', 'LOCK TEAM': 'ล็อกทีม', 'YOU': 'คุณ', 'Both teams ready! Press START MATCH': 'ทั้งสองทีมพร้อม! กด เริ่มแมตช์', 'pick a team and 4 players, then LOCK': 'เลือกทีมและผู้เล่น 4 คน แล้วกด ล็อกทีม', 'Lock both teams first': 'ล็อกทั้งสองทีมก่อน',
+  'SUKI STRIPES UNLOCKED!': 'ปลดล็อก SUKI STRIPES แล้ว!', 'Pick her in team selection.': 'เลือกเธอได้ในหน้าเลือกทีม', 'points to unlock SUKI STRIPES': 'แต้มเพื่อปลดล็อก SUKI STRIPES',
   'TEAM SELECTION': 'เลือกทีม', 'YOUR TEAM': 'ทีมของคุณ', 'OPPONENT': 'คู่แข่ง', 'CONFIRM TEAM': 'ยืนยันทีม', 'TEAM CONFIRMED ✓': 'ยืนยันทีมแล้ว ✓', 'START MATCH': 'เริ่มแมตช์',
   'Pick 4 players': 'เลือกผู้เล่น 4 คน', 'Team confirmed! Press START MATCH': 'ยืนยันแล้ว! กด เริ่มแมตช์', 'Press CONFIRM TEAM first': 'กด ยืนยันทีม ก่อน',
   '+7% speed': 'วิ่งเร็วขึ้น 7%', '+8% from three': 'ชู้ต 3 แต้มแม่นขึ้น 8%', 'steals more, reaches farther': 'แย่งบอลเก่ง เอื้อมไกล', 'dunks from 0.8 m farther': 'ดั๊งค์ได้ไกลขึ้น 0.8 ม.', '+15 cm block reach': 'บล็อกสูงขึ้น 15 ซม.', '+6% when guarded': 'โดนประกบยังแม่นขึ้น 6%',
@@ -2463,8 +2483,8 @@ class Game {
   saveClub() { const C = this.club; try { localStorage.setItem('hoopClub', JSON.stringify({ me: C.me, opp: C.opp, picks: C.picks, oppPicks: C.oppPicks })); } catch (e) {} }
   myPool() {
     const C = this.club, kit = CLUBS.find(c => c.id === C.me), list = clubDefs(C.me);
-    const ani = []; if (mousePts() >= MOUSE_PTS) ani.push(MOUSE_DEF); if (dogPts() >= DOG_PTS) ani.push(DOG_DEF); if (TEST_MODE) ani.push(CAT_DEF);
-    for (const a of ani) list.push(Object.assign({}, a, { kit, club: C.me, ab: BASE_AB[a.name] }));
+    const ani = []; if (mousePts() >= MOUSE_PTS) ani.push(MOUSE_DEF); if (dogPts() >= DOG_PTS) ani.push(DOG_DEF); if (TEST_MODE || catPts() >= CAT_PTS) ani.push(CAT_DEF);
+    for (const a of ani) list.push(Object.assign({}, a, { team: 0, kit, club: C.me, ab: BASE_AB[a.name] }));
     return list;
   }
   // one Player per (name, club), kept between matches; body models are cloned for every copy but the first
@@ -2603,7 +2623,7 @@ class Game {
     this.renderRecords(); this.showMenuBadges && 0;
     title.textContent = tr(k === 'board' ? 'LEADERBOARDS' : 'STORE');
     if (k === 'board') body.innerHTML = $('records').innerHTML || tr('No games played yet');
-    else body.innerHTML = ['nicoBadge', 'marcoBadge'].map(id => { const e = $(id).cloneNode(true); e.removeAttribute('id'); e.classList.remove('hidden');
+    else body.innerHTML = ['nicoBadge', 'marcoBadge', 'sukiBadge'].map(id => { const e = $(id).cloneNode(true); e.removeAttribute('id'); e.classList.remove('hidden');
       e.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); return e.outerHTML; }).join('') + `<div style="opacity:.6;font-size:11px">${tr('Score points in any game to unlock. No money needed.')}</div>`;
     P.classList.remove('hidden'); applyLang();
   }
@@ -2619,7 +2639,9 @@ class Game {
     { const mp = mousePts(), open = mp >= MOUSE_PTS, nb = $('nicoBadge'); nb.className = open ? 'open' : 'locked';
       $('nicoState').textContent = open ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${mp}/${MOUSE_PTS} ${tr('points to unlock')}`;
       const dp = dogPts(), dOpen = dp >= DOG_PTS, mb = $('marcoBadge'); mb.className = !open ? 'hidden' : dOpen ? 'open' : 'locked';
-      $('marcoState').textContent = dOpen ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${dp}/${DOG_PTS} ${tr('points to unlock')}`; }
+      $('marcoState').textContent = dOpen ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${dp}/${DOG_PTS} ${tr('points to unlock')}`;
+      const cp = catPts(), cOpen = cp >= CAT_PTS; $('sukiBadge').className = !dOpen ? 'hidden' : cOpen ? 'open' : 'locked';
+      $('sukiState').textContent = cOpen ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${cp}/${CAT_PTS} ${tr('points to unlock')}`; }
     this.state = 'menu'; this.showOverlay('menu'); this.home(true); $('hud').classList.add('hidden'); $('btnPause').classList.add('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden'); this.ann.clear(); this.placeForTipoff();
     if (this.hot) this.hideHot(1e9); this.renderRecords(); applyLang();
@@ -2904,7 +2926,8 @@ class Game {
     this.state = 'over'; this.cine = null; this.slowmo = 0; this.timeScale = 1;
     const w = this.winner = this.score[0] > this.score[1] ? 0 : 1;
     { const before = mousePts(), now = before + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopMousePts', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS;
-      this.dogNew = false; if (before >= MOUSE_PTS) { const d0 = dogPts(), d1 = d0 + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopDogPts', d1); this.dogNew = d0 < DOG_PTS && d1 >= DOG_PTS; } }
+      this.dogNew = false; if (before >= MOUSE_PTS) { const d0 = dogPts(), d1 = d0 + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopDogPts', d1); this.dogNew = d0 < DOG_PTS && d1 >= DOG_PTS;
+        this.catNew = false; if (d0 >= DOG_PTS) { const c0 = catPts(), c1 = c0 + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopCatPts', c1); this.catNew = c0 < CAT_PTS && c1 >= CAT_PTS; } } }
     this.rec = this.recordGame(w); this.hideHot(1e9);
     this.fillGameOver();
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
@@ -2926,7 +2949,9 @@ class Game {
     const mp = mousePts(), mouseLine = this.mouseNew ? `<div class="mvpLine" style="color:#7dffb0">🐭 ${tr('NICO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
       : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('points to unlock NICO NIBBLES')}</div>`
       : this.dogNew ? `<div class="mvpLine" style="color:#ffb14a">🐶 ${tr('MARCO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
-      : dogPts() < DOG_PTS ? `<div style="opacity:.8">🐶 ${dogPts()}/${DOG_PTS} ${tr('points to unlock MARCO NIBBLES')}</div>` : '';
+      : dogPts() < DOG_PTS ? `<div style="opacity:.8">🐶 ${dogPts()}/${DOG_PTS} ${tr('points to unlock MARCO NIBBLES')}</div>`
+      : this.catNew ? `<div class="mvpLine" style="color:#c9a6ff">🐱 ${tr('SUKI STRIPES UNLOCKED!')} ${tr('Pick her in team selection.')}</div>`
+      : catPts() < CAT_PTS ? `<div style="opacity:.8">🐱 ${catPts()}/${CAT_PTS} ${tr('points to unlock SUKI STRIPES')}</div>` : '';
     $('recNew').innerHTML = mouseLine + `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
