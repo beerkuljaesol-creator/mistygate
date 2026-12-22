@@ -41,6 +41,21 @@
     text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 18px rgba(255,255,255,.35); }
   .team.blue .score { right: 14px; } .team.red .score { left: 14px; }
   .score.pop { animation: pop .5s ease-out; }
+  /* compact board: name + 2x2 player plates + score in one slim row per team */
+  #scoreboard { top: 8px; }
+  #scoreboard .team { width: 240px; padding: 5px 10px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; column-gap: 10px; align-items: center; }
+  #scoreboard .team.red { grid-template-columns: auto 1fr; }
+  #scoreboard .tname { font-size: 13px; grid-column: 1 / -1; letter-spacing: 2px; }
+  #scoreboard .score { position: static; transform: none; font-size: 34px; line-height: 1; grid-row: 2; }
+  #scoreboard .team.blue .score { grid-column: 2; } #scoreboard .team.red .score { grid-column: 1; }
+  #scoreboard .players { grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin: 0; }
+  #scoreboard .team.red .players { grid-column: 2; }
+  #scoreboard .score.pop { animation: pop2 .5s ease-out; }
+  @keyframes pop2 { 0% { transform: scale(1.8); color: var(--gold);} 100% { transform: scale(1);} }
+  .pp { font-size: 10px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .pp.me { color: var(--gold); font-weight: 800; }
+  .pp i { display: block; height: 3px; border-radius: 2px; margin-top: 1px; background: rgba(0,0,0,.35); overflow: hidden; }
+  .pp i b { display: block; height: 100%; background: linear-gradient(90deg, #00e0ff, #c040ff); }
   @keyframes pop { 0% { transform: translateY(-50%) scale(1.8); color: var(--gold);} 100% { transform: translateY(-50%) scale(1);} }
   .center { width: 150px; background: #0d0f1f; border-top: 3px solid #555c88; border-bottom: 3px solid #555c88; text-align: center; padding: 6px 0; }
   #clock { font-family: 'Bungee', Impact, sans-serif; font-size: 34px; color: var(--gold); text-shadow: 0 0 12px rgba(255,210,63,.7); }
@@ -66,6 +81,21 @@
   #keysBox { display: none; position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 62px; z-index: 3; padding: 10px 14px; border-radius: 12px; background: rgba(10,14,46,.92); border: 2px solid rgba(255,255,255,.25); max-width: min(560px, 92vw); }
   #keysBox.on { display: block; }
   body.touch #btnKeys { display: none; }
+  #btnSet { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: 16px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6);
+    background: rgba(10,14,46,.8); color: #fff; font-size: 22px; cursor: pointer; z-index: 6; }
+  #btnSet:hover { border-color: var(--gold); color: var(--gold); }
+  #setBox { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 40; width: min(560px, 94vw); max-height: 92vh; overflow: auto;
+    background: linear-gradient(165deg, rgba(20,28,70,.97), rgba(6,8,28,.97)); border: 2px solid rgba(255,190,40,.6); border-radius: 18px 4px 18px 4px; padding: 14px 18px 16px;
+    box-shadow: 0 0 40px rgba(255,120,0,.3), 0 20px 50px rgba(0,0,0,.7); text-align: center; }
+  #setBox.on { display: block; }
+  #setBox .stitle { font-family: 'Bungee', Impact, sans-serif; font-size: 26px; color: var(--gold); text-shadow: 0 3px 0 #000; margin-bottom: 8px; }
+  .stabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .stabs button { flex: 1; padding: 8px 4px; border: none; border-bottom: 3px solid transparent; background: rgba(255,255,255,.06); color: #aab4d8; font-weight: 800; font-size: 14px; font-family: inherit; letter-spacing: 1px; cursor: pointer; }
+  .stabs button.on { color: #fff; border-bottom-color: var(--gold); background: rgba(255,190,40,.14); }
+  .spage { display: none; flex-direction: column; gap: 12px; align-items: center; } .spage.on { display: flex; }
+  #volR { width: min(320px, 70vw); accent-color: #ffbe28; }
+  .snote { font-size: 11px; opacity: .6; } #btnSetClose { margin-top: 14px; }
+  body.touch #btnSet { width: 36px; height: 36px; font-size: 18px; bottom: 8px; }
   .keys.mpkeys { display: none; margin-top: 6px; font-size: 12px; }
   #menu.mp .keys.mpkeys { display: flex; } #optMode { display: none; } #menu.p2 #optMode { display: flex; }
   .keys .mph { font-family: 'Bungee', Impact, sans-serif; color: var(--gold); width: 100%; text-align: center; }
@@ -346,18 +376,33 @@
       <button data-v="vs" class="on">VERSUS</button><button data-v="coop">CO-OP</button></div></div>
     <div class="opt"><div class="lbl">P1 TEAM</div><div class="seg" data-opt="team">
       <button data-v="0" class="on">SKYLINE SURGE</button><button data-v="1">MAGMA KINGS</button></div></div>
-    <div class="opt"><div class="lbl">DIFFICULTY</div><div class="seg" data-opt="difficulty">
-      <button data-v="easy">EASY</button><button data-v="normal" class="on">NORMAL</button><button data-v="hard">HARD</button></div></div>
-    <div class="opt"><div class="lbl">GAME LENGTH</div><div class="seg" data-opt="minutes">
-      <button data-v="2">2 MIN</button><button data-v="3" class="on">3 MIN</button><button data-v="5">5 MIN</button></div></div>
-    <div class="opt"><div class="lbl">REPLAYS</div><div class="seg" data-opt="replays">
-      <button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
-    <div class="opt"><div class="lbl">ANNOUNCER VOICE</div><div class="seg" data-opt="voice">
-      <button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
   </div>
   <div id="ctrlInfo"></div>
   <button class="btn" id="btnStart">START GAME</button>
   <div id="credits">Crowd sound: <a href="https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav" target="_blank" rel="noopener">"Arrowhead Stadium crowd noise"</a> by Kj1595, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, cut and compressed · applause: <a href="https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg" target="_blank" rel="noopener">"slow starting applause"</a> by stephan, public domain</div>
+  <button id="btnSet" title="Settings">⚙</button>
+  <div id="setBox"><div class="stitle">SETTINGS</div>
+    <div class="stabs"><button data-tab="snd" class="on">SOUND</button><button data-tab="pic">PICTURE</button><button data-tab="gp">GAMEPLAY</button></div>
+    <div class="spage on" data-page="snd">
+      <div class="opt"><div class="lbl">VOLUME</div><input type="range" id="volR" min="0" max="100" value="90"></div>
+      <div class="opt"><div class="lbl">ANNOUNCER VOICE</div><div class="seg" data-opt="voice">
+      <button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
+    </div>
+    <div class="spage" data-page="pic">
+      <div class="opt"><div class="lbl">QUALITY</div><div class="seg" data-opt="gfx">
+        <button data-v="low">LOW</button><button data-v="med">MEDIUM</button><button data-v="high" class="on">HIGH</button></div></div>
+      <div class="snote">LOW = smoother on older phones</div>
+    </div>
+    <div class="spage" data-page="gp">
+      <div class="opt"><div class="lbl">DIFFICULTY</div><div class="seg" data-opt="difficulty">
+      <button data-v="easy">EASY</button><button data-v="normal" class="on">NORMAL</button><button data-v="hard">HARD</button></div></div>
+      <div class="opt"><div class="lbl">GAME LENGTH</div><div class="seg" data-opt="minutes">
+      <button data-v="2">2 MIN</button><button data-v="3" class="on">3 MIN</button><button data-v="5">5 MIN</button></div></div>
+      <div class="opt"><div class="lbl">REPLAYS</div><div class="seg" data-opt="replays">
+      <button data-v="1" class="on">ON</button><button data-v="0">OFF</button></div></div>
+    </div>
+    <button class="mini" id="btnSetClose">DONE</button>
+  </div>
   <button id="btnKeys" title="Controls">i</button>
   <div id="keysBox">
   <div class="keys">
@@ -590,6 +635,8 @@ const TH = {
   '2 MIN': '2 นาที', '3 MIN': '3 นาที', '5 MIN': '5 นาที', 'REPLAYS': 'รีเพลย์', 'ON': 'เปิด', 'OFF': 'ปิด', 'ANNOUNCER VOICE': 'เสียงผู้บรรยาย',
   'START GAME': 'เริ่มเกม', 'PAUSED': 'หยุดชั่วคราว', 'RESUME': 'เล่นต่อ', 'RESTART': 'เริ่มใหม่', 'MAIN MENU': 'เมนูหลัก', 'PLAY AGAIN': 'เล่นอีกครั้ง',
   'Move': 'เดิน', 'Turbo sprint': 'วิ่งเร็ว', 'Turbo': 'วิ่งเร็ว', 'Jump / block': 'กระโดด / บล็อก', 'Shoot / dunk near rim': 'ชู้ต / ดั๊งค์ใกล้ห่วง',
+  'SETTINGS': 'ตั้งค่า', 'SOUND': 'เสียง', 'PICTURE': 'ภาพ', 'GAMEPLAY': 'การเล่น', 'VOLUME': 'ระดับเสียง', 'QUALITY': 'คุณภาพภาพ', 'MEDIUM': 'กลาง', 'LOW': 'ต่ำ', 'HIGH': 'สูง', 'DONE': 'เสร็จ',
+  'LOW = smoother on older phones': 'ต่ำ = ลื่นขึ้นบนมือถือรุ่นเก่า',
   'Pass / call for ball': 'ส่ง / ขอบอล', 'Pass / call for ball · steal on defence': 'ส่ง / ขอบอล · ตอนตั้งรับ = แย่งบอล', 'Alley-oop to a teammate under the rim': 'อัลเลย์-อูป ให้เพื่อนใต้แป้น', 'Alley-oop': 'อัลเลย์-อูป', 'ALLEY-OOP!': 'อัลเลย์-อูป!', 'ALLEY...': 'อัลเลย์...', 'NO ONE UNDER THE RIM!': 'ไม่มีเพื่อนรอใต้แป้น!', 'Steal': 'แย่งบอล', 'Dunk near rim': 'ดั๊งค์ใกล้ห่วง', 'Switch player': 'สลับผู้เล่น', 'Mute': 'ปิดเสียง',
   'Shoot / dunk': 'ชู้ต / ดั๊งค์', 'Pass / inbound / call': 'ส่ง / ส่งเข้า / ขอบอล', 'TURBO': 'เทอร์โบ', 'SHOT POWER': 'แรงชู้ต',
   '● INSTANT REPLAY': '● รีเพลย์', 'press SPACE / ENTER to skip': 'กด SPACE / ENTER เพื่อข้าม', 'GAME': 'เกม', 'OT': 'ต่อเวลา',
@@ -638,7 +685,7 @@ class AudioFX {
     const ctx = this.ctx = new AC(), sr = ctx.sampleRate;
     // master bus -> compressor -> speakers, with an arena reverb send
     this.comp = ctx.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4; this.comp.connect(ctx.destination);
-    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.9; this.master.connect(this.comp);
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.9 * (this.vol ?? 1); this.master.connect(this.comp);
     this.dry = ctx.createGain(); this.dry.connect(this.master);
     const len = Math.floor(sr * 2.4), ir = ctx.createBuffer(2, len, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * (i < sr * 0.012 ? 0.3 : 1); } }
@@ -664,7 +711,7 @@ class AudioFX {
   throttle(k, ms) { const n = performance.now(); if (this.last[k] && n - this.last[k] < ms) return true; this.last[k] = n; return false; }
   setMuted(m) {
     this.muted = m;
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.03);
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9 * (this.vol ?? 1), this.ctx.currentTime, 0.03);
     if (m && 'speechSynthesis' in window) speechSynthesis.cancel();
   }
   out(node, reverb = 0.3) { node.connect(this.dry); if (reverb > 0) { const s = this.ctx.createGain(); s.gain.value = reverb; node.connect(s).connect(this.send); } }
@@ -1897,7 +1944,7 @@ class Game {
     this.composer.addPass(new RenderPass(sc, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.45, 0.97);
     this.bloom.enabled = false; this.composer.addPass(this.bloom); // glow off: it was distracting on the court this.composer.addPass(new OutputPass());
-    addEventListener('resize', () => this.onResize());
+    addEventListener('resize', () => this.onResize()); this.loadSet();
   }
   onResize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
@@ -1906,12 +1953,16 @@ class Game {
   }
   bindUI() {
     document.querySelectorAll('.matchup .card').forEach(c => c.addEventListener('click', () => { const b = document.querySelector(`.seg[data-opt="team"] button[data-v="${c.dataset.t}"]`); if (b) b.click(); }));
+    $('btnSet').onclick = () => $('setBox').classList.add('on'); $('btnSetClose').onclick = () => { $('setBox').classList.remove('on'); this.saveSet(); };
+    document.querySelectorAll('.stabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.stabs button').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.spage').forEach(pg => pg.classList.toggle('on', pg.dataset.page === b.dataset.tab)); });
+    $('volR').oninput = e => { this.audio.vol = e.target.value / 100; this.audio.setMuted(this.audio.muted); };
     document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       const k = seg.dataset.opt, v = b.dataset.v;
       this.settings[k] = (k === 'minutes' || k === 'team' || k === 'players') ? +v : (k === 'replays' || k === 'voice') ? v === '1' : v;
-      this.audio.voice = this.settings.voice; this.refreshCtrlInfo(); if (k === 'team' && this.state === 'menu') this.renderRoster();
+      this.audio.voice = this.settings.voice; this.refreshCtrlInfo(); if (k === 'gfx') this.applyGfx(); this.saveSet(); if (k === 'team' && this.state === 'menu') this.renderRoster();
     }));
     this.turboHTML = $('turboWrap').innerHTML;
     addEventListener('gamepadconnected', e => { this.refreshCtrlInfo(); this.onPadConnected(e.gamepad.index); });
@@ -2225,6 +2276,21 @@ class Game {
     if (this.vsT > 0) return;
     $('vsIntro').classList.add('hidden'); this.state = 'countdown'; this.cdT = 3; this.ann.big('3', '#00e0ff'); this.audio.cheer(0.4);
   }
+  // SETTINGS (localStorage hoopSet): gameplay choices, volume, picture quality
+  saveSet() { const S = this.settings; try { localStorage.setItem('hoopSet', JSON.stringify({ difficulty: S.difficulty, minutes: S.minutes, replays: S.replays, voice: S.voice, gfx: S.gfx, vol: this.audio.vol })); } catch (e) {} }
+  loadSet() {
+    let o = {}; try { o = JSON.parse(localStorage.getItem('hoopSet') || '{}') || {}; } catch (e) {}
+    const S = this.settings;
+    if (DIFFICULTY[o.difficulty]) S.difficulty = o.difficulty; if ([2, 3, 5].includes(o.minutes)) S.minutes = o.minutes;
+    if (typeof o.replays === 'boolean') S.replays = o.replays; if (typeof o.voice === 'boolean') S.voice = o.voice;
+    S.gfx = ['low', 'med', 'high'].includes(o.gfx) ? o.gfx : MOBILE ? 'med' : 'high';
+    this.audio.vol = typeof o.vol === 'number' ? Math.max(0, Math.min(1, o.vol)) : 0.9; this.audio.voice = S.voice; $('volR').value = Math.round(this.audio.vol * 100);
+    document.querySelectorAll('.seg').forEach(seg => { const k = seg.dataset.opt, v = S[k]; seg.querySelectorAll('button').forEach(b =>
+      b.classList.toggle('on', String(typeof v === 'boolean' ? (v ? 1 : 0) : v) === b.dataset.v)); });
+    this.applyGfx();
+  }
+  applyGfx() { const pr = { low: 0.75, med: 1, high: MOBILE ? 1.25 : 1.5 }[this.settings.gfx] || 1;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, pr)); this.onResize(); }
   showMenu() {
     const N = this.net;
     if (N) {
@@ -2351,6 +2417,9 @@ class Game {
   get humans() { return this.players.filter(p => p.isHuman); }
   teamHasHuman(t) { return this.teamPlayers(t).some(p => p.isHuman); }
   buildPlayerHUD() {
+    for (const t of [0, 1]) $(t ? 'plRed' : 'plBlue').innerHTML = this.teamPlayers(t).map(p => { const i = this.players.indexOf(p);
+      return `<div class="pp" id="pw${i}"><span id="pp${i}"></span><i><b id="pb${i}"></b></i></div>`; }).join('');
+    for (const k in this.hudCache) if (/^p[pb]\d/.test(k)) delete this.hudCache[k];
     this.multi = this.controllers.filter(Boolean).length > 1;
     $('heroCard').classList.toggle('hidden', this.multi);
     if (!this.multi) { $('turboWrap').innerHTML = this.turboHTML; return; }
@@ -3390,8 +3459,10 @@ class Game {
     this.setText('scoreBlue', String(this.score[0])); this.setText('scoreRed', String(this.score[1]));
     this.setText('clock', this.fmtClock()); $('clock').classList.toggle('low', this.clock < 10);
     this.setText('period', tr(this.period));
-    const pl = t => this.teamPlayers(t).map(p => `${p.blue ? '<span class="fire blue">🔥</span> ' : p.onFire ? '<span class="fire">🔥</span> ' : ''}#${p.num} ${p.name} · ${p.points}`).join('<br>');
-    this.setText('plBlue', pl(0)); this.setText('plRed', pl(1));
+    this.players.forEach((p, i) => { if (!$('pp' + i)) return;
+      this.setText('pp' + i, `${p.blue ? '<span class="fire blue">🔥</span>' : p.onFire ? '<span class="fire">🔥</span>' : ''}#${p.num} ${p.name.split(' ')[0]} · ${p.points}`);
+      const w = Math.round(p.turbo * 20) * 5; if (this.hudCache['pb' + i] !== w) { this.hudCache['pb' + i] = w; $('pb' + i).style.width = w + '%'; }
+      $('pw' + i).classList.toggle('me', !!p.isHuman); });
     const h = this.ball.holder;
     this.setText('possession', h ? `<span class="dot" style="background:${TEAMS[h.team].css}"></span>${tr('BALL:')} #${h.num} ${h.name}${h.isHuman ? (this.multi ? ` (${h.ctrl.id})` : ' ' + tr('(YOU)')) : ''}` : tr(this.ball.shot ? 'SHOT IN THE AIR!' : 'LOOSE BALL!'));
     const me = this.humans.find(p => p.state === 'shoot' && !p.released) || this.human;
