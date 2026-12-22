@@ -432,6 +432,7 @@ const MOUSE_DEF = { op: true, name: 'NICO NIBBLES', num: 8, height: 1.12, width:
 // OP: Nico and Marco are deliberately overpowered (user's request): faster, slower turbo drain, better shooting, AI steals more.
 const OP = { speed: 1.2, turbo: 0.6, shot: 0.22, steal: 1.6 };
 const DOG_DEF = { op: true, name: 'MARCO NIBBLES', num: 21, height: 1.12, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
+let TEST_MODE = !!sessionStorage.getItem('hoopTest');
 const DOG_PTS = 35, dogPts = () => +localStorage.getItem('hoopDogPts') || 0;
 const MOUSE_PTS = 30, mousePts = () => {
   const made = localStorage.getItem('hoopMouseMade');
@@ -1079,6 +1080,8 @@ function buildArena(scene, renderer) {
   const body = new THREE.InstancedMesh(fanGeo(FM.fan_body), vc(), N);
   const head = new THREE.InstancedMesh(fanGeo(FM.fan_head), vc(), N);
   const arms = new THREE.InstancedMesh(fanGeo(FM.fan_arms), vc(), N);
+  // the instances move every frame (every other one on phones): a bounding sphere computed once could cull the whole crowd (iPhone)
+  for (const m of [body, head, arms]) m.frustumCulled = false;
   const shirtCols = [0x1f6bff, 0xe3262e, 0xffd23f, 0xffffff, 0x222222, 0x3dff8c, 0xff7a00, 0x7d5cff, 0x1f6bff, 0xe3262e];
   const skinCols = [0x8d5a3b, 0xf1c27d, 0x5a3825, 0xc68642, 0xe0ac69, 0xffdbac];
   const cdata = new Float32Array(N * 6); const col = new THREE.Color();
@@ -1844,6 +1847,16 @@ class Game {
     addEventListener('gamepaddisconnected', () => this.refreshCtrlInfo());
     this.refreshCtrlInfo();
     $('btnStart').onclick = () => this.startGame();
+    // F8 TEST MODE (user's request): Nico + Marco join your team without unlocking (saved progress untouched), and one of yours gets blue fire
+    addEventListener('keydown', e => {
+      if (e.code !== 'F8' || e.repeat) return; e.preventDefault();
+      TEST_MODE = !TEST_MODE; sessionStorage.setItem('hoopTest', TEST_MODE ? '1' : '');
+      const live = ['playing', 'dead', 'scored', 'countdown', 'paused', 'halftime'].includes(this.state);
+      if (live && !this.net.live) { this.applyMouse(); this.controllers = this.makeControllers(); }
+      if (TEST_MODE && live) { const p = this.players.find(q => q.isHuman) || this.teamPlayers(this.humanTeam)[0]; if (p && !p.blue) this.setBlue(p); }
+      this.ann.small(TEST_MODE ? 'TEST MODE ON (F8)' : 'TEST MODE OFF', TEST_MODE ? '#00ff00' : '#ffffff');
+      if (this.state === 'menu') this.showMenu();
+    });
     $('btnKeys').onclick = e => { e.stopPropagation(); const on = $('keysBox').classList.toggle('on'); $('btnKeys').classList.toggle('on', on); };
     document.addEventListener('click', e => { if (!e.target.closest('#keysBox,#btnKeys')) { $('keysBox').classList.remove('on'); $('btnKeys').classList.remove('on'); } });
     $('btnResume').onclick = () => this.resume();
@@ -2358,9 +2371,9 @@ class Game {
     this.ann.big('2ND HALF', '#00e0ff');
   }
   applyMouse() {   // put NICO NIBBLES on your team once unlocked (or take him off); slot = your team's 3rd player
-    const want = mousePts() >= MOUSE_PTS && !this.net.live ? this.humanTeam : -1, dog = want >= 0 && dogPts() >= DOG_PTS;
+    const want = (TEST_MODE || mousePts() >= MOUSE_PTS) && !this.net.live ? this.humanTeam : -1, dog = want >= 0 && (TEST_MODE || dogPts() >= DOG_PTS);
     if (this.mouseTeam === want && this.dogOn === dog) return;
-    const swap = (i, np) => { const op = this.players[i]; this.scene.remove(op.root, op.ring); if (op.label) this.scene.remove(op.label); this.players[i] = np; this.scene.add(np.root, np.ring); if (np.label) this.scene.add(np.label); };
+    const swap = (i, np) => { const op = this.players[i]; np.pos.copy(op.pos); np.facing = op.facing; if (this.ball && this.ball.holder === op) { op.hasBall = false; this.ball.holder = null; this.giveBall(np); } this.scene.remove(op.root, op.ring); if (op.label) this.scene.remove(op.label); this.players[i] = np; this.scene.add(np.root, np.ring); if (np.label) this.scene.add(np.label); };
     if (this.dogOrig) { swap(this.dogOrig.i, this.dogOrig.p); this.dogOrig = null; }
     if (this.mouseOrig) { swap(this.mouseOrig.i, this.mouseOrig.p); this.mouseOrig = null; }
     this.mouseTeam = want; this.dogOn = dog; if (want < 0) return;
@@ -3181,7 +3194,7 @@ class Game {
       this.arrow.position.set(h.root.position.x, h.root.position.y + h.headTop + (h.isHuman ? 0.85 : 0.45) + Math.sin(t * 6) * 0.06, h.root.position.z);
       this.arrow.rotation.y = t * 3;
       const tc = TEAMS[h.team].color, mine = this.human && h.team === this.human.team;
-      for (const m of [this.holdRing, this.holdPulse]) { m.visible = true; m.material.color.setHex(tc); m.position.set(h.pos.x, 0.03, h.pos.z); }
+      for (const m of [this.holdRing, this.holdPulse]) { m.visible = true; m.material.color.setHex(0x00ff00); m.position.set(h.pos.x, 0.03, h.pos.z); }
       const pu = (t * 1.6) % 1; this.holdPulse.scale.setScalar(1 + pu * 0.45); this.holdPulse.material.opacity = 0.9 * (1 - pu);
       this.holdRing.material.opacity = 0.8 + 0.2 * Math.sin(t * 8);
       this.arrow.material.opacity = mine ? 0.9 : 1;
