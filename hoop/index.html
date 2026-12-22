@@ -400,6 +400,7 @@ const BLUE = { after: 2, bonus: 1, last: 4 };
 // with an emoji bubble over the head (Game.emoteFx). Threes: goggles / three up; dunks: flex / chest / roar; else any.
 const EMOTES = { flex: '💪', chest: '🔥', roar: '😤', point: '☝️', dance: '🕺', shh: '🤫', goggles: '👌', three: '🎯' }, EMOTE_T = 2.0;
 const PASS = { t0: 0.28, tPerM: 0.052, lob: 8 };   // pass flight time = t0 + metres * tPerM (so it arcs); longer than lob m = overhead lob
+const ANKLE = { dot: -0.35, tau: 0.22, reach: 1.9, chance: 0.4, cd: 4 };   // cut sharper than acos(dot), vs the direction of the last ~tau s
 const SWIPE = { r: 0.32, lunge: 3.2 };   // steal: hand-to-ball contact radius (m, plus the ball's), lunge speed (m/s)
 const SHOVE = { reach: 1.9, push: 5.5, cost: 0.3, cd: 1.4, down: 1.35, ai: 0.14 };
 const DUNK_NAMES = { between: 'BETWEEN THE LEGS!', reverse: 'REVERSE JAM!', cradle: 'ROCK THE CRADLE!', double: 'DOUBLE PUMP!', '540': '540 SPIN!', '720': '720 SPIN!!',
@@ -463,6 +464,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
+  'ANKLE BREAKER!': 'ข้อเท้าหัก!',
   'PERFECT!': 'เป๊ะ!', 'EARLY': 'เร็วไป', 'LATE': 'ช้าไป', 'GOOD': 'ดี',
   'SHOVED!': 'ผลักล้ม!', 'KNOCKED DOWN!': 'ล้มคว่ำ!', 'GET OUTTA HERE!': 'หลบไป๊!', 'BETWEEN THE LEGS!': 'ลอดขา!', 'REVERSE JAM!': 'ดั๊งค์กลับหลัง!', 'ROCK THE CRADLE!': 'อุ้มกล่อมเด็ก!',
   'DOUBLE PUMP!': 'ปั๊มสองจังหวะ!', '540 SPIN!': 'หมุน 540!', '720 SPIN!!': 'หมุน 720!!', 'SOMERSAULT SLAM!!': 'ตีลังกาดั๊งค์!!', 'BACKFLIP JAM!!': 'ตีลังกาหลัง!!', 'SUPERMAN!!': 'ซูเปอร์แมน!!',
@@ -2240,6 +2242,7 @@ class Game {
     let x = rx * mx + fx * -mz, z = rz * mx + fz * -mz; if (c.kind === 'net') { x = c.wx; z = c.wz; } const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; }
     p.input.move.set(x, 0, z); p.input.sprint = c.sprint;
     if (this.state !== 'playing') return;
+    this.checkAnkles(p, x, z, l);
     const b = this.ball;
     if (p.inbounding) { if (c.hit('pass') || c.hit('shoot')) this.passBall(p, this.humanPass(p)); return; }
     if (c.hit('jump') && p.state === 'normal' && p.onGround) { p.jump(1); this.audio.jump(); if (!p.hasBall) p.setState('block'); }
@@ -2309,6 +2312,26 @@ class Game {
   }
 
   /* ---------- shove (turbo + steal): knocks the man in front flat, the ball goes loose ---------- */
+  // ANKLE BREAKER: a hard cut (> ~110°) while sprinting with the ball can drop the defender in front of you
+  checkAnkles(p, x, z, l) {
+    const A = ANKLE, dt = 1 / 60;
+    if (!(p.hasBall && p.input.sprint && p.state === 'normal' && p.onGround) || l < 0.6) { p.cutDir = null; return; }
+    const nx = x / l, nz = z / l;
+    if (!p.cutDir) { p.cutDir = { x: nx, z: nz }; return; }
+    const dot = nx * p.cutDir.x + nz * p.cutDir.z;
+    if (dot < A.dot && (p.ankleCd || 0) < this.time) {
+      p.ankleCd = this.time + A.cd;
+      let q = null, bd = A.reach;
+      for (const o of this.opponents(p)) { if (!o.onGround || o.state === 'down' || o.state === 'dunk') continue; const d = hdist(o.pos.x, o.pos.z, p.pos.x, p.pos.z); if (d < bd) { q = o; bd = d; } }
+      if (q && Math.random() < A.chance) {
+        q.setState('down'); q.vel.set(p.cutDir.x * 2.5, 0, p.cutDir.z * 2.5); q.facing = Math.atan2(-p.cutDir.x, -p.cutDir.z);   // bit on the first step
+        this.ann.small('ANKLE BREAKER!', TEAMS[p.team].css); this.audio.squeak(1); this.audio.cheer(0.7); this.camRig.shake(0.25);
+        this.arena.crowd.excite = Math.max(this.arena.crowd.excite, 0.7); buzz(p, 40); buzz(q, [60, 40, 60]);
+      }
+    }
+    const k = 1 - Math.exp(-dt / A.tau); p.cutDir.x += (nx - p.cutDir.x) * k; p.cutDir.z += (nz - p.cutDir.z) * k;
+    const m = Math.hypot(p.cutDir.x, p.cutDir.z) || 1; p.cutDir.x /= m; p.cutDir.z /= m;
+  }
   tryShove(p) {
     if (p.shoveCd > this.time || p.hasBall || p.state !== 'normal' || !p.onGround || this.state !== 'playing' || p.turbo < SHOVE.cost) return this.trySteal(p);
     p.shoveCd = this.time + SHOVE.cd; p.turbo -= SHOVE.cost; p.setState('shove');
