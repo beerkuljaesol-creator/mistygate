@@ -59,6 +59,11 @@
   #heroCard b { color: var(--gold); }
   #ctrlInfo { margin: 4px 0 12px; font-size: 13px; line-height: 1.6; text-align: center; }
   #ctrlInfo .warn { color: #ff8a8f; }
+  #btnKeys { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 16px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(10,14,46,.6); color: #fff; font: italic 700 20px Georgia, serif; cursor: pointer; z-index: 3; }
+  #btnKeys.on { background: #ffe14a; color: #0a0e2e; border-color: #ffe14a; }
+  #keysBox { display: none; position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 62px; z-index: 3; padding: 10px 14px; border-radius: 12px; background: rgba(10,14,46,.92); border: 2px solid rgba(255,255,255,.25); max-width: min(560px, 92vw); }
+  #keysBox.on { display: block; }
+  body.touch #btnKeys { display: none; }
   .keys.mpkeys { display: none; margin-top: 6px; font-size: 12px; }
   #menu.mp .keys.mpkeys { display: flex; } #optMode { display: none; } #menu.p2 #optMode { display: flex; }
   .keys .mph { font-family: 'Bungee', Impact, sans-serif; color: var(--gold); width: 100%; text-align: center; }
@@ -321,6 +326,8 @@
   </div>
   <div id="ctrlInfo"></div>
   <button class="btn" id="btnStart">START GAME</button>
+  <button id="btnKeys" title="Controls">i</button>
+  <div id="keysBox">
   <div class="keys">
     <div><kbd>WASD</kbd>Move</div><div><kbd>SHIFT</kbd>Turbo sprint</div><div><kbd>SPACE</kbd>Jump / block</div><div><kbd>5</kbd><kbd>J</kbd>Shoot / dunk near rim</div>
     <div><kbd>4</kbd><kbd>K</kbd>Pass / call for ball</div><div><kbd>6</kbd><kbd>L</kbd>Steal</div><div><kbd>I</kbd>Dunk near rim</div><div><kbd>Q</kbd><kbd>7</kbd>Switch player</div>
@@ -329,6 +336,7 @@
     <div class="mph">KEYBOARD 2</div><div><kbd>&larr;&uarr;&darr;&rarr;</kbd>Move</div><div><kbd>R-SHIFT</kbd>Turbo</div><div><kbd>NUM0</kbd><kbd>R-CTRL</kbd>Jump</div>
     <div><kbd>NUM5</kbd><kbd>.</kbd>Shoot</div><div><kbd>NUM4</kbd><kbd>,</kbd>Pass</div><div><kbd>NUM6</kbd><kbd>/</kbd>Steal</div><div><kbd>NUM7</kbd><kbd>'</kbd>Switch</div>
     <div class="mph">GAMEPAD</div><div><kbd>STICK</kbd>Move</div><div><kbd>A</kbd>Shoot</div><div><kbd>X</kbd>Pass</div><div><kbd>B</kbd>Steal</div><div><kbd>Y</kbd>Jump</div><div><kbd>RB</kbd><kbd>RT</kbd>Turbo</div><div><kbd>LB</kbd>Switch</div><div><kbd>START</kbd>Pause</div>
+  </div>
   </div>
 </div>
 
@@ -1809,6 +1817,8 @@ class Game {
     addEventListener('gamepaddisconnected', () => this.refreshCtrlInfo());
     this.refreshCtrlInfo();
     $('btnStart').onclick = () => this.startGame();
+    $('btnKeys').onclick = e => { e.stopPropagation(); const on = $('keysBox').classList.toggle('on'); $('btnKeys').classList.toggle('on', on); };
+    document.addEventListener('click', e => { if (!e.target.closest('#keysBox,#btnKeys')) { $('keysBox').classList.remove('on'); $('btnKeys').classList.remove('on'); } });
     $('btnResume').onclick = () => this.resume();
     $('btnRestart').onclick = () => this.startGame();
     $('btnAgain').onclick = () => this.startGame();
