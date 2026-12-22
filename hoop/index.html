@@ -214,6 +214,26 @@
   .pl.op img { border-color: #7dffb0; box-shadow: 0 0 10px #7dffb0; }
   .st { display: grid; grid-template-columns: 22px 1fr; gap: 1px 3px; font-size: 8px; text-align: left; margin-top: 3px; opacity: .95; }
   .st i { display: block; height: 5px; margin-top: 2px; border-radius: 3px; background: linear-gradient(90deg, var(--gold) calc(var(--v) * 10%), rgba(255,255,255,.18) 0); }
+  /* TEAM SELECTION */
+  .title.tsel { font-size: clamp(26px, 5.5vh, 54px); margin-top: 44px; }
+  #menu > #records, #menu > #nicoBadge, #menu > #marcoBadge { display: none; }
+  #clubPick { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 14px; max-width: 96vw; }
+  .cprow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .cpl { font-weight: 900; letter-spacing: 2px; font-size: 12px; width: 92px; text-align: right; opacity: .8; }
+  .clubs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .club { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 4px 12px 4px 12px; border: 2px solid rgba(255,255,255,.18); cursor: pointer;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 45%, #0a0e2e), #0a0e2e); color: #fff; font-family: inherit; opacity: .6; }
+  .club i { font-style: normal; font-size: 18px; } .club b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: 13px; }
+  .club.on { opacity: 1; border-color: var(--c); box-shadow: 0 0 14px var(--c); } .club.dis { opacity: .2; pointer-events: none; }
+  .cphint { font-size: 12px; font-weight: 800; color: var(--gold); min-height: 16px; }
+  #pickGrid { flex-wrap: wrap; max-width: 760px; }
+  #pickGrid .pl { cursor: pointer; padding: 4px 2px; border-radius: 10px; border: 2px solid transparent; width: 92px; position: relative; }
+  #pickGrid .pl.on { border-color: var(--gold); background: rgba(255,190,40,.12); }
+  #pickGrid .pl.on::after { content: '✓'; position: absolute; top: 2px; right: 6px; background: var(--gold); color: #1a0d00; border-radius: 50%; width: 18px; height: 18px; font-weight: 900; font-size: 12px; line-height: 18px; }
+  .pl .ab { color: var(--gold); font-size: 8px; font-weight: 900; margin-top: 2px; letter-spacing: .5px; } .pl .ab small { display: block; color: #cfd6f5; font-weight: 600; letter-spacing: 0; font-size: 8px; opacity: .8; }
+  #btnConfirm { font-family: 'Bungee', Impact, sans-serif; font-size: 15px; padding: 8px 26px; border-radius: 10px; border: 2px solid #3cf0ff; background: #062a44; color: #fff; cursor: pointer; }
+  #btnConfirm.ok { border-color: #7dffb0; background: #0a4a2a; }
+  #btnStart.off { filter: grayscale(.8) brightness(.7); }
   /* VERSUS INTRO before the tip-off */
   #vsIntro { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 3vw; cursor: pointer;
     background: radial-gradient(ellipse at center, rgba(10,14,46,.55), rgba(0,0,0,.85)); }
@@ -228,7 +248,7 @@
   .vsMid { font-family: 'Bungee', Impact, sans-serif; font-size: 80px; color: var(--gold); text-shadow: 0 0 30px #ff7a00, 0 6px 0 #000; animation: vsPop .5s .45s cubic-bezier(.2,1.8,.4,1) both; }
   @keyframes vsPop { from { transform: scale(3); opacity: 0; } to { transform: none; opacity: 1; } }
   .vsSkip { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; opacity: .6; letter-spacing: 2px; }
-  body.touch .st { display: none; } body.touch .pl { width: 50px; font-size: 8px; } body.touch .pl img { width: 44px; height: 44px; }
+  body.touch .pl { width: 50px; font-size: 8px; } body.touch .pl img { width: 44px; height: 44px; } body.touch #pickGrid .pl { width: 74px; } body.touch .title.tsel { margin-top: 8px; font-size: 22px; } body.touch .club b { font-size: 10px; } body.touch .club { padding: 4px 8px; } body.touch .cpl { width: auto; }
   body.touch .vsTeam { font-size: 20px; } body.touch .vsMid { font-size: 48px; } body.touch .vsRow .pl { width: 60px; font-size: 9px; } body.touch .vsRow .pl img { width: 56px; height: 56px; }
   .card p { font-size: 13px; opacity: .9; line-height: 1.6; }
   .vs { font-family: 'Bungee', Impact, sans-serif; font-size: 40px; color: var(--gold); text-shadow: 0 0 20px #ff7a00; }
@@ -385,12 +405,13 @@
     <div id="hPanel" class="hidden"><div class="hpt"></div><div class="hpb"></div><button class="mini" id="hPanelX">CLOSE</button></div>
   </div>
   <button id="btnBack">◀ MENU</button>
-  <div class="title">HOOP<br> FRENZY 3D</div>
-  <div class="subtitle">4 ON 4 ARCADE BASKETBALL</div>
-  <div class="matchup">
-    <div class="card blue" data-t="0"><h3>SKYLINE SURGE</h3><div class="roster" id="roster0"></div></div>
-    <div class="vs">VS</div>
-    <div class="card red" data-t="1"><h3>MAGMA KINGS</h3><div class="roster" id="roster1"></div></div>
+  <div class="title tsel">TEAM SELECTION</div>
+  <div id="clubPick">
+    <div class="cprow"><span class="cpl">YOUR TEAM</span><div id="clubsMe" class="clubs"></div></div>
+    <div class="cprow"><span class="cpl">OPPONENT</span><div id="clubsOpp" class="clubs"></div></div>
+    <div class="cphint"><span id="pickHint"></span></div>
+    <div id="pickGrid" class="roster"></div>
+    <button id="btnConfirm">CONFIRM TEAM</button>
   </div>
   <div id="records"></div>
   <div id="nicoBadge"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -421,11 +442,11 @@
       <button data-v="1" class="on">1P</button><button data-v="2">2P</button><button data-v="3">3P</button><button data-v="4">4P</button></div></div>
     <div class="opt" id="optMode"><div class="lbl">2 PLAYER MODE</div><div class="seg" data-opt="mode">
       <button data-v="vs" class="on">VERSUS</button><button data-v="coop">CO-OP</button></div></div>
-    <div class="opt"><div class="lbl">P1 TEAM</div><div class="seg" data-opt="team">
+    <div class="opt hidden"><div class="lbl">P1 TEAM</div><div class="seg" data-opt="team">
       <button data-v="0" class="on">SKYLINE SURGE</button><button data-v="1">MAGMA KINGS</button></div></div>
   </div>
   <div id="ctrlInfo"></div>
-  <button class="btn" id="btnStart">START GAME</button>
+  <button class="btn" id="btnStart">START MATCH</button>
   <div id="credits">Crowd sound: <a href="https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav" target="_blank" rel="noopener">"Arrowhead Stadium crowd noise"</a> by Kj1595, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, cut and compressed · applause: <a href="https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg" target="_blank" rel="noopener">"slow starting applause"</a> by stephan, public domain</div>
   <button id="btnSet" title="Settings">⚙</button>
   <div id="setBox"><div class="stitle">SETTINGS</div>
@@ -563,12 +584,42 @@ const CAT_DEF = { op: true, name: 'SUKI STRIPES', num: 13, height: 1.12, width: 
 const CROWD = { bed: 0.32, bedUp: 0.45, swell: 0.75 };   // real crowd levels: bed base, bed rise per cheer level, applause peak
 const ALLEY = { r: 5, front: 0.75, up: 0.45, t0: 0.55, tPerM: 0.045, lead: 0.42, cut: 8 };   // teammate search radius, catch spot (m in front of / above the rim), flight time, jump lead (s), cut speed (m/s)
 const VS_T = 3.6;   // versus intro length (s)
-const STAT_KEYS = ['SPD', 'SHT', '3PT', 'DNK', 'STL', 'BLK'];
+const STAT_KEYS = ['SPD', 'SHT', '3PT', 'DFF', 'BLK'];
+// CLUBS (4 teams). kit = jersey colours; players reuse the 8 body models: 'tint' repaints the white Surge kit in the club colour (kitShader)
+const CLUBS = [
+  { id: 'surge', name: 'SKYLINE SURGE', color: 0x1f6bff, css: '#3d86ff', trim: 0xffffff, emblem: '⚡' },
+  { id: 'magma', name: 'MAGMA KINGS', color: 0xe3262e, css: '#ff4d55', trim: 0xffd23f, emblem: '👑' },
+  { id: 'jade', name: 'JADE VIPERS', color: 0x12a05a, css: '#2fd07a', trim: 0x111111, emblem: '🐍', tint: 0x1fb868 },
+  { id: 'dusk', name: 'DUSK PHANTOMS', color: 0x7d3cff, css: '#a070ff', trim: 0x3cf0ff, emblem: '👻', tint: 0x7a46e8 },
+];
+// special abilities: real effects (speed, shot accuracy, steal, dunk range, block reach)
+const ABIL = { jets: ['JETS', '+7% speed'], sniper: ['SNIPER', '+8% from three'], hands: ['QUICK HANDS', 'steals more, reaches farther'],
+  rim: ['RIM ROCKER', 'dunks from 0.8 m farther'], wall: ['THE WALL', '+15 cm block reach'], ice: ['ICE VEINS', '+6% when guarded'] };
+const CLUB_EXTRA = {   // [name, number, body model, ability]
+  surge: [['JET LANGLEY', 24, 'neon_cruz', 'jets'], ['OLLIE GRANT', 15, 'big_dawson', 'wall']],
+  magma: [['DREW EMBERS', 31, 'blaze_okoro', 'rim'], ['KOJO ASH', 6, 'rico_vance', 'hands']],
+  jade: [['SLY MARETTI', 1, 'zip_morales', 'sniper'], ['COBRA JONES', 32, 'big_dawson', 'rim'], ['FANG OKAFOR', 10, 'neon_cruz', 'hands'],
+    ['VIPER LEE', 4, 'zip_morales', 'jets'], ['MOSS BRENNAN', 45, 'ace_holloway', 'wall'], ['JADE QUINN', 12, 'neon_cruz', 'ice']],
+  dusk: [['SHADE NOVAK', 0, 'ace_holloway', 'ice'], ['GHOST RAMOS', 17, 'zip_morales', 'jets'], ['WISP TANAKA', 2, 'neon_cruz', 'sniper'],
+    ['NOX BELL', 41, 'big_dawson', 'wall'], ['HAUNT DIALLO', 13, 'ace_holloway', 'rim'], ['ECHO VASQUEZ', 5, 'big_dawson', 'hands']],
+};
+const BASE_AB = { 'ZIP MORALES': 'sniper', 'BIG DAWSON': 'wall', 'NEON CRUZ': 'jets', 'ACE HOLLOWAY': 'ice', 'BLAZE OKORO': 'rim', 'TANK RIVERS': 'wall', 'RICO VANCE': 'hands', 'MOOSE KAYODE': 'rim',
+  'NICO NIBBLES': 'jets', 'MARCO NIBBLES': 'rim', 'SUKI STRIPES': 'hands' };
+// the defs of a club (its 6 players); animals unlocked join YOUR club's list
+function clubDefs(id) {
+  const c = CLUBS.find(x => x.id === id), kit = c;
+  const base = id === 'surge' ? ROSTER.filter(d => d.team === 0) : id === 'magma' ? ROSTER.filter(d => d.team === 1) : [];
+  const out = base.map(d => Object.assign({}, d, { kit, club: id, ab: BASE_AB[d.name] }));
+  for (const [name, num, model, ab] of CLUB_EXTRA[id]) { const src = ROSTER.find(d => d.model === model);
+    out.push(Object.assign({}, src, { name, num, model, ab, kit, club: id, tint: c.tint || 0 })); }
+  return out;
+}
 // 1-10 ratings from body size (smaller = quicker hands and feet, bigger = dunks and blocks), a per-name twist so no two match, +2 for the OP animals
 function statsOf(d) {
   let h = 0; for (const c of d.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const j = k => ((h >>> (k * 3)) & 7) / 7 - 0.5, s = d.height - 1, w = d.width - 1, op = d.op ? 2 : 0;
-  const v = [7 - s * 18 - w * 6 + j(0) * 2, 6.5 - w * 6 + j(1) * 3, 6 - s * 12 + j(2) * 3, 5.5 + s * 22 + w * 6 + j(3) * 2, 6.5 - s * 14 + j(4) * 2, 4.5 + s * 24 + w * 8 + j(5) * 2];
+  const v = [7 - s * 18 - w * 6 + j(0) * 2, 6.5 - w * 6 + j(1) * 3, 6 - s * 12 + j(2) * 3, 6.5 - s * 14 + j(4) * 2, 4.5 + s * 24 + w * 8 + j(5) * 2];
+  const ab = { jets: 0, sniper: 2, hands: 3, wall: 4, ice: 1 }[d.ab]; if (ab !== undefined) v[ab] += 1.5;
   return v.map(x => Math.max(1, Math.min(10, Math.round(x + op))));
 }
 const BLOCK_AIM = { r: 4.5, t: 0.38, max: 9 };   // search radius (m), lunge time (s), top speed (m/s)
@@ -684,6 +735,9 @@ const TH = {
   'Move': 'เดิน', 'Turbo sprint': 'วิ่งเร็ว', 'Turbo': 'วิ่งเร็ว', 'Jump / block': 'กระโดด / บล็อก', 'Shoot / dunk near rim': 'ชู้ต / ดั๊งค์ใกล้ห่วง',
   'SETTINGS': 'ตั้งค่า', 'SOUND': 'เสียง', 'PICTURE': 'ภาพ', 'GAMEPLAY': 'การเล่น', 'VOLUME': 'ระดับเสียง', 'QUALITY': 'คุณภาพภาพ', 'MEDIUM': 'กลาง', 'LOW': 'ต่ำ', 'HIGH': 'สูง', 'DONE': 'เสร็จ',
   'LOW = smoother on older phones': 'ต่ำ = ลื่นขึ้นบนมือถือรุ่นเก่า',
+  'TEAM SELECTION': 'เลือกทีม', 'YOUR TEAM': 'ทีมของคุณ', 'OPPONENT': 'คู่แข่ง', 'CONFIRM TEAM': 'ยืนยันทีม', 'TEAM CONFIRMED ✓': 'ยืนยันทีมแล้ว ✓', 'START MATCH': 'เริ่มแมตช์',
+  'Pick 4 players': 'เลือกผู้เล่น 4 คน', 'Team confirmed! Press START MATCH': 'ยืนยันแล้ว! กด เริ่มแมตช์', 'Press CONFIRM TEAM first': 'กด ยืนยันทีม ก่อน',
+  '+7% speed': 'วิ่งเร็วขึ้น 7%', '+8% from three': 'ชู้ต 3 แต้มแม่นขึ้น 8%', 'steals more, reaches farther': 'แย่งบอลเก่ง เอื้อมไกล', 'dunks from 0.8 m farther': 'ดั๊งค์ได้ไกลขึ้น 0.8 ม.', '+15 cm block reach': 'บล็อกสูงขึ้น 15 ซม.', '+6% when guarded': 'โดนประกบยังแม่นขึ้น 6%',
   'PLAY NOW': 'เล่นเลย', 'ONLINE PLAY': 'เล่นออนไลน์', 'LOCAL PLAY': 'เล่นในเครื่อง', 'LEADERBOARDS': 'สถิติ', 'STORE': 'ร้านค้า', 'OPTIONS': 'ตั้งค่า', 'CLOSE': 'ปิด', '◀ MENU': '◀ เมนู',
   '1 vs 1 with a friend by room code': '1 ต่อ 1 กับเพื่อนด้วยรหัสห้อง', '1-4 players on this device': '1-4 คนในเครื่องเดียว', 'Your records on this device': 'สถิติของคุณในเครื่องนี้', 'Unlock characters (free)': 'ปลดล็อกตัวละคร (ฟรี)', 'Sound, picture, gameplay': 'เสียง ภาพ การเล่น',
   'No games played yet': 'ยังไม่มีเกมที่เล่น', 'Score points in any game to unlock. No money needed.': 'ทำแต้มในเกมเพื่อปลดล็อก ไม่ต้องใช้เงิน',
@@ -1469,6 +1523,9 @@ class Player {
     this.def = def; this.idx = idx; this.team = def.team; this.teamIdx = idx % TEAM_SIZE; this.name = def.name; this.num = def.num;
     this.isHuman = false; this.ctrl = null; this.s = def.height; this.w = def.width;
     this.reach = 2.24 * this.s + 0.06;
+    // ratings (1-10) and ability: small real effects in movement, shooting, steals, dunks and blocks
+    { const r = this.rt = statsOf(def), ab = def.ab; this.spdK = (0.95 + r[0] * 0.01) * (ab === 'jets' ? 1.07 : 1);
+      this.blkK = (r[4] - 5) * 0.015 + (ab === 'wall' ? 0.15 : 0); this.stlK = (0.8 + r[3] * 0.04) * (ab === 'hands' ? 1.25 : 1); }
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.vy = 0; this.onGround = true; this.facing = 0;
     this.input = { move: new THREE.Vector3(), sprint: false };
     this.ai = { think: 0, target: new THREE.Vector3(), sprint: false, spot: null, spotT: 0, driveZ: rand(-2, 2), jumpAt: 0, shootCharge: 0.75, stealT: 0 };
@@ -1484,7 +1541,7 @@ class Player {
   setState(s) { this.state = s; this.stateTime = 0; }
   build() {
     if (this.model) { try { this.buildFromModel(); return; } catch (e) { console.warn('Model failed, using procedural player:', e); this.model = null; } }
-    const s = this.s, w = this.w, team = TEAMS[this.team], d = this.def;
+    const s = this.s, w = this.w, team = this.def.kit || TEAMS[this.team], d = this.def;
     const G = this.root = new THREE.Group();
     const home = (d.hair === 'mouse' || d.hair === 'dog' || d.hair === 'cat') && this.team === 0;   // the Surge's models wear white home kits: match them
     const jersey = this.jerseyMat = toon(home ? 0xf2f4f8 : team.color, { emissive: 0x000000 });
@@ -1621,6 +1678,12 @@ class Player {
       if (o.material && /_body(\.\d+)?$/.test(o.material.name)) this.jerseyMat = o.material;
     });
     if (!this.jerseyMat) this.jerseyMat = new THREE.MeshStandardMaterial();
+    if (this.def.tint) { const col = new THREE.Color(this.def.tint), kitM = new Set(); m.traverse(o => { if (o.isMesh && o.material && /_body(\.\d+)?$/.test(o.material.name)) kitM.add(o.material); });
+      for (const M of kitM) {
+      M.onBeforeCompile = sh => { sh.uniforms.uKit = { value: col }; sh.fragmentShader = 'uniform vec3 uKit;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n{ float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));\n' +
+        '  if (mx > 0.45 && mx - mn < 0.1) diffuseColor.rgb = uKit * (0.35 + mx * 0.75); }'); };
+      M.customProgramCacheKey = () => 'kit'; M.needsUpdate = true; } }
     if (!this.jerseyMat.emissive) this.jerseyMat.emissive = new THREE.Color(0);
     // hand markers at the centre of the hand meshes (used to hold the ball)
     for (const side of ['l', 'r']) {
@@ -1638,7 +1701,7 @@ class Player {
     this.buildIndicators();
   }
   buildIndicators() {
-    const team = TEAMS[this.team];
+    const team = this.def.kit || TEAMS[this.team];
     const ringMat = new THREE.MeshBasicMaterial({ color: this.isHuman ? 0xffe14a : team.color, transparent: true, opacity: this.isHuman ? 0.95 : 0.55, depthWrite: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.64, 32), ringMat); ring.rotation.x = -Math.PI / 2;
     this.ring = ring; // added to scene separately so it stays on the floor
@@ -1988,7 +2051,7 @@ class Game {
       tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })); sp.renderOrder = 11; sp.visible = false; sp.scale.setScalar(0.9); this.scene.add(sp);
       this.emoteFx = { c, tex, sp, p: null, t: 0 }; }
     this.ball = new Ball(this.scene);
-    const usedModels = new Set();
+    const usedModels = this.usedModels = new Set(); this.models = models;
     this.players = ROSTER.map((d, i) => {
       let m = models[d.model] || null;
       if (m && usedModels.has(d.model)) { m = m.clone(true); m.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); }); }
@@ -2054,7 +2117,8 @@ class Game {
     addEventListener('gamepadconnected', e => { this.refreshCtrlInfo(); this.onPadConnected(e.gamepad.index); });
     addEventListener('gamepaddisconnected', () => this.refreshCtrlInfo());
     this.refreshCtrlInfo();
-    $('btnStart').onclick = () => this.startGame();
+    $('btnStart').onclick = () => { const N = this.net; if (!(N.role === 'host' && N.open) && this.club && !this.club.ok) { $('pickHint').textContent = tr('Press CONFIRM TEAM first'); $('btnConfirm').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], 400); return; } this.startGame(); };
+    $('clubPick').addEventListener('click', e => this.clubClick(e));
     // F8 TEST MODE (user's request): Nico + Marco join your team without unlocking (saved progress untouched), and one of yours gets blue fire
     addEventListener('keydown', e => {
       if (e.code !== 'F8' || e.repeat) return; e.preventDefault();
@@ -2195,7 +2259,7 @@ class Game {
     else { const k = { nohost: 'NO ROOM WITH THIS CODE', blocked: 'COULD NOT CONNECT (YOUR NETWORK BLOCKS IT)', broker: 'ONLINE SERVICE UNREACHABLE', hostleft: 'THE HOST LEFT', bad: 'TYPE THE 5-LETTER CODE' }[N.status]; m = k ? T(k) : ''; }
     $('netMsg').innerHTML = m;
     $('btnStart').classList.toggle('wait', guest);
-    $('btnStart').textContent = guest ? T('WAITING FOR HOST…') : T('START GAME');
+    $('btnStart').textContent = guest ? T('WAITING FOR HOST…') : T('START MATCH');
     for (const id of ['btnAgain', 'btnRestart']) $(id).classList.toggle('hidden', guest);
   }
   netDropFriend() {
@@ -2320,33 +2384,87 @@ class Game {
   toggleMute() { this.audio.setMuted(!this.audio.muted); $('btnMute').textContent = this.audio.muted ? '🔇' : '🔊'; }
   showOverlay(id) { for (const o of ['menu', 'pauseMenu', 'gameOver']) $(o).classList.toggle('hidden', o !== id); }
   // TEAM SELECT: who plays (unlocked animals swapped in on your side), a portrait each and 6 stats (STAT_KEYS, 1-10)
-  renderRoster() {
-    if (this.net.live) return; this.humanTeam = this.settings.team; this.applyMouse();
-    for (const t of [0, 1]) {
-      const el = $('roster' + t); if (!el) continue;
-      el.innerHTML = this.teamPlayers(t).map(p => this.tileHTML(p, true)).join('');
-      el.closest('.card').classList.toggle('pick', t === this.settings.team);
-    }
+  // club choice + 4 picks, saved in localStorage hoopClub {me, opp, picks}
+  loadClub() {
+    let o = {}; try { o = JSON.parse(localStorage.getItem('hoopClub') || '{}') || {}; } catch (e) {}
+    const ok = id => CLUBS.some(c => c.id === id), me = ok(o.me) ? o.me : 'surge', opp = ok(o.opp) && o.opp !== me ? o.opp : CLUBS.find(c => c.id !== me).id;
+    this.club = { me, opp, picks: Array.isArray(o.picks) ? o.picks.slice(0, 4) : [], ok: false };
+    const pool = this.myPool().map(d => d.name); this.club.picks = this.club.picks.filter(n => pool.includes(n));
+    if (this.club.picks.length !== 4) this.club.picks = pool.slice(0, 4);
   }
-  tileHTML(p, stats) {
-    const st = statsOf(p.def), img = this.portrait(p);
-    return `<div class="pl${p.def.op ? ' op' : ''}"><img src="${img}" alt=""><div class="nm">#${p.num} ${p.name.split(' ')[0]}</div>` +
-      (stats ? `<div class="st">${STAT_KEYS.map((k, i) => `<b>${k}</b><i style="--v:${st[i]}"></i>`).join('')}</div>` : '') + `</div>`;
+  saveClub() { const C = this.club; try { localStorage.setItem('hoopClub', JSON.stringify({ me: C.me, opp: C.opp, picks: C.picks })); } catch (e) {} }
+  myPool() {
+    const C = this.club, kit = CLUBS.find(c => c.id === C.me), list = clubDefs(C.me);
+    const ani = []; if (mousePts() >= MOUSE_PTS) ani.push(MOUSE_DEF); if (dogPts() >= DOG_PTS) ani.push(DOG_DEF); if (TEST_MODE) ani.push(CAT_DEF);
+    for (const a of ani) list.push(Object.assign({}, a, { kit, club: C.me, ab: BASE_AB[a.name] }));
+    return list;
+  }
+  // one Player per (name, club), kept between matches; body models are cloned for every copy but the first
+  poolPlayer(d) {
+    this.pool = this.pool || new Map(); const key = d.name + '|' + d.club; let p = this.pool.get(key); if (p) return p;
+    let m = d.model && this.models[d.model] || null;
+    if (m) { if (this.usedModels.has(d.model)) { m = m.clone(true); m.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); }); } this.usedModels.add(d.model); }
+    p = new Player(Object.assign({}, d), 0, m); this.pool.set(key, p); return p;
+  }
+  // put the chosen clubs on the court: slot 0 = your club (your 4 picks), slot 1 = the opponent's first 4. Online: Surge vs Magma as before
+  applyClubs() {
+    const live = this.net.live, C = this.club, me = live ? 'surge' : C.me, opp = live ? 'magma' : C.opp;
+    for (const [t, id] of [[0, me], [1, opp]]) { const k = CLUBS.find(c => c.id === id); Object.assign(TEAMS[t], { name: k.name, color: k.color, css: k.css, trim: k.trim }); }
+    const mine = live ? clubDefs('surge').slice(0, 4) : C.picks.map(n => this.myPool().find(d => d.name === n)).filter(Boolean);
+    for (const d of clubDefs(me)) if (mine.length < 4 && !mine.some(x => x.name === d.name)) mine.push(d);
+    const defs = [...mine.slice(0, 4), ...clubDefs(opp).slice(0, 4)];
+    this.mouseOrig = this.dogOrig = this.catOrig = null; this.mouseTeam = -1; this.dogOn = this.catOn = false;
+    const next = defs.map((d, i) => { const p = this.poolPlayer(d), t = i < TEAM_SIZE ? 0 : 1; p.idx = i; p.team = t; p.def.team = t; p.teamIdx = i % TEAM_SIZE; return p; });
+    for (const p of this.players) if (!next.includes(p)) { p.setCtrl(null); this.scene.remove(p.root, p.ring); if (p.label) this.scene.remove(p.label); }
+    for (const p of next) if (!this.players.includes(p)) { this.scene.add(p.root, p.ring); if (p.label) this.scene.add(p.label); }
+    this.players = next;
+    $('nameBlue').textContent = TEAMS[0].name; $('nameRed').textContent = TEAMS[1].name;
+    const sb = document.querySelectorAll('#scoreboard .team');
+    sb[0].style.background = `linear-gradient(90deg, #0a0e2e, ${TEAMS[0].css})`; sb[0].style.borderColor = TEAMS[0].css;
+    sb[1].style.background = `linear-gradient(270deg, #0a0e2e, ${TEAMS[1].css})`; sb[1].style.borderColor = TEAMS[1].css;
+  }
+  renderRoster() {
+    if (this.net.live) return; if (!this.club) this.loadClub(); const C = this.club;
+    const tile = (c, r) => `<button class="club${C[r] === c.id ? ' on' : ''}${r === 'opp' && C.me === c.id ? ' dis' : ''}" data-c="${c.id}" data-r="${r}" style="--c:${c.css}"><i>${c.emblem}</i><b>${c.name}</b></button>`;
+    $('clubsMe').innerHTML = CLUBS.map(c => tile(c, 'me')).join(''); $('clubsOpp').innerHTML = CLUBS.map(c => tile(c, 'opp')).join('');
+    $('pickGrid').innerHTML = this.myPool().map(d => this.tileHTML(this.poolPlayer(d), true, C.picks.includes(d.name))).join('');
+    $('pickHint').textContent = C.ok ? tr('Team confirmed! Press START MATCH') : `${tr('Pick 4 players')}: ${C.picks.length}/4`;
+    $('btnConfirm').classList.toggle('ok', C.ok); $('btnConfirm').textContent = tr(C.ok ? 'TEAM CONFIRMED ✓' : 'CONFIRM TEAM');
+    $('btnStart').classList.toggle('off', !C.ok);
+  }
+  clubClick(e) {
+    const C = this.club; if (!C) return; const c = e.target.closest('.club'), pl = e.target.closest('.pl[data-n]');
+    if (c) { const id = c.dataset.c;
+      if (c.dataset.r === 'me' && id !== C.me) { C.me = id; if (C.opp === id) C.opp = CLUBS.find(x => x.id !== id).id; C.picks = this.myPool().slice(0, 4).map(d => d.name); }
+      else if (c.dataset.r === 'opp' && id !== C.me) C.opp = id;
+      C.ok = false; }
+    else if (pl) { const n = pl.dataset.n, i = C.picks.indexOf(n);
+      if (i >= 0) C.picks.splice(i, 1); else if (C.picks.length < 4) C.picks.push(n); else { C.picks.shift(); C.picks.push(n); }
+      C.ok = false; }
+    else if (e.target.id === 'btnConfirm') { if (C.picks.length === 4) { C.ok = true; this.audio.init && this.audio.init(); } }
+    else return;
+    this.saveClub(); this.renderRoster();
+  }
+  tileHTML(p, stats, on) {
+    const st = statsOf(p.def), img = this.portrait(p), A = ABIL[p.def.ab];
+    return `<div class="pl${p.def.op ? ' op' : ''}${on ? ' on' : ''}"${stats ? ` data-n="${p.name}"` : ''}><img src="${img}" alt=""><div class="nm">#${p.num} ${p.name.split(' ')[0]}</div>` +
+      (stats ? `<div class="st">${STAT_KEYS.map((k, i) => `<b>${k}</b><i style="--v:${st[i]}"></i>`).join('')}</div>` + (A ? `<div class="ab">★ ${A[0]}<small>${tr(A[1])}</small></div>` : '') : '') + `</div>`;
   }
   // a head-and-shoulders shot of a player: render the scene with only him (and the lights) on the main canvas, crop the centre square
   portrait(p) {
-    const key = p.name + '|' + p.team; this.portraits = this.portraits || {}; if (this.portraits[key]) return this.portraits[key];
+    const key = p.name + '|' + (p.def.kit ? p.def.kit.css : p.team); this.portraits = this.portraits || {}; if (this.portraits[key]) return this.portraits[key];
     const r = this.renderer, cv = r.domElement, sc = this.scene;
     const cam = this.portCam || (this.portCam = new THREE.PerspectiveCamera(24, 1, 0.1, 30)); cam.aspect = cv.width / cv.height; cam.updateProjectionMatrix();
+    const off = !p.root.parent; if (off) { sc.add(p.root); p.reset(); p.pos.set(0, 0, 0); p.facing = 0; for (let k = 0; k < 4; k++) p.animate(0.05, this); }
     p.syncMesh && p.syncMesh(); p.root.updateMatrixWorld(true);
     const f = p.root.rotation.y + 0.4, hy = p.root.position.y + p.headTop - 0.22 * p.s, d = 1.75 * p.s;
     cam.position.set(p.root.position.x + Math.sin(f) * d, hy + 0.08, p.root.position.z + Math.cos(f) * d); cam.lookAt(p.root.position.x, hy - 0.05, p.root.position.z);
     const hid = []; for (const o of sc.children) if (o !== p.root && !o.isLight && o.visible) { o.visible = false; hid.push(o); }
-    const bg = sc.background, fog = sc.fog; sc.background = new THREE.Color(p.team ? 0x3a0c0c : 0x0b1d4a); sc.fog = null;
+    const bg = sc.background, fog = sc.fog; sc.background = new THREE.Color(p.def.kit ? p.def.kit.color : p.team ? 0xe3262e : 0x1f6bff).multiplyScalar(0.22); sc.fog = null;
     r.render(sc, cam);
     const out = document.createElement('canvas'); out.width = out.height = 128; const sz = Math.min(cv.width, cv.height) * 0.62;
     out.getContext('2d').drawImage(cv, (cv.width - sz) / 2, (cv.height - sz) / 2, sz, sz, 0, 0, 128, 128);
-    sc.background = bg; sc.fog = fog; for (const o of hid) o.visible = true;
+    sc.background = bg; sc.fog = fog; for (const o of hid) o.visible = true; if (off) sc.remove(p.root);
     return (this.portraits[key] = out.toDataURL('image/jpeg', 0.82));
   }
   showVs() {
@@ -2437,7 +2555,7 @@ class Game {
     } else if (N.role !== 'guest') { N.live = false; if (N.saved) { Object.assign(this.settings, N.saved); N.saved = null; } }
     this.audio.init(); if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume();
     this.diff = DIFFICULTY[this.settings.difficulty];
-    this.humanTeam = this.settings.team; this.applyMouse(); this.controllers = this.makeControllers(); this.buildPlayerHUD();
+    if (!this.club) this.loadClub(); if (!N.live) this.settings.team = 0; this.humanTeam = this.settings.team; this.applyClubs(); this.applyMouse(); this.controllers = this.makeControllers(); this.buildPlayerHUD();
     this.score = [0, 0]; this.madeN = [0, 0]; this.clock = this.settings.minutes * 30; this.period = '1ST';   // two halves (HALFTIME between) this.time = 0; this.timeScale = 1; this.slowmo = 0;
     this.buzzerWait = false; this.cine = null; this.replayPending = false; this.passReq = [0, 0]; this.passReqBy = [null, null]; this.replay.clear(); this.lastReplay = -99;
     this.placeForTipoff();
@@ -2675,7 +2793,7 @@ class Game {
     this.ann.big('2ND HALF', '#00e0ff');
   }
   applyMouse() {   // put NICO NIBBLES on your team once unlocked (or take him off); slot = your team's 3rd player
-    const want = (TEST_MODE || mousePts() >= MOUSE_PTS) && !this.net.live ? this.humanTeam : -1, dog = want >= 0 && (TEST_MODE || dogPts() >= DOG_PTS);
+    const want = TEST_MODE && !this.net.live ? this.humanTeam : -1, dog = want >= 0;   // unlocked animals are picked in team selection; F8 test mode still swaps all three in
     const cat = want >= 0 && TEST_MODE;
     if (this.mouseTeam === want && this.dogOn === dog && this.catOn === cat) return;
     const swap = (i, np) => { const op = this.players[i]; np.pos.copy(op.pos); np.facing = op.facing; if (op.ctrl) { const c = op.ctrl; op.setCtrl(null); np.setCtrl(c); } if (this.ball && this.ball.holder === op) { op.hasBall = false; this.ball.holder = null; this.giveBall(np); } this.scene.remove(op.root, op.ring); if (op.label) this.scene.remove(op.label); this.players[i] = np; this.scene.add(np.root, np.ring); if (np.label) this.scene.add(np.label); };
@@ -2758,7 +2876,7 @@ class Game {
     if (p.state === 'dunk') { this.updateDunk(p, dt); return; }
     if (p.state === 'shoot' && !p.released) p.charge = Math.min(1.2, p.charge + dt / 0.7);
     const st = p.isHuman ? DIFFICULTY.normal : this.aiStats(p);
-    let speed = 7.0 * (p.isHuman ? 1 : st.speed) * (p.def.op ? OP.speed : 1);
+    let speed = 7.0 * (p.isHuman ? 1 : st.speed) * (p.def.op ? OP.speed : 1) * (p.spdK || 1);
     const moving = p.input.move.lengthSq() > 0.01;
     const sprint = p.input.sprint && p.turbo > 0.02 && moving;
     if (sprint) { speed *= 1.45; p.turbo = Math.max(0, p.turbo - dt * 0.17 * (p.def.op ? OP.turbo : 1)); } else p.turbo = Math.min(1, p.turbo + dt * 0.2);
@@ -2986,7 +3104,7 @@ class Game {
     }
     const h = b.holder; if (!h || h.team === p.team) return;
     p.faceTarget = h;
-    const d = hdist(p.pos.x, p.pos.z, h.pos.x, h.pos.z); if (d > 2.2) return;
+    const d = hdist(p.pos.x, p.pos.z, h.pos.x, h.pos.z); if (d > 2.2 + (p.def.ab === 'hands' ? 0.4 : 0)) return;
     p.swipe = { h, done: false };   // decided by contact: resolveSwipe tests the reaching hand against the ball
   }
   // STEAL HITBOX: while the arm is out (stateTime .05-.28) the stealer lunges a little toward the ball; the steal
@@ -3003,7 +3121,7 @@ class Game {
     if (_v1.distanceTo(b.pos) > SWIPE.r + BALL_R) return;
     S.done = true;
     if (h.protect > 0 || h.state === 'dunk') { this.audio.block(); return; }
-    let chance = p.isHuman ? 1 : Math.min(0.9, (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28) * 1.6 * (p.def.op ? OP.steal : 1));
+    let chance = p.isHuman ? 1 : Math.min(0.9, (!this.teamHasHuman(p.team) ? this.diff.steal : 0.28) * 1.6 * (p.def.op ? OP.steal : 1) * (p.stlK || 1));
     if (h.state === 'shoot') chance *= 0.5;
     if (Math.random() < chance) {
       this.audio.steal(); p.steals++;
@@ -3044,6 +3162,7 @@ class Game {
     if (p.onFire) acc += 0.35;
     if (!this.teamHasHuman(p.team)) acc += this.diff.shoot; if (p.isHuman) acc += 0.04;
     if (p.def.op) acc += OP.shot;
+    if (p.rt) { acc += (p.rt[1] - 5) * 0.01; if (three) acc += (p.rt[2] - 5) * 0.012 + (p.def.ab === 'sniper' ? 0.08 : 0); if (p.def.ab === 'ice' && nd < 1.8) acc += 0.06; }
     acc = clamp(acc, 0.03, 0.97);
     const make = Math.random() < acc;
     let tx = hx, tz = 0;
@@ -3062,7 +3181,7 @@ class Game {
   /* ---------- dunking ---------- */
   canDunk(p) {
     const d = this.hoopDist(p), side = attackSide(p.team);
-    const range = p.onFire ? 7.5 : (p.input.sprint && p.turbo > 0.05 ? 5.8 : 4.4);
+    const range = (p.onFire ? 7.5 : (p.input.sprint && p.turbo > 0.05 ? 5.8 : 4.4)) + (p.def.ab === 'rim' ? 0.8 : 0);
     return d < range && d > 0.3 && side * p.pos.x < HOOP_X + 0.3;
   }
   startDunk(p) {
@@ -3102,7 +3221,7 @@ class Game {
       if (u > 0.25 && u < 0.95 && b.holder === p) {
         for (const q of this.opponents(p)) {
           if (q.onGround) continue;
-          const lo = q.pos.y + 1.5 * q.s, hi = q.pos.y + q.reach + 0.1;
+          const lo = q.pos.y + 1.5 * q.s, hi = q.pos.y + q.reach + 0.1 + (q.blkK || 0);
           if (hdist(b.pos.x, b.pos.z, q.pos.x, q.pos.z) < 0.6 && b.pos.y > lo && b.pos.y < hi) { this.blockShot(q, p); p.setState('normal'); p.vy = -1; this.cine = null; return; }
         }
       }
@@ -3149,7 +3268,7 @@ class Game {
       if (b.shot && b.shot.live && !b.shot.dunk && b.shot.t < 0.5 && this.state === 'playing') {
         for (const q of this.players) {
           if (q.team === b.shot.team || q.onGround) continue;
-          const lo = q.pos.y + 1.45 * q.s, hi = q.pos.y + q.reach + 0.12;
+          const lo = q.pos.y + 1.45 * q.s, hi = q.pos.y + q.reach + 0.12 + (q.blkK || 0);
           if (hdist(b.pos.x, b.pos.z, q.pos.x, q.pos.z) < 0.55 && b.pos.y > lo && b.pos.y < hi) { this.blockShot(q, b.shot.shooter); break; }
         }
       }
