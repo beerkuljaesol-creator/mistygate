@@ -228,13 +228,35 @@
   .club.on { opacity: 1; border-color: var(--c); box-shadow: 0 0 14px var(--c); } .club.dis { opacity: .2; pointer-events: none; }
   .cphint { font-size: 12px; font-weight: 800; color: var(--gold); min-height: 16px; }
   #pickGrid { flex-wrap: wrap; max-width: 760px; }
-  #pickGrid .pl { cursor: pointer; padding: 4px 2px; border-radius: 10px; border: 2px solid transparent; width: 92px; position: relative; }
+  #pickGrid .pl { cursor: pointer; padding: 4px 2px; border-radius: 10px; border: 2px solid rgba(255,255,255,.22); background: rgba(10,14,46,.55); width: 92px; position: relative; }
   #pickGrid .pl.on { border-color: var(--gold); background: rgba(255,190,40,.12); }
   #pickGrid .pl.on::after { content: '✓'; position: absolute; top: 2px; right: 6px; background: var(--gold); color: #1a0d00; border-radius: 50%; width: 18px; height: 18px; font-weight: 900; font-size: 12px; line-height: 18px; }
   .pl .ab { color: var(--gold); font-size: 8px; font-weight: 900; margin-top: 2px; letter-spacing: .5px; } .pl .ab small { display: block; color: #cfd6f5; font-weight: 600; letter-spacing: 0; font-size: 8px; opacity: .8; }
   #btnConfirm { font-family: 'Bungee', Impact, sans-serif; font-size: 15px; padding: 8px 26px; border-radius: 10px; border: 2px solid #3cf0ff; background: #062a44; color: #fff; cursor: pointer; }
   #btnConfirm.ok { border-color: #7dffb0; background: #0a4a2a; }
   #btnStart.off { filter: grayscale(.8) brightness(.7); }
+  /* MATCH PREVIEW */
+  #preview { position: fixed; inset: 0; z-index: 31; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 12px;
+    background: radial-gradient(ellipse at 50% 30%, #1e286e, #05081a); }
+  #pvBack { font-family: "Bungee", Impact, sans-serif; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 2px solid #3cf0ff; background: #062a44; color: #fff; cursor: pointer; }
+  #preview.hidden { display: none; }
+  .pvBox { width: min(980px, 96vw); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .pvT { font-family: 'Bungee', Impact, sans-serif; font-size: clamp(24px, 5vh, 46px); background: linear-gradient(#ffe14a, #ff7a1a); -webkit-background-clip: text; color: transparent; }
+  .pvTeams { display: flex; align-items: center; gap: 18px; width: 100%; justify-content: center; }
+  .pvTeam { flex: 1; max-width: 360px; padding: 10px 14px; border-radius: 6px 18px 6px 18px; border: 2px solid var(--c); box-shadow: 0 0 18px color-mix(in srgb, var(--c) 50%, transparent);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 40%, #0a0e2e), #0a0e2e); }
+  .pvTeam h4 { margin: 0 0 4px; font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: 18px; } .pvTeam h4 i { font-style: normal; margin-right: 6px; }
+  .pvTeam p { margin: 0; font-size: 11px; font-weight: 700; opacity: .85; line-height: 1.5; }
+  .pvVs { font-family: 'Bungee', Impact, sans-serif; font-size: 30px; color: #ffe14a; }
+  .pvGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+  .pvCard { background: rgba(10,14,46,.8); border: 1px solid rgba(60,240,255,.35); border-radius: 12px; padding: 10px 12px; }
+  .pvH { font-weight: 900; letter-spacing: 2px; font-size: 11px; color: #3cf0ff; margin-bottom: 6px; }
+  .pvCourt { display: flex; flex-direction: column; align-items: center; gap: 3px; } .pvCourt svg { width: 100%; max-width: 190px; }
+  .pvCourt b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: 13px; } .pvCourt small, .pvSmall { font-size: 10px; opacity: .75; }
+  .pvRules { margin: 0; padding-left: 16px; font-size: 12px; font-weight: 600; line-height: 1.6; }
+  .pvSeg { display: inline-flex; } .pvBtns { display: flex; gap: 12px; align-items: center; }
+  body.touch .pvGrid, .pvGridSmall { grid-template-columns: repeat(3, 1fr); gap: 6px; } body.touch .pvRules { font-size: 9px; } body.touch .pvTeam p { display: none; }
+  @media (max-height: 520px) { .pvBox { gap: 6px; } .pvCard { padding: 6px 8px; } .pvRules { font-size: 10px; line-height: 1.35; } .pvCourt svg { max-width: 120px; } }
   /* VERSUS INTRO before the tip-off */
   #vsIntro { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 3vw; cursor: pointer;
     background: radial-gradient(ellipse at center, rgba(10,14,46,.55), rgba(0,0,0,.85)); }
@@ -389,6 +411,17 @@
   <button id="btnPause" title="Pause (P / Esc)" class="hidden">⏸</button>
 </div>
 
+<div id="preview" class="hidden"><div class="pvBox">
+  <div class="pvT">MATCH PREVIEW</div>
+  <div class="pvTeams"><div class="pvTeam" id="pvA"></div><div class="pvVs">VS</div><div class="pvTeam" id="pvB"></div></div>
+  <div class="pvGrid">
+    <div class="pvCard"><div class="pvH">COURT</div><div class="pvCourt"><svg viewBox="0 0 120 64" aria-hidden="true"><rect x="2" y="2" width="116" height="60" rx="3" fill="#c98a4b" stroke="#fff" stroke-width="2"/><line x1="60" y1="2" x2="60" y2="62" stroke="#fff" stroke-width="1.5"/><circle cx="60" cy="32" r="9" fill="#ff7a1a" stroke="#fff" stroke-width="1.5"/><path d="M2 12 Q30 32 2 52 M118 12 Q90 32 118 52" fill="none" stroke="#fff" stroke-width="1.5"/><rect x="2" y="24" width="16" height="16" fill="#3d86ff" stroke="#fff" stroke-width="1.2"/><rect x="102" y="24" width="16" height="16" fill="#ff4d55" stroke="#fff" stroke-width="1.2"/></svg><b>HOOP FRENZY ARENA</b><small>Indoor · 20,000 fans</small></div></div>
+    <div class="pvCard"><div class="pvH">RULES</div><ul class="pvRules"><li>4 on 4, most points at the buzzer wins</li><li>Two halves, halftime break</li><li>2 points inside, 3 from beyond the arc</li><li>One player scores 3 in a row: ON FIRE</li><li>No fouls, no shot clock</li></ul></div>
+    <div class="pvCard"><div class="pvH">MATCH TIME</div><div class="seg pvSeg" data-pv="minutes"><button data-v="2">2 MIN</button><button data-v="3">3 MIN</button><button data-v="5">5 MIN</button></div><div class="pvSmall" id="pvHalf"></div>
+      <div class="pvH" style="margin-top:8px">DIFFICULTY</div><div class="seg pvSeg" data-pv="difficulty"><button data-v="easy">EASY</button><button data-v="normal">NORMAL</button><button data-v="hard">HARD</button></div></div>
+  </div>
+  <div class="pvBtns"><button id="pvBack" class="mini">◀ BACK</button><button class="btn" id="pvGo">GAME START</button></div>
+</div></div>
 <div id="vsIntro" class="hidden"><div class="vsSide l"><div class="vsTeam" id="vsT0"></div><div class="vsRow" id="vsR0"></div></div>
   <div class="vsMid">VS</div><div class="vsSide r"><div class="vsTeam" id="vsT1"></div><div class="vsRow" id="vsR1"></div></div><div class="vsSkip">TAP TO SKIP</div></div>
 <div id="menu" class="overlay hidden">
@@ -596,13 +629,13 @@ const CLUBS = [
 // special abilities: real effects (speed, shot accuracy, steal, dunk range, block reach)
 const ABIL = { jets: ['JETS', '+7% speed'], sniper: ['SNIPER', '+8% from three'], hands: ['QUICK HANDS', 'steals more, reaches farther'],
   rim: ['RIM ROCKER', 'dunks from 0.8 m farther'], wall: ['THE WALL', '+15 cm block reach'], ice: ['ICE VEINS', '+6% when guarded'] };
-const CLUB_EXTRA = {   // [name, number, body model, ability]
-  surge: [['JET LANGLEY', 24, 'neon_cruz', 'jets'], ['OLLIE GRANT', 15, 'big_dawson', 'wall']],
-  magma: [['DREW EMBERS', 31, 'blaze_okoro', 'rim'], ['KOJO ASH', 6, 'rico_vance', 'hands']],
-  jade: [['SLY MARETTI', 1, 'zip_morales', 'sniper'], ['COBRA JONES', 32, 'big_dawson', 'rim'], ['FANG OKAFOR', 10, 'neon_cruz', 'hands'],
-    ['VIPER LEE', 4, 'zip_morales', 'jets'], ['MOSS BRENNAN', 45, 'ace_holloway', 'wall'], ['JADE QUINN', 12, 'neon_cruz', 'ice']],
-  dusk: [['SHADE NOVAK', 0, 'ace_holloway', 'ice'], ['GHOST RAMOS', 17, 'zip_morales', 'jets'], ['WISP TANAKA', 2, 'neon_cruz', 'sniper'],
-    ['NOX BELL', 41, 'big_dawson', 'wall'], ['HAUNT DIALLO', 13, 'ace_holloway', 'rim'], ['ECHO VASQUEZ', 5, 'big_dawson', 'hands']],
+const CLUB_EXTRA = {   // [name, body model, ability]: each club uses 6 different bodies, the number is the one printed on that body
+  surge: [['JET LANGLEY', 'blaze_okoro', 'jets'], ['OLLIE GRANT', 'moose_kayode', 'wall']],
+  magma: [['DREW EMBERS', 'zip_morales', 'rim'], ['KOJO ASH', 'big_dawson', 'hands']],
+  jade: [['SLY MARETTI', 'zip_morales', 'sniper'], ['COBRA JONES', 'big_dawson', 'rim'], ['FANG OKAFOR', 'neon_cruz', 'hands'],
+    ['MOSS BRENNAN', 'ace_holloway', 'wall'], ['VIPER LEE', 'blaze_okoro', 'jets'], ['JADE QUINN', 'rico_vance', 'ice']],
+  dusk: [['GHOST RAMOS', 'zip_morales', 'jets'], ['NOX BELL', 'big_dawson', 'wall'], ['WISP TANAKA', 'neon_cruz', 'sniper'],
+    ['SHADE NOVAK', 'ace_holloway', 'ice'], ['HAUNT DIALLO', 'rico_vance', 'rim'], ['ECHO VASQUEZ', 'moose_kayode', 'hands']],
 };
 const BASE_AB = { 'ZIP MORALES': 'sniper', 'BIG DAWSON': 'wall', 'NEON CRUZ': 'jets', 'ACE HOLLOWAY': 'ice', 'BLAZE OKORO': 'rim', 'TANK RIVERS': 'wall', 'RICO VANCE': 'hands', 'MOOSE KAYODE': 'rim',
   'NICO NIBBLES': 'jets', 'MARCO NIBBLES': 'rim', 'SUKI STRIPES': 'hands' };
@@ -611,8 +644,8 @@ function clubDefs(id) {
   const c = CLUBS.find(x => x.id === id), kit = c;
   const base = id === 'surge' ? ROSTER.filter(d => d.team === 0) : id === 'magma' ? ROSTER.filter(d => d.team === 1) : [];
   const out = base.map(d => Object.assign({}, d, { kit, club: id, ab: BASE_AB[d.name] }));
-  for (const [name, num, model, ab] of CLUB_EXTRA[id]) { const src = ROSTER.find(d => d.model === model);
-    out.push(Object.assign({}, src, { name, num, model, ab, kit, club: id, tint: c.tint || 0 })); }
+  for (const [name, model, ab] of CLUB_EXTRA[id]) { const src = ROSTER.find(d => d.model === model);
+    out.push(Object.assign({}, src, { name, model, ab, kit, club: id, tint: c.tint || c.color })); }
   return out;
 }
 // 1-10 ratings from body size (smaller = quicker hands and feet, bigger = dunks and blocks), a per-name twist so no two match, +2 for the OP animals
@@ -736,6 +769,8 @@ const TH = {
   'Move': 'เดิน', 'Turbo sprint': 'วิ่งเร็ว', 'Turbo': 'วิ่งเร็ว', 'Jump / block': 'กระโดด / บล็อก', 'Shoot / dunk near rim': 'ชู้ต / ดั๊งค์ใกล้ห่วง',
   'SETTINGS': 'ตั้งค่า', 'SOUND': 'เสียง', 'PICTURE': 'ภาพ', 'GAMEPLAY': 'การเล่น', 'VOLUME': 'ระดับเสียง', 'QUALITY': 'คุณภาพภาพ', 'MEDIUM': 'กลาง', 'LOW': 'ต่ำ', 'HIGH': 'สูง', 'DONE': 'เสร็จ',
   'LOW = smoother on older phones': 'ต่ำ = ลื่นขึ้นบนมือถือรุ่นเก่า',
+  'MATCH PREVIEW': 'ตัวอย่างแมตช์', 'COURT': 'สนาม', 'RULES': 'กติกา', 'MATCH TIME': 'เวลาแข่ง', 'GAME START': 'เริ่มเกม', '◀ BACK': '◀ กลับ', 'Indoor · 20,000 fans': 'ในร่ม · ผู้ชม 20,000 คน',
+  '4 on 4, most points at the buzzer wins': '4 ต่อ 4 นำเมื่อหมดเวลาชนะ', 'Two halves, halftime break': 'แข่ง 2 ครึ่ง มีพักครึ่ง', '2 points inside, 3 from beyond the arc': 'ในเส้น 2 แต้ม นอกเส้นโค้ง 3 แต้ม', 'One player scores 3 in a row: ON FIRE': 'คนเดียวยิงลง 3 ลูกติด: ON FIRE', 'No fouls, no shot clock': 'ไม่มีฟาวล์ ไม่มีเวลาชู้ต', 'min halves': 'นาทีต่อครึ่ง',
   'TEAM SELECTION': 'เลือกทีม', 'YOUR TEAM': 'ทีมของคุณ', 'OPPONENT': 'คู่แข่ง', 'CONFIRM TEAM': 'ยืนยันทีม', 'TEAM CONFIRMED ✓': 'ยืนยันทีมแล้ว ✓', 'START MATCH': 'เริ่มแมตช์',
   'Pick 4 players': 'เลือกผู้เล่น 4 คน', 'Team confirmed! Press START MATCH': 'ยืนยันแล้ว! กด เริ่มแมตช์', 'Press CONFIRM TEAM first': 'กด ยืนยันทีม ก่อน',
   '+7% speed': 'วิ่งเร็วขึ้น 7%', '+8% from three': 'ชู้ต 3 แต้มแม่นขึ้น 8%', 'steals more, reaches farther': 'แย่งบอลเก่ง เอื้อมไกล', 'dunks from 0.8 m farther': 'ดั๊งค์ได้ไกลขึ้น 0.8 ม.', '+15 cm block reach': 'บล็อกสูงขึ้น 15 ซม.', '+6% when guarded': 'โดนประกบยังแม่นขึ้น 6%',
@@ -1683,8 +1718,11 @@ class Player {
       for (const M of kitM) {
       M.onBeforeCompile = sh => { sh.uniforms.uKit = { value: col }; sh.fragmentShader = 'uniform vec3 uKit;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         '#include <map_fragment>\n{ float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));\n' +
-        '  if (mx > 0.45 && mx - mn < 0.1) diffuseColor.rgb = uKit * (0.35 + mx * 0.75); }'); };
-      M.customProgramCacheKey = () => 'kit'; M.needsUpdate = true; } }
+        '  vec3 c = diffuseColor.rgb; float sat = mx - mn;\n' +
+        '  if (mx > 0.3 && sat < 0.14) diffuseColor.rgb = mix(c, uKit * (0.3 + mx * 0.8), smoothstep(0.3, 0.45, mx) * (1.0 - smoothstep(0.08, 0.14, sat)));\n' +
+        '  else if (c.b > c.r * 1.35 && c.b > c.g * 1.1) diffuseColor.rgb = uKit * (0.2 + mx * 0.55);\n' +
+        '  else if (c.r > 0.06 && c.g < c.r * 0.3 && c.b < c.r * 0.35) diffuseColor.rgb = uKit * (0.3 + mx * 0.8); }'); };
+      M.customProgramCacheKey = () => 'kit5'; M.needsUpdate = true; } }
     if (!this.jerseyMat.emissive) this.jerseyMat.emissive = new THREE.Color(0);
     // hand markers at the centre of the hand meshes (used to hold the ball)
     for (const side of ['l', 'r']) {
@@ -2118,8 +2156,12 @@ class Game {
     addEventListener('gamepadconnected', e => { this.refreshCtrlInfo(); this.onPadConnected(e.gamepad.index); });
     addEventListener('gamepaddisconnected', () => this.refreshCtrlInfo());
     this.refreshCtrlInfo();
-    $('btnStart').onclick = () => { const N = this.net; if (!(N.role === 'host' && N.open) && this.club && !this.club.ok) { $('pickHint').textContent = tr('Press CONFIRM TEAM first'); $('btnConfirm').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], 400); return; } this.startGame(); };
+    $('btnStart').onclick = () => { const N = this.net; if (!(N.role === 'host' && N.open) && this.club && !this.club.ok) { $('pickHint').textContent = tr('Press CONFIRM TEAM first'); $('btnConfirm').animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], 400); return; } if (N.live || (N.role === 'host' && N.open)) this.startGame(); else this.showPreview(); };
     $('clubPick').addEventListener('click', e => this.clubClick(e));
+    $('pvBack').onclick = () => $('preview').classList.add('hidden');
+    $('pvGo').onclick = () => { $('preview').classList.add('hidden'); this.startGame(); };
+    $('preview').addEventListener('click', e => { const b = e.target.closest('[data-pv] button'); if (!b) return;
+      const opt = b.parentElement.dataset.pv, src = document.querySelector(`[data-opt="${opt}"] [data-v="${b.dataset.v}"]`); if (src) src.click(); this.pvSync(); });
     // F8 TEST MODE (user's request): Nico + Marco join your team without unlocking (saved progress untouched), and one of yours gets blue fire
     addEventListener('keydown', e => {
       if (e.code !== 'F8' || e.repeat) return; e.preventDefault();
@@ -2423,6 +2465,18 @@ class Game {
     const sb = document.querySelectorAll('#scoreboard .team');
     sb[0].style.background = `linear-gradient(90deg, #0a0e2e, ${TEAMS[0].css})`; sb[0].style.borderColor = TEAMS[0].css;
     sb[1].style.background = `linear-gradient(270deg, #0a0e2e, ${TEAMS[1].css})`; sb[1].style.borderColor = TEAMS[1].css;
+  }
+  showPreview() {
+    const C = this.club, pool = this.myPool(), side = (id, defs) => { const k = CLUBS.find(c => c.id === id);
+      return `<div style="--c:${k.css}" class="pvIn"><h4><i>${k.emblem}</i>${k.name}</h4><p>${defs.map(d => '#' + d.num + ' ' + d.name).join('<br>')}</p></div>`; };
+    const mine = C.picks.map(n => pool.find(d => d.name === n)).filter(Boolean);
+    $('pvA').style.setProperty('--c', CLUBS.find(c => c.id === C.me).css); $('pvB').style.setProperty('--c', CLUBS.find(c => c.id === C.opp).css);
+    $('pvA').innerHTML = side(C.me, mine); $('pvB').innerHTML = side(C.opp, clubDefs(C.opp).slice(0, 4));
+    this.pvSync(); $('preview').classList.remove('hidden'); applyLang();
+  }
+  pvSync() {
+    for (const el of document.querySelectorAll('[data-pv]')) for (const b of el.children) b.classList.toggle('on', String(this.settings[el.dataset.pv]) === b.dataset.v);
+    const m = this.settings.minutes; $('pvHalf').textContent = `2 × ${(m / 2).toFixed(1).replace('.0', '')} ${tr('min halves')}`;
   }
   renderRoster() {
     if (this.net.live) return; if (!this.club) this.loadClub(); const C = this.club;
