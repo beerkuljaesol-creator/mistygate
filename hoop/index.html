@@ -113,6 +113,15 @@
   .subtitle { letter-spacing: 8px; font-size: 16px; color: #9fd0ff; margin: 10px 0 26px; text-shadow: 0 0 10px #00a2ff; }
   .matchup { display: flex; gap: 22px; align-items: center; margin-bottom: 26px; }
   .card { width: 250px; padding: 14px 18px; border-radius: 16px; text-align: center; border: 3px solid rgba(255,255,255,.35); }
+  #marcoBadge.hidden { display: none; }
+  #marcoBadge { display: flex; align-items: center; gap: 10px; margin: 6px auto 0; padding: 6px 14px 6px 8px; width: max-content; border-radius: 14px;
+    background: rgba(10,14,46,.55); border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 12px; text-align: left; }
+  #marcoBadge svg { width: 48px; height: 48px; flex: none; }
+  #marcoBadge b { display: block; font-family: 'Bungee', Impact, sans-serif; font-weight: 400; letter-spacing: 1px; }
+  #marcoBadge.locked svg { filter: grayscale(1) brightness(.5); }
+  #marcoBadge.locked b { opacity: .6; }
+  #marcoBadge.open { border-color: #ffb14a; box-shadow: 0 0 16px rgba(255,177,74,.45); }
+  #marcoBadge.open #marcoState { color: #ffb14a; }
   #nicoBadge { display: flex; align-items: center; gap: 10px; margin: 8px auto 0; padding: 6px 14px 6px 8px; width: max-content; border-radius: 14px;
     background: rgba(10,14,46,.55); border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 12px; text-align: left; }
   #nicoBadge svg { width: 48px; height: 48px; flex: none; }
@@ -279,6 +288,14 @@
       <ellipse cx="50" cy="74" rx="12" ry="9" fill="#9c8a78"/><circle cx="50" cy="69" r="4" fill="#2a1a1c"/><rect x="46" y="80" width="3.5" height="5" fill="#fff8e8"/><rect x="50.5" y="80" width="3.5" height="5" fill="#fff8e8"/>
       <path d="M36 72 L18 68 M36 75 L18 77 M64 72 L82 68 M64 75 L82 77" stroke="#3a302a" stroke-width="1.2"/></svg>
     <div><b>NICO NIBBLES #8</b><span id="nicoState"></span></div></div>
+  <div id="marcoBadge" class="nb hidden"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M26 30 Q10 40 14 74 Q22 80 30 66 Q34 48 34 36 Z" fill="#5a3a26"/><path d="M74 30 Q90 40 86 74 Q78 80 70 66 Q66 48 66 36 Z" fill="#5a3a26"/>
+      <path d="M28 52 Q28 26 50 26 Q72 26 72 52 L72 66 Q72 76 62 78 L38 78 Q28 76 28 66 Z" fill="#a8743f"/>
+      <path d="M44 26 Q50 22 56 26 L54 56 L46 56 Z" fill="#f3e2c4"/><rect x="36" y="58" width="28" height="20" rx="7" fill="#f3e2c4"/>
+      <circle cx="40" cy="48" r="4.5" fill="#fff"/><circle cx="60" cy="48" r="4.5" fill="#fff"/><circle cx="41" cy="49" r="2.4" fill="#111"/><circle cx="59" cy="49" r="2.4" fill="#111"/>
+      <ellipse cx="50" cy="62" rx="6" ry="4" fill="#1a1414"/><rect x="51" y="71" width="6" height="6" rx="2" fill="#e86a7a"/>
+      <path d="M30 80 L70 80 L50 96 Z" fill="#d8362f"/></svg>
+    <div><b>MARCO NIBBLES #21</b><span id="marcoState"></span></div></div>
   <div id="online"><span class="rt">ONLINE 1V1</span>
     <button class="mini" id="btnHost">CREATE ROOM</button>
     <input id="roomCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false">
@@ -400,6 +417,10 @@ const TEAM_SIZE = 4;
 // Your team's POINTS add up over games (localStorage hoopMousePts); at MOUSE_PTS he joins YOUR team in place of its 3rd player
 // (solo / same-screen games, not online). A save from the short-lived basket count (hoopMouseMade) is folded back in: max(points, baskets×2), ≥30 baskets = unlocked.
 const MOUSE_DEF = { name: 'NICO NIBBLES', num: 8, height: 1.12, width: 1.25, skin: 0x8f7d6c, hair: 'mouse', hairColor: 0x8f7d6c, shoes: 0x00e0ff, headband: true };
+// MARCO NIBBLES (procedural dog): counts your team's points only in games that start with Nico already unlocked (hoopDogPts); at DOG_PTS he
+// joins your team in its 4th slot, beside Nico.
+const DOG_DEF = { name: 'MARCO NIBBLES', num: 21, height: 1.08, width: 1.22, skin: 0xa8743f, hair: 'dog', hairColor: 0xa8743f, shoes: 0xff8a1e, headband: false };
+const DOG_PTS = 35, dogPts = () => +localStorage.getItem('hoopDogPts') || 0;
 const MOUSE_PTS = 30, mousePts = () => {
   const made = localStorage.getItem('hoopMouseMade');
   if (made !== null) { const m = +made || 0, p = Math.max(+localStorage.getItem('hoopMousePts') || 0, m * 2, m >= 30 ? MOUSE_PTS : 0); localStorage.setItem('hoopMousePts', p); localStorage.removeItem('hoopMouseMade'); }
@@ -493,7 +514,7 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m4 = new THREE.Matr
 
 /* ---------- language (TH / EN): the menus and HUD; the announcer keeps its English voice ---------- */
 const TH = {
-  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES', 'points to unlock': 'แต้มเพื่อปลดล็อก', 'UNLOCKED · on your team': 'ปลดล็อกแล้ว · อยู่ในทีมคุณ',
+  'NICO NIBBLES UNLOCKED!': 'ปลดล็อก NICO NIBBLES แล้ว!', 'He joins your team next game.': 'เกมหน้าเขาจะลงเล่นในทีมของคุณ', 'points to unlock NICO NIBBLES': 'แต้มเพื่อปลดล็อก NICO NIBBLES', 'MARCO NIBBLES UNLOCKED!': 'ปลดล็อก MARCO NIBBLES แล้ว!', 'points to unlock MARCO NIBBLES': 'แต้มเพื่อปลดล็อก MARCO NIBBLES', 'points to unlock': 'แต้มเพื่อปลดล็อก', 'UNLOCKED · on your team': 'ปลดล็อกแล้ว · อยู่ในทีมคุณ',
   '1ST': 'ครึ่งแรก', '2ND': 'ครึ่งหลัง', 'HALFTIME': 'พักครึ่ง', '2ND HALF': 'ครึ่งหลัง!',
   'ASSIST': 'แอสซิสต์', 'AST': 'แอสซิสต์',
   'ANKLE BREAKER!': 'ข้อเท้าหัก!',
@@ -1252,7 +1273,7 @@ class Player {
     if (this.model) { try { this.buildFromModel(); return; } catch (e) { console.warn('Model failed, using procedural player:', e); this.model = null; } }
     const s = this.s, w = this.w, team = TEAMS[this.team], d = this.def;
     const G = this.root = new THREE.Group();
-    const home = d.hair === 'mouse' && this.team === 0;   // the Surge's models wear white home kits: match them
+    const home = (d.hair === 'mouse' || d.hair === 'dog') && this.team === 0;   // the Surge's models wear white home kits: match them
     const jersey = this.jerseyMat = toon(home ? 0xf2f4f8 : team.color, { emissive: 0x000000 });
     const trim = toon(home ? team.color : team.trim), skin = toon(d.skin), hairM = toon(d.hairColor), shoeM = toon(d.shoes), sock = toon(0xffffff), dark = toon(0x111111);
     const add = (parent, geo, m, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me; };
@@ -1310,6 +1331,21 @@ class Player {
       case 'flattop': add(head, new THREE.BoxGeometry(0.24, 0.17, 0.24), hairM, 0, 0.31, -0.01); break;
       case 'buzz': { const h = add(head, new THREE.SphereGeometry(0.132, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hairM, 0, 0.19, -0.005); h.rotation.x = -0.2; break; }
       case 'mohawk': add(head, new THREE.BoxGeometry(0.04, 0.13, 0.27), hairM, 0, 0.32, -0.01); break;
+      case 'dog': {   // MARCO NIBBLES: an original street-ball dog (long floppy ears, square muzzle, cream blaze, red bandana, stubby tail)
+        const earM = toon(0x5a3a26), cream = toon(0xf3e2c4), nose = toon(0x1a1414), band = toon(0xd8362f), tongue = toon(0xe86a7a);
+        for (const sx of [1, -1]) {
+          const ear = new THREE.Group(); ear.position.set(sx * 0.115, 0.27, -0.01); ear.rotation.set(0.1, 0, sx * 0.28); head.add(ear);
+          const e = add(ear, new THREE.SphereGeometry(0.07, 12, 8), earM, 0, -0.075, 0); e.scale.set(0.55, 1.45, 0.32);
+        }
+        add(head, new THREE.SphereGeometry(0.06, 12, 8), cream, 0, 0.26, 0.085).scale.set(0.7, 1.3, 0.6);   // blaze up the forehead
+        const muz = add(head, new THREE.BoxGeometry(0.13, 0.085, 0.11), cream, 0, 0.145, 0.135); muz.rotation.x = 0.05;
+        add(head, new THREE.SphereGeometry(0.03, 10, 8), nose, 0, 0.175, 0.195).scale.set(1.3, 0.85, 0.9);
+        add(head, new THREE.BoxGeometry(0.04, 0.012, 0.03), tongue, 0.02, 0.1, 0.17);
+        mouth.visible = false; head.scale.setScalar(1.55);
+        const bd = add(head, new THREE.ConeGeometry(0.11, 0.09, 4), band, 0, -0.005, 0.07); bd.rotation.set(Math.PI, Math.PI / 4, 0); bd.scale.z = 0.55;   // bandana
+        this.tail = add(hips, new THREE.CylinderGeometry(0.03, 0.018, 0.22 * s, 8), earM, 0, -0.04 * s, -0.22 * w); this.tail.rotation.x = -0.9;
+        break;
+      }
       case 'mouse': {   // NICO NIBBLES: an original street-ball mouse (tall notched oval ears, long snout, whiskers, tail)
         const inner = toon(0xf0a3a8), nose = toon(0x2a1a1c), tooth = toon(0xfff8e8), whisk = toon(0x3a302a);
         for (const sx of [1, -1]) {
@@ -1331,7 +1367,7 @@ class Player {
     if (d.headband) { const hb = add(head, new THREE.CylinderGeometry(0.128, 0.128, 0.04, 16, 1, true), trim, 0, 0.255, 0); hb.scale.z = 0.98; }
     // floor ring
     this.joints = [hips, spine, head, this.lArm, this.lElbow, this.rArm, this.rElbow, this.lLeg, this.lKnee, this.rLeg, this.rKnee];
-    this.headTop = (d.hair === 'mouse' ? 2.3 : 1.98) * s;
+    this.headTop = (d.hair === 'mouse' ? 2.3 : d.hair === 'dog' ? 2.25 : 1.98) * s;
     this.buildIndicators();
   }
   // Player built from a Blender-made glTF model (joint Empties named like the procedural rig)
@@ -2034,7 +2070,9 @@ class Game {
       this.netUI();
     }
     { const mp = mousePts(), open = mp >= MOUSE_PTS, nb = $('nicoBadge'); nb.className = open ? 'open' : 'locked';
-      $('nicoState').textContent = open ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${mp}/${MOUSE_PTS} ${tr('points to unlock')}`; }
+      $('nicoState').textContent = open ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${mp}/${MOUSE_PTS} ${tr('points to unlock')}`;
+      const dp = dogPts(), dOpen = dp >= DOG_PTS, mb = $('marcoBadge'); mb.className = !open ? 'hidden' : dOpen ? 'open' : 'locked';
+      $('marcoState').textContent = dOpen ? '✔ ' + tr('UNLOCKED · on your team') : `🔒 ${dp}/${DOG_PTS} ${tr('points to unlock')}`; }
     this.state = 'menu'; this.showOverlay('menu'); $('hud').classList.add('hidden'); $('btnPause').classList.add('hidden');
     $('replayBadge').classList.add('hidden'); $('replayFrame').classList.add('hidden'); this.ann.clear(); this.placeForTipoff();
     if (this.hot) this.hideHot(1e9); this.renderRecords(); applyLang();
@@ -2283,11 +2321,13 @@ class Game {
     this.ann.big('2ND HALF', '#00e0ff');
   }
   applyMouse() {   // put NICO NIBBLES on your team once unlocked (or take him off); slot = your team's 3rd player
-    const want = mousePts() >= MOUSE_PTS && !this.net.live ? this.humanTeam : -1;
-    if (this.mouseTeam === want) return;
+    const want = mousePts() >= MOUSE_PTS && !this.net.live ? this.humanTeam : -1, dog = want >= 0 && dogPts() >= DOG_PTS;
+    if (this.mouseTeam === want && this.dogOn === dog) return;
     const swap = (i, np) => { const op = this.players[i]; this.scene.remove(op.root, op.ring); if (op.label) this.scene.remove(op.label); this.players[i] = np; this.scene.add(np.root, np.ring); if (np.label) this.scene.add(np.label); };
+    if (this.dogOrig) { swap(this.dogOrig.i, this.dogOrig.p); this.dogOrig = null; }
     if (this.mouseOrig) { swap(this.mouseOrig.i, this.mouseOrig.p); this.mouseOrig = null; }
-    this.mouseTeam = want; if (want < 0) return;
+    this.mouseTeam = want; this.dogOn = dog; if (want < 0) return;
+    if (dog) { const j = want * TEAM_SIZE + 3; this.dogOrig = { i: j, p: this.players[j] }; swap(j, new Player(Object.assign({ team: want }, DOG_DEF), j, null)); }
     const i = want * TEAM_SIZE + 2;
     this.mouseOrig = { i, p: this.players[i] };
     swap(i, new Player(Object.assign({ team: want }, MOUSE_DEF), i, null));
@@ -2295,7 +2335,8 @@ class Game {
   gameOver() {
     this.state = 'over'; this.cine = null; this.slowmo = 0; this.timeScale = 1;
     const w = this.winner = this.score[0] > this.score[1] ? 0 : 1;
-    { const before = mousePts(), now = before + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopMousePts', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS; }
+    { const before = mousePts(), now = before + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopMousePts', now); this.mouseNew = before < MOUSE_PTS && now >= MOUSE_PTS;
+      this.dogNew = false; if (before >= MOUSE_PTS) { const d0 = dogPts(), d1 = d0 + (this.score[this.humanTeam] || 0); localStorage.setItem('hoopDogPts', d1); this.dogNew = d0 < DOG_PTS && d1 >= DOG_PTS; } }
     this.rec = this.recordGame(w); this.hideHot(1e9);
     this.fillGameOver();
     this.showOverlay('gameOver'); $('btnPause').classList.add('hidden');
@@ -2315,7 +2356,9 @@ class Game {
     const rows = this.players.map(p => `<tr${p === mvp ? ' class="mvp"' : ''}><td style="color:${TEAMS[p.team].css}">${p === mvp ? '⭐ ' : ''}#${p.num} ${p.name}${this.multi ? (p.ctrl ? ` (${p.ctrl.id})` : '') : p.team === this.humanTeam ? ' ' + tr('(YOU)') : ''}</td><td>${p.points}</td><td>${p.dunks}</td><td>${p.blocks}</td><td>${p.steals}</td><td>${p.assists || 0}</td></tr>`).join('');
     $('statsTable').innerHTML = `<tr><th>${tr('PLAYER')}</th><th>${tr('PTS')}</th><th>${tr('DUNKS')}</th><th>${tr('BLK')}</th><th>${tr('STL')}</th><th>${tr('AST')}</th></tr>${rows}`;
     const mp = mousePts(), mouseLine = this.mouseNew ? `<div class="mvpLine" style="color:#7dffb0">🐭 ${tr('NICO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
-      : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('points to unlock NICO NIBBLES')}</div>` : '';
+      : mp < MOUSE_PTS ? `<div style="opacity:.8">🐭 ${Math.min(mp, MOUSE_PTS)}/${MOUSE_PTS} ${tr('points to unlock NICO NIBBLES')}</div>`
+      : this.dogNew ? `<div class="mvpLine" style="color:#ffb14a">🐶 ${tr('MARCO NIBBLES UNLOCKED!')} ${tr('He joins your team next game.')}</div>`
+      : dogPts() < DOG_PTS ? `<div style="opacity:.8">🐶 ${dogPts()}/${DOG_PTS} ${tr('points to unlock MARCO NIBBLES')}</div>` : '';
     $('recNew').innerHTML = mouseLine + `<div class="mvpLine">⭐ MVP: <b style="color:${TEAMS[mvp.team].css}">#${mvp.num} ${mvp.name}</b> · ${mvp.points} ${tr('PTS')}${mvp.assists ? ` · ${mvp.assists} ${tr('AST')}` : ''}</div>` + (this.recNew || []).map(([k, v]) => `${tr('NEW RECORD!')} ${tr(k)} ${v}`).join('<br>');
     const r = this.rec;
     $('recSum').innerHTML = r ? `${tr('YOUR RECORD')}: ${r.wins} ${tr('W')} – ${r.losses} ${tr('L')} · ${tr('STREAK')} ${r.streak}` : '';
